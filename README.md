@@ -1,5 +1,7 @@
 # SAY LESS. — Omertà Academy collection film
 
+> **Also in this repository: Factory Orbit.** The AI-generated mannequin clip, rebuilt on the client's real factory floor so it stops reading as AI. Output: `review/factory_orbit/factory_orbit.mp4`, with a side-by-side in `review/factory_orbit/before_after.mp4`. How it works: [`factory_orbit/README.md`](factory_orbit/README.md).
+
 A 24-second, 60 fps collection ad built entirely in code from eight garment photographs. Deterministic 2.5D renderer in Python; original music and sound design synthesised in NumPy. No AI-generated video.
 
 Source brief: *Omertà Academy / Say Less / Motion Ad Production Prompt* (PDF).
