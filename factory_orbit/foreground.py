@@ -76,20 +76,38 @@ def decontaminate(rgb: np.ndarray, alpha: np.ndarray) -> np.ndarray:
     return np.clip(fg, 0, 1).astype(np.float32)
 
 
-def clean_figure(rgb: np.ndarray, a: np.ndarray) -> np.ndarray:
-    """Drop the source's metal plate from around the shoes, then choke the edge by ~1 px."""
+def clean_figure(rgb: np.ndarray, a: np.ndarray, raw: np.ndarray | None = None) -> np.ndarray:
+    """Drop the source's metal plate from around the shoes, then choke the edge by ~1 px.
+
+    With `raw` (the untouched source frame) the plate is keyed on its real,
+    light-grey colour, and only semi-transparent pixels are touched: the matte
+    keeps the plate at ~30 % opacity, and edge unmixing paints those pixels as
+    dark as the shoes, so the cleaned colours alone can't tell them apart.
+    """
     rows = np.nonzero((a > 0.5).any(1))[0]
     if rows.size == 0:
         return a
     top, bot = rows.min(), rows.max()
     hgt = bot - top
-    y0 = int(bot - 0.075 * hgt)
-    luma = rgb[..., 0] * 0.2126 + rgb[..., 1] * 0.7152 + rgb[..., 2] * 0.0722
-    keep = np.clip((0.40 - luma[y0:]) / 0.12, 0, 1)          # shoes and hems are dark, the plate is not
+    y0 = int(bot - (0.09 if raw is not None else 0.075) * hgt)
+    src = rgb if raw is None else raw
+    luma = src[..., 0] * 0.2126 + src[..., 1] * 0.7152 + src[..., 2] * 0.0722
+    if raw is None:
+        keep = np.clip((0.40 - luma[y0:]) / 0.12, 0, 1)      # shoes and hems are dark, the plate is not
+    else:
+        keep = np.clip((0.30 - luma[y0:]) / 0.10, 0, 1)
+        # solid pixels are kept unless bright: shoes and hems never are, the plate's edge is
+        solid = np.clip((a[y0:] - 0.85) / 0.10, 0, 1) * np.clip((0.46 - luma[y0:]) / 0.08, 0, 1)
+        keep = np.maximum(keep, solid)
     keep = cv2.GaussianBlur(keep.astype(np.float32), (0, 0), 0.8)
     out = a.copy()
-    ramp = np.clip((np.arange(out.shape[0] - y0) - 0.0) / max(0.02 * hgt, 1), 0, 1)[:, None]
+    ramp = np.clip((np.arange(out.shape[0] - y0) - 0.0) / max((0.006 if raw is not None else 0.02) * hgt, 1),
+                   0, 1)[:, None]
     out[y0:] = out[y0:] * (1 - ramp + ramp * keep)
+    if raw is not None:
+        # the plate's lit front edge survives as a thin horizontal sliver; shoes are tall
+        opened = cv2.morphologyEx(out[y0:], cv2.MORPH_OPEN, np.ones((9, 1), np.uint8))
+        out[y0:] = np.minimum(out[y0:], opened * ramp + out[y0:] * (1 - ramp))
     # drop plate crumbs no longer attached to the body
     lab, n = ndimage.label(out > 0.3)
     if n > 1:

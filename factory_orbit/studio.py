@@ -97,7 +97,8 @@ def track(clip: SourceClip, cache: Path) -> tuple[np.ndarray, np.ndarray]:
     for k in have:
         if k not in raw:
             fg, a = clip.frame(k)
-            figs = [clean_figure(fg, x) for x in split_figures(fg, a)]
+            raw_rgb = clip._raw(k)[0]
+            figs = [clean_figure(fg, x, raw_rgb) for x in split_figures(fg, a)]
             cols = np.nonzero((np.maximum(figs[0], figs[1]) > 0.5).any(0))[0]
             raw[k] = {"stats": [list(figure_stats(x)) for x in figs], "ext": [float(cols.min()), float(cols.max())]}
     cache.write_text(json.dumps({str(k): v for k, v in raw.items()}))
@@ -128,7 +129,7 @@ def main(argv=None):
     work = Path(a.work)
     t0 = time.time()
     clip = SourceClip(work / "src", work / "alpha")
-    sm, ext = track(clip, work / "studio_track2.json")
+    sm, ext = track(clip, work / "studio_track3.json")
     scale, csrc = camera_path(sm, ext)
     print(f"track ready {time.time() - t0:.0f}s", flush=True)
     bg = backdrop()
@@ -153,7 +154,7 @@ def main(argv=None):
     for i in frames:
         k = i + 1
         fg, al = clip.frame(k)
-        figs = [clean_figure(fg, x) for x in split_figures(fg, al)]
+        figs = [clean_figure(fg, x, clip._raw(k)[0]) for x in split_figures(fg, al)]
         placed = []
         s = scale[i]
         for f in (1, 0):                                   # back figure first
