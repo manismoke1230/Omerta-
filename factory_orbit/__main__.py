@@ -1,6 +1,6 @@
 """Command line: python -m factory_orbit <command>
 
-  prepare   source frames, BiRefNet mattes (frames 39-111), photo depth and x4
+  prepare   source frames, BiRefNet mattes (frames 69-96), photo depth and x4
             super-resolution (resumable; mattes take ~25 s a frame on 4 CPU cores)
   render    the shot -> review/factory_orbit/factory_orbit.mp4
   review    contact sheet, before/after frames and stills for a render

@@ -4,9 +4,10 @@ Normally run through `python -m factory_orbit render`; see __main__.py.
 
 Timing. The source's camera swings about 30 degrees and the figures turn with
 it; a single photo cannot support an arc that wide. So the figures are taken
-from source frames 40-110 (where they turn least), played in reverse at a
-third of the speed with flow-interpolated in-betweens, and the camera arcs
-8 degrees to the left - the direction that matches their turn when reversed.
+from source frames 95 -> 70, played in reverse and slowed to fill the 7 s with
+flow-interpolated in-betweens, and the camera arcs 7.5 degrees to the left -
+the arc that matches the turn they show over that span, so both shoes stay
+put on the floor.
 """
 from __future__ import annotations
 
@@ -35,10 +36,13 @@ FIG_HEIGHT = 1.86            # m, shoe sole to top of beanie
 F1 = 3000.0                  # output focal length, px
 CY1 = 545.0                  # horizon row of the level output camera (lens shift: framing low)
 YAW_MID = np.radians(-23.3)  # mid-shot heading (photo camera looks along 0)
-ARC = np.radians(7.0)        # total arc around the pair, camera moving left
+ARC = np.radians(7.5)        # total arc around the pair, camera moving left
 APERTURE = 0.030             # m, entrance pupil
 SHAKE = (np.radians(0.04), np.radians(0.03), np.radians(0.05))   # yaw, pitch, roll amplitudes
-SRC_FROM, SRC_TO = 110.0, 40.0   # source frames (1-based) at the first and last output frame
+# source frames (1-based) at the first and last output frame. Solved together with
+# ARC so that both shoes of each figure stay within ~2 px of the floor they
+# stand on (see qc.py): the figures' own turn then matches the camera's arc.
+SRC_FROM, SRC_TO = 95.0, 70.0
 
 
 def progress_curve(n: int) -> np.ndarray:
@@ -118,7 +122,7 @@ def main(argv=None):
 
     clip = SourceClip(work / "src", work / "alpha")
     k0, k1 = int(min(SRC_FROM, SRC_TO)), int(np.ceil(max(SRC_FROM, SRC_TO)))
-    track = figure_track(clip, k0, k1, work / f"track_{k0}_{k1}.json")
+    track = figure_track(clip, k0, k1, work / f"track2_{k0}_{k1}.json")
     print(f"figure track ready {time.time() - t0:.0f}s", flush=True)
 
     prog = progress_curve(N_FRAMES)

@@ -93,20 +93,41 @@ def clean_figure(rgb: np.ndarray, a: np.ndarray) -> np.ndarray:
     return out
 
 
+def shoe_contacts(a: np.ndarray, bot: int, hgt: float) -> list[tuple[float, float]]:
+    """Floor contact point of each of the two shoes (lowest rows' centroid)."""
+    y0 = int(bot - 0.05 * hgt)
+    band = a[y0:bot + 1] > 0.5
+    cols = np.nonzero(band.any(0))[0]
+    colsum = band.sum(0)[cols.min():cols.max() + 1]
+    q = len(colsum) // 4
+    cut = cols.min() + q + int(np.argmin(colsum[q:len(colsum) - q])) if len(colsum) > 8 else cols.min() + len(colsum) // 2
+    pts = []
+    for c0, c1 in ((cols.min(), cut), (cut, cols.max() + 1)):
+        sub = band[:, c0:c1]
+        valid = sub.any(0)
+        if not valid.any():
+            continue
+        last = sub.shape[0] - 1 - np.argmax(sub[::-1], axis=0)
+        y = y0 + last[valid]
+        xs = np.arange(c0, c1)[valid]
+        sel = y >= y.max() - 2
+        pts.append((float(xs[sel].mean()), float(y[sel].mean()) + 0.5))
+    return pts
+
+
 def figure_stats(a: np.ndarray) -> tuple[float, float, float, float]:
-    """(foot_x, foot_y, top_y, height) of one figure's alpha; foot = between the soles."""
+    """(foot_x, foot_y, top_y, height) of one figure; the foot is midway between the shoes' contacts.
+
+    Anchoring between the shoes (not on the lower one) halves how far either
+    shoe can drift against the floor when the source's turn and the camera's
+    arc disagree slightly.
+    """
     rows = np.nonzero((a > 0.5).any(1))[0]
     top, bot = rows.min(), rows.max()
     hgt = bot - top
-    y0 = int(bot - 0.04 * hgt)
-    band = a[y0:bot + 2]
-    m = band > 0.5
-    cols = np.nonzero(m.any(0))[0]
-    last = m.shape[0] - 1 - np.argmax(m[::-1, cols], axis=0)          # lowest solid row per column
-    nxt = np.clip(last + 1, 0, band.shape[0] - 1)
-    sole = y0 + last + 0.5 + band[nxt, cols]                           # sub-pixel edge
-    foot_y = float(np.percentile(sole, 90))
-    foot_x = float(0.5 * (cols.min() + cols.max()))
+    pts = shoe_contacts(a, bot, hgt)
+    foot_x = float(np.mean([p[0] for p in pts]))
+    foot_y = float(np.mean([p[1] for p in pts]))
     return foot_x, foot_y, float(top), float(hgt)
 
 

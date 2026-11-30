@@ -64,17 +64,31 @@ def main(argv=None):
     scene = Scene(photo, np.load(f"{a.work}/disp.npy"), R.PAD_LEFT, R.PAD_BOTTOM)
     feet = {k: scene.floor_point(u + R.PAD_LEFT, v) for k, (u, v) in R.FEET_PHOTO.items()}
     cams = R.make_cameras(N_FRAMES, R.progress_curve(N_FRAMES), feet)
+    from .foreground import SourceClip, clean_figure, shoe_contacts, split_figures
+    from pathlib import Path
+    clip = SourceClip(Path(a.work) / "src", Path(a.work) / "alpha")
+    fg, al = clip.at(R.SRC_FROM)
     worst = 0.0
     for k, name in ((0, "front figure"), (1, "back figure")):
-        (fx, fy), _ = cams[0].project(feet[k])
-        shoe = (int(fx - 60), int(fy - 34), 120, 30)
-        floor = (int(fx - 60), int(fy + 6), 120, 26)
-        ts, tf = track(frames, shoe), track(frames, floor)
-        rel = ts - tf
-        drift = np.abs(rel - rel[0]).max(0)
-        worst = max(worst, float(drift.max()))
-        print(f"{name}: shoe moved {ts[-1].round(1)} px, floor moved {tf[-1].round(1)} px, "
-              f"max shoe-vs-floor drift x {drift[0]:.2f} px, y {drift[1]:.2f} px")
+        fig = clean_figure(fg, split_figures(fg, al)[k])
+        rows = np.nonzero((fig > 0.5).any(1))[0]
+        bot, hgt = rows.max(), rows.max() - rows.min()
+        pts = shoe_contacts(fig, bot, hgt)
+        anc = np.mean(pts, axis=0)
+        P = feet[k]
+        (fx, fy), _ = cams[0].project(P)
+        z = cams[0].depth(P - np.array([0, R.FIG_HEIGHT / 2, 0]))
+        s = (R.F1 * R.FIG_HEIGHT / z) / hgt
+        for j, p in enumerate(pts):
+            cx, cy = fx + s * (p[0] - anc[0]), fy + s * (p[1] - anc[1])
+            shoe = (int(cx - 22), int(cy - 30), 44, 24)       # the shoe body above its contact
+            floor = (int(cx - 30), int(cy + 40), 60, 22)      # plain floor, clear of the shadow core
+            ts, tf = track(frames, shoe), track(frames, floor)
+            rel = ts - tf
+            drift = np.abs(rel - rel[0]).max(0)
+            worst = max(worst, float(np.hypot(*drift)))
+            print(f"{name}, shoe {j + 1}: shoe moved {ts[-1].round(1)} px, floor moved {tf[-1].round(1)} px, "
+                  f"max drift against the floor x {drift[0]:.2f} px, y {drift[1]:.2f} px")
     print("PASS" if worst < 2.0 else "CHECK", f"(worst drift {worst:.2f} px)")
 
 

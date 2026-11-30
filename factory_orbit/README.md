@@ -25,8 +25,8 @@ Model weights download once from Hugging Face into `.cache/factory_orbit/models/
 | Cut out the mannequins | `models.py`, `foreground.py` | BiRefNet matte per source frame, smoothed over 3 frames so edges don't boil; split into the two figures (watershed between the touching arms); the source's metal plates removed from around the shoes; edge colours unmixed from the old background (pymatting multilevel estimate); 1 px choke |
 | Lift the photo to 3D | `models.py`, `scene.py` | Depth Anything V2 disparity, given a metric scale by geometry: the floor and the ceiling are both planes, and their disparity lines cross at the horizon (row 516, so the phone was tilted up 4.2°). Camera height 1.5 m, focal 1150 px |
 | A set the camera can move through | `background.py` | The photo (Swin2SR x4, blended 50/50 with bicubic so it doesn't look painted) is split into 44 planes facing the camera plus floor bands lying on the true floor plane. Hard cuts at depth breaks (no see-through doubles), smooth sharing on slanted surfaces (no cracks). Each plane continues a little way underneath the nearer ones, filled from the farthest adjacent surface, and any leftover sliver is filled per frame. Every plane is blurred once by its own circle of confusion |
-| Camera | `camera.py`, `render.py` | 7° arc to the left around the pair at 1.5 m height, level, with lens shift for framing and faint handheld drift (≤0.05°) |
-| Timing | `render.py` | The source camera swings ~30° and the figures turn with it; a single photo can't support that. The figures come from source frames 110 → 40 (where they turn least), reversed so their turn matches a leftward arc, at a third of the speed, with in-betweens warped along optical flow |
+| Camera | `camera.py`, `render.py` | 7.5° arc to the left around the pair at 1.5 m height, level, with lens shift for framing and faint handheld drift (≤0.05°) |
+| Timing | `render.py` | The source camera swings ~30° and the figures turn with it; a single photo can't support that. The figures come from source frames 95 → 70, reversed and slowed to fill 7 s with in-betweens warped along optical flow. That span and the 7.5° arc were solved together so both shoes of each figure stay within ~2 px of the floor they stand on |
 | Staging | `render.py` | Each figure stands on a fixed point of open floor in the photo, projected through the same camera every frame, so the feet stay planted. Height 1.86 m, which reads correctly next to the printers |
 | Contact and light | `foreground.py`, `render.py` | Shadows fall off with distance from each shoe outline on a foreshortened floor, plus a faint pool from the ceiling panels; overhead light gradient on the figures; volume shading on the beanies and a soft shadow under their cuffs; light wrap |
 | One camera for everything | `post.py` | Slight lens softness, lateral chromatic aberration, bloom and warm halation on the ceiling lights, a mild vignette, a filmic tone curve, light desaturation and luminance-shaped grain, all over both layers together |
@@ -34,7 +34,7 @@ Model weights download once from Hugging Face into `.cache/factory_orbit/models/
 ## What it doesn't do
 
 - It doesn't invent picture content. The mannequins are the source's own pixels and the room is the client's photo. Hidden areas uncovered by the camera move are only a few pixels wide and are filled from their neighbours.
-- It doesn't simulate the source's full 30° orbit. The arc is 7°, and the figures were retimed so that what they show matches it.
+- It doesn't simulate the source's full 30° orbit. The arc is 7.5°, and the figures were retimed so that what they show matches it.
 - The beanie artwork itself is unchanged. In the source it is pasted over the mannequins' eyes, and that design choice remains.
 
 ## Changing things
