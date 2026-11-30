@@ -1,9 +1,11 @@
 """The two mannequins, lifted out of the source clip and restaged.
 
 Per frame: the matte is smoothed in time (it no longer boils), split into the
-front (black tee) and back (grey crew) figures, edge colours are cleaned of
-the old background, and each figure is then placed on the photographed floor
-by projecting its foot point through the shared camera.
+front (black tee) and back (grey crew) figures, the source's metal plates are
+removed, edge colours are unmixed from the old background, and each figure is
+placed on the photographed floor by projecting a fixed floor point through
+the shared camera. The source is slowed (flow-interpolated) so the figures
+turn no faster than the camera arcs.
 """
 from __future__ import annotations
 
@@ -59,27 +61,53 @@ def split_figures(rgb: np.ndarray, alpha: np.ndarray) -> list[np.ndarray]:
     return out
 
 
-def decontaminate(rgb: np.ndarray, alpha: np.ndarray, sigma: float = 6.0) -> np.ndarray:
-    """Remove the old background's colour from semi-transparent edge pixels."""
-    inv = 1 - alpha
-    num = cv2.GaussianBlur(rgb * inv[..., None], (0, 0), sigma)
-    den = cv2.GaussianBlur(inv, (0, 0), sigma)[..., None]
-    bg = num / np.maximum(den, 1e-4)
-    a = np.maximum(alpha, 1e-3)[..., None]
-    fg = (rgb - (1 - a) * bg) / a
-    edge = ((alpha > 0.02) & (alpha < 0.98))[..., None]
-    return np.where(edge, np.clip(fg, 0, 1), rgb)
+def decontaminate(rgb: np.ndarray, alpha: np.ndarray) -> np.ndarray:
+    """Foreground colour with the old background unmixed from the edges (multilevel estimate)."""
+    from pymatting import estimate_foreground_ml
+    fg = estimate_foreground_ml(rgb.astype(np.float64), np.clip(alpha, 0, 1).astype(np.float64))
+    return np.clip(fg, 0, 1).astype(np.float32)
+
+
+def clean_figure(rgb: np.ndarray, a: np.ndarray) -> np.ndarray:
+    """Drop the source's metal plate from around the shoes, then choke the edge by ~1 px."""
+    rows = np.nonzero((a > 0.5).any(1))[0]
+    if rows.size == 0:
+        return a
+    top, bot = rows.min(), rows.max()
+    hgt = bot - top
+    y0 = int(bot - 0.075 * hgt)
+    luma = rgb[..., 0] * 0.2126 + rgb[..., 1] * 0.7152 + rgb[..., 2] * 0.0722
+    keep = np.clip((0.40 - luma[y0:]) / 0.12, 0, 1)          # shoes and hems are dark, the plate is not
+    keep = cv2.GaussianBlur(keep.astype(np.float32), (0, 0), 0.8)
+    out = a.copy()
+    ramp = np.clip((np.arange(out.shape[0] - y0) - 0.0) / max(0.02 * hgt, 1), 0, 1)[:, None]
+    out[y0:] = out[y0:] * (1 - ramp + ramp * keep)
+    # drop plate crumbs no longer attached to the body
+    lab, n = ndimage.label(out > 0.3)
+    if n > 1:
+        sizes = ndimage.sum(np.ones_like(lab), lab, range(1, n + 1))
+        body = lab == (1 + int(np.argmax(sizes)))
+        out *= cv2.dilate(body.astype(np.uint8), np.ones((5, 5), np.uint8)) > 0
+    # ~1 px choke: halfway to a 3x3 erosion
+    out = 0.5 * out + 0.5 * cv2.erode(out, np.ones((3, 3), np.uint8))
+    return out
 
 
 def figure_stats(a: np.ndarray) -> tuple[float, float, float, float]:
-    """(foot_x, foot_y, top_y, height) of one figure's alpha."""
+    """(foot_x, foot_y, top_y, height) of one figure's alpha; foot = between the soles."""
     rows = np.nonzero((a > 0.5).any(1))[0]
     top, bot = rows.min(), rows.max()
     hgt = bot - top
-    band = a[int(bot - 0.03 * hgt):bot + 1] > 0.5
-    xs = np.nonzero(band.any(0))[0]
-    foot_x = 0.5 * (xs.min() + xs.max())
-    return float(foot_x), float(bot + 0.5), float(top), float(hgt)
+    y0 = int(bot - 0.04 * hgt)
+    band = a[y0:bot + 2]
+    m = band > 0.5
+    cols = np.nonzero(m.any(0))[0]
+    last = m.shape[0] - 1 - np.argmax(m[::-1, cols], axis=0)          # lowest solid row per column
+    nxt = np.clip(last + 1, 0, band.shape[0] - 1)
+    sole = y0 + last + 0.5 + band[nxt, cols]                           # sub-pixel edge
+    foot_y = float(np.percentile(sole, 90))
+    foot_x = float(0.5 * (cols.min() + cols.max()))
+    return foot_x, foot_y, float(top), float(hgt)
 
 
 def beanie_shade(rgb: np.ndarray, a: np.ndarray, top: float, hgt: float) -> np.ndarray:
@@ -165,30 +193,101 @@ def place(rgb: np.ndarray, a: np.ndarray, foot_src, s: float, roll: float, foot_
 
 
 def contact_shadow(a_out: np.ndarray, foot, hgt: float) -> np.ndarray:
-    """Soft overhead-light shadow on the floor for one placed figure (0..1 darkness)."""
+    """Floor darkening for one placed figure (0..1).
+
+    Darkness falls off with distance from the shoe outline, measured on a
+    floor foreshortened 3:1 (the floor recedes, so shadows are flat ellipses):
+    ~65 % within 3 px, ~35 % at 10 px, nearly gone by 40 px. A faint, wide
+    pool from the ceiling panels sits under the pair of shoes.
+    """
     h, w = a_out.shape
     fx, fy = foot
-    yy, xx = np.mgrid[0:h, 0:w].astype(np.float32)
-    # 1) contact: a dark line along each sole (per column, so each shoe gets its own)
-    y0 = int(max(fy - 0.06 * hgt, 0))
-    band = a_out[y0:int(min(fy + 4, h))] > 0.5
-    contact = np.zeros((h, w), np.float32)
-    cols = np.nonzero(band.any(0))[0]
-    if cols.size:
-        sole = y0 + band.shape[0] - 1 - np.argmax(band[::-1, cols], axis=0)
-        for d, wgt in ((-3, 0.6), (-2, 0.8), (-1, 1.0), (0, 1.0), (1, 0.8), (2, 0.5)):
-            yy_ = np.clip(sole + d, 0, h - 1)
-            contact[yy_, cols] = np.maximum(contact[yy_, cols], wgt)
-    ao = cv2.GaussianBlur(contact, (0, 0), sigmaX=max(0.004 * hgt, 1.0), sigmaY=max(0.0025 * hgt, 1.0))
-    ao = np.clip(ao * 2.2, 0, 1) * 0.80
-    ao2 = cv2.GaussianBlur(contact, (0, 0), sigmaX=0.02 * hgt, sigmaY=0.008 * hgt)
-    ao2 = np.clip(ao2 * 6.0, 0, 1) * 0.40
-    # 2) a soft pool from the ceiling panels, a little behind the figure
-    rx, ry = 0.15 * hgt, 0.024 * hgt
-    pool = np.exp(-0.5 * (((xx - fx) / rx) ** 2 + ((yy - (fy - 0.006 * hgt)) / ry) ** 2)) * 0.42
-    # 3) the body's silhouette laid back onto the floor, very soft
-    M2 = np.array([[1, 0, 0], [0, 0.06, fy * 0.94]], np.float32)
-    cast = cv2.warpAffine(a_out, M2, (w, h), flags=cv2.INTER_LINEAR)
-    cast = cv2.GaussianBlur(cast, (0, 0), 0.028 * hgt) * 0.25
-    s = 1 - (1 - np.clip(ao, 0, 1)) * (1 - np.clip(ao2, 0, 1)) * (1 - pool) * (1 - np.clip(cast, 0, 1))
-    return s.astype(np.float32)
+    pad = int(0.25 * hgt)
+    x0, x1 = int(max(fx - pad, 0)), int(min(fx + pad, w))
+    y0, y1 = int(max(fy - 0.12 * hgt, 0)), int(min(fy + 0.06 * hgt, h))
+    out = np.zeros((h, w), np.float32)
+    if x1 <= x0 or y1 <= y0:
+        return out
+    sub = a_out[y0:y1, x0:x1]
+    yy = np.arange(y0, y1, dtype=np.float32)[:, None]
+    shoes = (sub > 0.5) & (yy > fy - 0.06 * hgt)
+    if not shoes.any():
+        return out
+    k = 3  # vertical foreshortening
+    st = cv2.resize(shoes.astype(np.uint8), (sub.shape[1], sub.shape[0] * k), interpolation=cv2.INTER_NEAREST)
+    d = cv2.distanceTransform((1 - st).astype(np.uint8), cv2.DIST_L2, 5)
+    d = cv2.resize(d, (sub.shape[1], sub.shape[0]), interpolation=cv2.INTER_AREA) * (32 / 32)
+    scale = hgt / 900.0
+    dk = d / max(scale, 0.5)
+    dark = 0.40 * np.exp(-dk / 4.0) + 0.50 * np.exp(-dk / 16.0)
+    # light from above: no shadow above the soles' own height except right at the contact
+    above = np.clip((fy - 0.012 * hgt - yy) / (0.02 * hgt), 0, 1)
+    dark = dark * (1 - 0.85 * above)
+    xx = np.arange(x0, x1, dtype=np.float32)[None, :]
+    pool = 0.13 * np.exp(-0.5 * (((xx - fx) / (0.14 * hgt)) ** 2 + ((yy - (fy - 0.006 * hgt)) / (0.022 * hgt)) ** 2))
+    out[y0:y1, x0:x1] = 1 - (1 - np.clip(dark, 0, 0.8)) * (1 - pool)
+    return cv2.GaussianBlur(out, (0, 0), 0.8)
+
+
+class SourceClip:
+    """Clean foreground and matte of the source, readable at fractional frame numbers.
+
+    The figures are slowed down to match the camera arc the photo can support.
+    In-between frames are made by warping the two neighbours along their
+    optical flow (computed on the figures only, over flat grey) and blending.
+    """
+
+    def __init__(self, src_dir, alpha_dir):
+        self.src_dir, self.alpha_dir = src_dir, alpha_dir
+        self.cache, self.flows = {}, {}
+        self.dis = cv2.DISOpticalFlow_create(cv2.DISOPTICAL_FLOW_PRESET_MEDIUM)
+
+    def _raw(self, k):
+        if k not in self.cache:
+            rgb = load_rgb(self.src_dir / f"{k:04d}.png")
+            a = load_alpha(self.alpha_dir / f"{k:04d}.png")
+            self.cache[k] = (rgb, a)
+            for j in [j for j in self.cache if isinstance(j, int) and abs(j - k) > 4]:
+                del self.cache[j]
+        return self.cache[k]
+
+    def frame(self, k):
+        """Integer source frame (1-based): clean foreground colour, matte smoothed over 3 frames."""
+        if ("f", k) not in self.cache:
+            rgb, a = self._raw(k)
+            a = 0.25 * self._raw(k - 1)[1] + 0.5 * a + 0.25 * self._raw(k + 1)[1]
+            self.cache[("f", k)] = (decontaminate(rgb, a), a)
+            for j in [j for j in self.cache if isinstance(j, tuple) and abs(j[1] - k) > 2]:
+                del self.cache[j]
+        return self.cache[("f", k)]
+
+    def _flow(self, k):
+        if k not in self.flows:
+            ims = []
+            for j in (k, k + 1):
+                rgb, a = self.frame(j)
+                g = (rgb * a[..., None] + 0.5 * (1 - a[..., None])).mean(-1)
+                ims.append((g * 255).astype(np.uint8))
+            self.flows = {k: self.dis.calc(ims[0], ims[1], None)}
+        return self.flows[k]
+
+    def at(self, tau: float):
+        k = int(np.floor(tau))
+        f = tau - k
+        if f < 1e-3:
+            return self.frame(k)
+        if f > 1 - 1e-3:
+            return self.frame(k + 1)
+        F = self._flow(k)
+        h, w = F.shape[:2]
+        gx, gy = np.meshgrid(np.arange(w, dtype=np.float32), np.arange(h, dtype=np.float32))
+        out = []
+        for (rgb, a), d in ((self.frame(k), -f), (self.frame(k + 1), 1 - f)):
+            mx = (gx + np.float32(d) * F[..., 0]).astype(np.float32)
+            my = (gy + np.float32(d) * F[..., 1]).astype(np.float32)
+            st = np.dstack([rgb * a[..., None], a]).astype(np.float32)
+            out.append(cv2.remap(st, mx, my, cv2.INTER_LINEAR, borderMode=cv2.BORDER_REPLICATE))
+        st = (1 - f) * out[0] + f * out[1]
+        a = np.clip(st[..., 3], 0, 1)
+        fg = st[..., :3] / np.maximum(a, 1e-3)[..., None]
+        return np.clip(fg, 0, 1), a

@@ -49,10 +49,12 @@ def session(cache: Path, name: str, threads: int = 4):
     return ort.InferenceSession(str(model_path(cache, name)), so, providers=["CPUExecutionProvider"])
 
 
-def matte_frames(cache: Path, src_dir: Path, alpha_dir: Path, threads: int = 4, limit: int | None = None) -> int:
-    """BiRefNet on every frame not yet matted; 16-bit alpha PNGs. Returns frames done."""
+def matte_frames(cache: Path, src_dir: Path, alpha_dir: Path, threads: int = 4, limit: int | None = None,
+                 frames: range | None = None) -> int:
+    """BiRefNet on every (wanted) frame not yet matted; 16-bit alpha PNGs. Returns frames done."""
     alpha_dir.mkdir(parents=True, exist_ok=True)
-    todo = [f for f in sorted(src_dir.glob("*.png")) if not (alpha_dir / f.name).exists()]
+    todo = [f for f in sorted(src_dir.glob("*.png")) if not (alpha_dir / f.name).exists()
+            and (frames is None or int(f.stem) in frames)]
     if limit:
         todo = todo[:limit]
     if not todo:

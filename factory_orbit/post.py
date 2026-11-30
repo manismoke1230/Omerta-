@@ -21,7 +21,7 @@ def lin_to_srgb(x):
 
 
 class Look:
-    def __init__(self, size, seed=7, grain=0.55, exposure=0.80, bloom=1.0, vignette=0.12):
+    def __init__(self, size, seed=7, grain=0.55, exposure=0.95, bloom=1.0, vignette=0.12):
         w, h = size
         self.size = size
         self.rng = np.random.default_rng(seed)
@@ -46,7 +46,7 @@ class Look:
 
         lin = srgb_to_lin(np.clip(img, 0, 1)) * self.exposure
         # bloom + warm halation from the ceiling panels and bright fabric
-        bright = np.clip(lin - 0.55, 0, None)
+        bright = np.clip(lin - 0.62, 0, None)
         if self.bloom > 0 and bright.max() > 0:
             small = cv2.resize(bright, (self.size[0] // 4, self.size[1] // 4), interpolation=cv2.INTER_AREA)
             b1 = cv2.resize(cv2.GaussianBlur(small, (0, 0), 4), self.size, interpolation=cv2.INTER_LINEAR)
@@ -56,14 +56,14 @@ class Look:
 
         # tone: soft shoulder, film toe, a little contrast
         x = lin
-        y = x * (1 + x / 1.6 ** 2) / (1 + x)            # extended Reinhard shoulder
+        y = x * (1 + x / 1.15 ** 2) / (1 + x)           # extended Reinhard shoulder, white at 1.15
         s = lin_to_srgb(y)
         s = s + 0.24 * (s * s * (3 - 2 * s) - s)          # gentle S
-        s = 0.012 + 0.978 * s                            # lifted black, no pure white
+        s = 0.010 + 0.985 * s                            # lifted black, no pure white
 
         # colour: desaturate a touch (more in highlights), cool shadows / warm highlights
         luma = (s * np.array([0.2126, 0.7152, 0.0722])).sum(-1, keepdims=True)
-        sat = 0.90 - 0.15 * np.clip((luma - 0.7) / 0.3, 0, 1)
+        sat = 0.93 - 0.06 * np.clip((luma - 0.75) / 0.25, 0, 1)
         s = luma + (s - luma) * sat
         sh = np.clip(1 - luma / 0.45, 0, 1)
         hi = np.clip((luma - 0.55) / 0.45, 0, 1)

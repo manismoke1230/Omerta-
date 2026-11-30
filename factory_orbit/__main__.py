@@ -1,7 +1,7 @@
 """Command line: python -m factory_orbit <command>
 
-  prepare   source frames, BiRefNet mattes, photo depth and x4 super-resolution
-            (resumable; mattes take ~25 s a frame on 4 CPU cores)
+  prepare   source frames, BiRefNet mattes (frames 39-111), photo depth and x4
+            super-resolution (resumable; mattes take ~25 s a frame on 4 CPU cores)
   render    the shot -> review/factory_orbit/factory_orbit.mp4
   review    contact sheet, before/after frames and stills for a render
 """
@@ -38,11 +38,16 @@ def cmd_prepare(a):
         sr = models.super_resolve(CACHE, photo, a.threads)
         cv2.imwrite(str(work / "photo_x4.png"), cv2.cvtColor(sr, cv2.COLOR_RGB2BGR))
         print("wrote super-resolved photo")
+    # only the source frames the shot uses (plus one either side for matte smoothing)
+    lo = int(min(render.SRC_FROM, render.SRC_TO)) - 1
+    hi = int(max(render.SRC_FROM, render.SRC_TO)) + 1
+    need = [src / f"{k:04d}.png" for k in range(lo, hi + 1)]
     # BiRefNet's memory creeps up per run; do it in fresh processes of 25 frames
-    while any(not (work / "alpha" / f.name).exists() for f in src.glob("*.png")):
+    while any(not (work / "alpha" / f.name).exists() for f in need):
         subprocess.run([sys.executable, "-c",
                         "import sys; from pathlib import Path; from factory_orbit import models; "
-                        f"models.matte_frames(Path(r'{CACHE}'), Path(r'{src}'), Path(r'{work / 'alpha'}'), {a.threads}, 25)"],
+                        f"models.matte_frames(Path(r'{CACHE}'), Path(r'{src}'), Path(r'{work / 'alpha'}'), "
+                        f"{a.threads}, 25, range({lo}, {hi + 1}))"],
                        check=True, cwd=ROOT)
     print("prepare: done")
 

@@ -5,7 +5,9 @@ a set of planes facing the camera, or between floor bands that all lie on the
 true floor plane. Every plane is blurred once with the circle of confusion of
 its depth, then warped per frame by the homography the moving camera induces.
 A plane stack has no holes inside a surface and no shimmer, and the floor is
-exact, which is what keeps the mannequins' feet from sliding.
+exact, which is what keeps the mannequins' feet from sliding. Each plane is
+continued a little way underneath the planes in front of it, so a camera move
+uncovers more of the same surface instead of a hole or a ghost.
 """
 from __future__ import annotations
 
@@ -44,6 +46,26 @@ def tent_weights(inv: np.ndarray, centers: np.ndarray) -> list[np.ndarray]:
     return res
 
 
+def push_pull(color: np.ndarray, weight: np.ndarray, levels: int = 9) -> np.ndarray:
+    """Fill colour where weight is ~0 from the surrounding weighted colour (smooth, fast)."""
+    h, w = weight.shape
+    small = (w // 2, h // 2)
+    c = cv2.resize(color * weight[..., None], small, interpolation=cv2.INTER_AREA)
+    wt = cv2.resize(weight, small, interpolation=cv2.INTER_AREA)
+    cs, ws = [c], [wt]
+    for _ in range(levels):
+        if min(cs[-1].shape[:2]) < 4:
+            break
+        cs.append(cv2.pyrDown(cs[-1]))
+        ws.append(cv2.pyrDown(ws[-1]))
+    est = cs[-1] / np.maximum(ws[-1], 1e-6)[..., None]
+    for c_i, w_i in zip(cs[-2::-1], ws[-2::-1]):
+        up = cv2.pyrUp(est, dstsize=(c_i.shape[1], c_i.shape[0]))
+        a = np.clip(w_i * 4, 0, 1)[..., None]
+        est = a * (c_i / np.maximum(w_i, 1e-6)[..., None]) + (1 - a) * up
+    return cv2.resize(est, (w, h), interpolation=cv2.INTER_LINEAR)
+
+
 class Layer:
     def __init__(self, rgba, off, n_s, d_s, depth, name):
         self.rgba, self.off, self.n_s, self.d_s, self.depth, self.name = rgba, off, n_s, d_s, depth, name
@@ -51,8 +73,8 @@ class Layer:
 
 class BackgroundStack:
     def __init__(self, scene: Scene, tex: np.ndarray, sc: int, cam_mid: Cam, focus: float,
-                 aperture: float, roi: tuple[int, int, int, int], n_obj: int = 14, n_floor: int = 6,
-                 z_far: float = 16.0, log=print):
+                 aperture: float, roi: tuple[int, int, int, int], n_obj: int = 44, n_floor: int = 6,
+                 z_far: float = 16.0, fill_reach: int = 90, log=print):
         self.scene, self.sc = scene, sc
         x0, y0, x1, y1 = roi
         self.roi = roi
@@ -74,15 +96,34 @@ class BackgroundStack:
         fl = inv[floor_s > 0.5]
         fl_c = np.linspace(fl.max(), max(fl.min(), 1 / z_far), n_floor) if fl.size else np.array([])
 
+        # Objects: every pixel belongs to exactly one plane (1 px feather), so a
+        # depth break never turns into a see-through double image. Floor bands are
+        # coplanar, so they can share pixels smoothly.
+        nearest = np.zeros(inv.shape, np.int16)
+        best = np.full(inv.shape, np.inf, np.float32)
+        for k, c in enumerate(obj_c):
+            d = np.abs(inv - c)
+            m = d < best
+            nearest[m], best[m] = k, d[m]
+        # ...but on a continuous slanted surface hard planes would crack at every
+        # boundary, so there neighbouring planes share pixels (tent weights).
+        step = abs(obj_c[1] - obj_c[0])
+        ker = np.ones((5 * sc + 1, 5 * sc + 1), np.uint8)
+        jump = (cv2.dilate(inv, ker) - cv2.erode(inv, ker)) > 1.5 * step
+        hard = cv2.GaussianBlur(cv2.dilate(jump.astype(np.uint8), ker).astype(np.float32), (0, 0), 1.5 * sc)
+        hard = np.clip(hard * 1.5, 0, 1)
+        tents = tent_weights(inv, obj_c)
         specs = []   # (depth, kind, weight map)
-        for c, w in zip(obj_c, tent_weights(inv, obj_c)):
+        for k, c in enumerate(obj_c):
+            w_hard = cv2.GaussianBlur((nearest == k).astype(np.float32), (0, 0), 0.5 * sc)
+            w = hard * w_hard + (1 - hard) * tents[k]
             specs.append((1 / c, "obj", w * (1 - floor_s)))
         if fl.size:
             for c, w in zip(fl_c, tent_weights(inv, fl_c)):
                 specs.append((1 / c - 1e-3, "floor", w * floor_s))
         specs.sort(key=lambda s: -s[0])          # far -> near
 
-        # backdrop: far plane, opaque, near content inpainted away
+        # backdrop: far plane, opaque, near content inpainted away (last resort)
         far = (1 / inv) > 9.0
         small = cv2.resize(tex, (size[0] // 4, size[1] // 4), interpolation=cv2.INTER_AREA)
         msk = cv2.resize((~far).astype(np.uint8), (size[0] // 4, size[1] // 4), interpolation=cv2.INTER_NEAREST)
@@ -97,14 +138,38 @@ class BackgroundStack:
         n_far, d_far = self._plane_far(cam_mid, z_far)
         self.layers = [Layer(bd_rgba, (0, 0), n_far, d_far, z_far, "backdrop")]
 
+        reach = fill_reach * sc
+        # What a moving camera can uncover behind a pixel is, at most, the farthest
+        # surface within reach of it (parallax here is mostly sideways). Each hidden
+        # pixel is filled by that one plane only, so a fill can never sit in front
+        # of a farther surface that should show.
+        far_inv = cv2.erode(inv, cv2.getStructuringElement(cv2.MORPH_RECT, (2 * reach + 1, 2 * (reach // 6) + 1)))
+        centers = np.array([1 / d for d, _, _ in specs])
+        fill_owner = np.abs(far_inv[..., None] - centers[None, None, :]).argmin(-1)
         cum = np.zeros(inv.shape, np.float32)
         cp, sp = np.cos(scene.pitch), np.sin(scene.pitch)
-        for depth, kind, w in specs:
+        for li, (depth, kind, w) in enumerate(specs):
             cum += w
             a = np.where(cum > 1e-4, w / np.maximum(cum, 1e-4), 0).astype(np.float32)
             if a.max() < 1e-3:
                 continue
-            rgba = np.dstack([tex * a[..., None], a])
+            own = w > 0.5
+            # fill behind: continue this plane's content under nearer planes, so
+            # what the moving camera uncovers is this surface, not a hole
+            dist, lab = cv2.distanceTransformWithLabels((~own).astype(np.uint8), cv2.DIST_L2, 5,
+                                                        labelType=cv2.DIST_LABEL_PIXEL)
+            behind = (1 - cum) > 0.5
+            ext = np.clip((reach - dist) / (0.15 * reach), 0, 1) * behind * (a < 0.02) * (fill_owner == li)
+            col = tex
+            if ext.max() > 0 and own.any():
+                # stretch the nearest pixel of this surface into the hidden area
+                pts = np.argwhere(own)                       # row-major, matches label order
+                idx = np.clip(lab - 1, 0, len(pts) - 1)
+                near = tex[pts[idx, 0], pts[idx, 1]]
+                near = cv2.GaussianBlur(near, (0, 0), 1.5 * sc)
+                col = np.where((ext > 0)[..., None], near, tex)
+            alpha = np.maximum(a, ext).astype(np.float32)
+            rgba = np.dstack([col * alpha[..., None], alpha])
             k = disk_kernel(self.coc(depth))
             if k is not None:
                 rgba = cv2.filter2D(rgba, -1, k, borderType=cv2.BORDER_CONSTANT)
@@ -131,6 +196,7 @@ class BackgroundStack:
         K0 = self.scene.K0()
         x0, y0 = self.roi[0], self.roi[1]
         out = None
+        cover = np.zeros((size[1], size[0]), np.float32)
         for L in self.layers:
             H = cam.plane_homography(K0, self.M, L.n_s, L.d_s)
             ox, oy = L.off
@@ -146,4 +212,15 @@ class BackgroundStack:
                 continue
             a = w[..., 3:4]
             out = w[..., :3] + out * (1 - a)
+            cover = a[..., 0] + cover * (1 - a[..., 0])
+        # whatever no plane covers (thin slivers at depth breaks): fill from around it
+        hole = (cover < 0.97).astype(np.uint8)
+        if hole.any():
+            half = (size[0] // 2, size[1] // 2)
+            sm = cv2.resize(np.clip(out, 0, 1), half, interpolation=cv2.INTER_AREA)
+            hm = cv2.dilate(cv2.resize(hole, half, interpolation=cv2.INTER_NEAREST), np.ones((3, 3), np.uint8))
+            fill = cv2.inpaint((sm * 255).astype(np.uint8), hm, 5, cv2.INPAINT_TELEA).astype(np.float32) / 255
+            fill = cv2.resize(fill, size, interpolation=cv2.INTER_LINEAR)
+            k = np.clip(1 - cover, 0, 1)[..., None]
+            out = out * (1 - k) + fill * k
         return out
