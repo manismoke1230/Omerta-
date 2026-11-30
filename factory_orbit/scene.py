@@ -10,6 +10,7 @@ Z forward and level.
 """
 from __future__ import annotations
 
+import cv2
 import numpy as np
 
 F0 = 1150.0          # focal length of the photo, px (phone main camera)
@@ -18,6 +19,17 @@ CAM_H = 1.5          # photo camera height above the floor, m
 # Regions of the client photo (1537 x 864) that are plainly floor / ceiling tiles.
 FLOOR_BOXES = [(0, 720, 260, 864), (470, 810, 650, 864), (0, 760, 40, 864)]   # x0, y0, x1, y1
 CEILING_BOXES = [(20, 10, 560, 230)]
+
+# Hand roto for the depth map. The cream ink bottles on top of each printer are
+# the same colour as the wall behind them, and the depth model merges their tops
+# into the wall; left alone they smear across the wall as the camera moves.
+# Each box (photo px) takes the depth of the cabinet top just below it.
+DEPTH_FIXES = [
+    (283, 426, 404, 476),   # middle printer: ink tank cluster
+    (421, 438, 440, 478),   # middle printer: spray can
+    (115, 459, 209, 499),   # printer 3: ink tanks
+    (18, 460, 105, 496),    # printer 1: ink tanks
+]
 
 
 def calibrate(disp: np.ndarray) -> tuple[float, float, float]:
@@ -67,9 +79,19 @@ class Scene:
         inv = (disp_p - DISP_B) / s
         inv_floor = (dy * cp - sp) / CAM_H
         floor = (v > Y_H + 25) & (np.abs(inv - inv_floor) < 0.06 * np.maximum(inv_floor, 1e-3))
+        # the concrete is grey: anything strongly coloured near the floor (the red
+        # stool's legs, fabric) stands on it rather than being part of it
+        mx, mn = img_p.max(-1), img_p.min(-1)
+        sat = (mx - mn) / np.maximum(mx, 1e-3)
+        coloured = cv2.dilate((sat > 0.24).astype(np.uint8), np.ones((5, 5), np.uint8)) > 0
+        floor &= ~coloured
         floor |= v >= h0                      # padded rows are floor by construction
         self.floor_mask = floor
         inv = np.where(floor, inv_floor, inv)
+        for bx0, by0, bx1, by1 in DEPTH_FIXES:
+            xs = slice(bx0 + pad_left, bx1 + pad_left)
+            below = inv[by1 + 3:by1 + 15, xs]
+            inv[by0:by1, xs] = np.median(below)
         self.inv = np.clip(inv, 1 / 30.0, 1 / 2.5)   # inverse z-depth in the photo camera
         z = 1 / self.inv
         self.dx, self.dy = dx, dy

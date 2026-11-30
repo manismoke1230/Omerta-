@@ -74,7 +74,7 @@ class Layer:
 class BackgroundStack:
     def __init__(self, scene: Scene, tex: np.ndarray, sc: int, cam_mid: Cam, focus: float,
                  aperture: float, roi: tuple[int, int, int, int], n_obj: int = 44, n_floor: int = 6,
-                 z_far: float = 16.0, fill_reach: int = 90, log=print):
+                 z_far: float = 16.0, fill_reach: int = 90, inpaint=None, log=print):
         self.scene, self.sc = scene, sc
         x0, y0, x1, y1 = roi
         self.roi = roi
@@ -87,7 +87,43 @@ class BackgroundStack:
         floor = scene.floor_mask[y0:y1, x0:x1].astype(np.float32)
         size = ((x1 - x0) * sc, (y1 - y0) * sc)
         up = lambda a: cv2.resize(a.astype(np.float32), size, interpolation=cv2.INTER_LINEAR)
-        inv = up(1.0 / np.maximum(zmid, 0.5))
+        inv1 = 1.0 / np.maximum(zmid, 0.5)
+        # The depth map's edges are soft ramps several pixels wide. Left alone,
+        # a ramp is sliced across intermediate planes that then drift apart into a
+        # comb of copies. Inside every depth break each pixel is snapped to the near
+        # or the far side. Clear cases go by depth; the ambiguous middle of the ramp
+        # goes to whichever side it matches in colour (local means of each side).
+        k = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (15, 15))
+        objs = np.where(floor < 0.5, inv1, 0).astype(np.float32)
+        near = cv2.dilate(objs, k)
+        far = cv2.erode(np.where(floor < 0.5, inv1, 1.0).astype(np.float32), k)
+        rng_ = np.maximum(near - far, 1e-6)
+        brk = ((near - far) > 0.010) & (floor < 0.5)
+        t = (inv1 - far) / rng_
+        img1 = scene.img[y0:y1, x0:x1].astype(np.float32)
+        sure_n = (t > 0.75).astype(np.float32)
+        sure_f = (t < 0.20).astype(np.float32)
+        box = lambda a: cv2.boxFilter(a, -1, (31, 31), normalize=False)
+        mn = box(img1 * sure_n[..., None]) / np.maximum(box(sure_n), 1e-3)[..., None]
+        mf = box(img1 * sure_f[..., None]) / np.maximum(box(sure_f), 1e-3)[..., None]
+        dn = ((img1 - mn) ** 2).sum(-1)
+        df = ((img1 - mf) ** 2).sum(-1)
+        go_near = np.where(t > 0.75, True, np.where(t < 0.20, False, dn < df))
+        # snap to each side's local mean depth, not its extreme: an extreme would
+        # leave a ring at a slightly different depth from the surface it belongs to
+        inv_n = box(inv1 * sure_n) / np.maximum(box(sure_n), 1e-3)
+        inv_f = box(inv1 * sure_f) / np.maximum(box(sure_f), 1e-3)
+        inv_n = np.where(box(sure_n) > 0.5, inv_n, near)
+        inv_f = np.where(box(sure_f) > 0.5, inv_f, far)
+        inv1 = np.where(brk, np.where(go_near, inv_n, inv_f), inv1)
+        self.inv1 = inv1
+        inv = up(inv1)
+        # clean plate of the far background (nearer machines removed), for what
+        # the move uncovers behind them; smooth fill is the fallback
+        plate = None
+        if inpaint is not None:
+            near_m = cv2.dilate((((1 / inv1) < 9.0) & (floor < 0.5)).astype(np.uint8), np.ones((5, 5), np.uint8))
+            plate = up(inpaint(scene.img[y0:y1, x0:x1].astype(np.float32), near_m.astype(np.float32)))
         floor_s = cv2.GaussianBlur(up(floor), (0, 0), 0.7 * sc)
         tex = tex[y0 * sc:y1 * sc, x0 * sc:x1 * sc].astype(np.float32)
 
@@ -129,7 +165,7 @@ class BackgroundStack:
         msk = cv2.resize((~far).astype(np.uint8), (size[0] // 4, size[1] // 4), interpolation=cv2.INTER_NEAREST)
         inp = cv2.inpaint((np.clip(small, 0, 1) * 255).astype(np.uint8), msk, 12, cv2.INPAINT_TELEA)
         inp = cv2.resize(inp.astype(np.float32) / 255, size, interpolation=cv2.INTER_CUBIC)
-        bd = np.where(far[..., None], tex, inp)
+        bd = np.where(far[..., None], tex, inp if plate is None else plate)
         self.coc = lambda z: sc * F0 * aperture * abs(1 / focus - 1 / z)
         k = disk_kernel(self.coc(z_far))
         if k is not None:
@@ -137,6 +173,7 @@ class BackgroundStack:
         bd_rgba = np.dstack([bd, np.ones(bd.shape[:2], np.float32)])
         n_far, d_far = self._plane_far(cam_mid, z_far)
         self.layers = [Layer(bd_rgba, (0, 0), n_far, d_far, z_far, "backdrop")]
+        self.has_plate = plate is not None
 
         reach = fill_reach * sc
         # What a moving camera can uncover behind a pixel is, at most, the farthest
@@ -156,18 +193,15 @@ class BackgroundStack:
             own = w > 0.5
             # fill behind: continue this plane's content under nearer planes, so
             # what the moving camera uncovers is this surface, not a hole
-            dist, lab = cv2.distanceTransformWithLabels((~own).astype(np.uint8), cv2.DIST_L2, 5,
-                                                        labelType=cv2.DIST_LABEL_PIXEL)
+            dist = cv2.distanceTransform((~own).astype(np.uint8), cv2.DIST_L2, 5)
             behind = (1 - cum) > 0.5
             ext = np.clip((reach - dist) / (0.15 * reach), 0, 1) * behind * (a < 0.02) * (fill_owner == li)
             col = tex
             if ext.max() > 0 and own.any():
-                # stretch the nearest pixel of this surface into the hidden area
-                pts = np.argwhere(own)                       # row-major, matches label order
-                idx = np.clip(lab - 1, 0, len(pts) - 1)
-                near = tex[pts[idx, 0], pts[idx, 1]]
-                near = cv2.GaussianBlur(near, (0, 0), 1.5 * sc)
-                col = np.where((ext > 0)[..., None], near, tex)
+                # continue this surface's colour smoothly into the hidden area (copying
+                # texture would copy whatever rim of a nearer object is left on it)
+                fill = plate if (plate is not None and depth > 8.5) else push_pull(tex, w * own)
+                col = np.where((ext > 0)[..., None], fill, tex)
             alpha = np.maximum(a, ext).astype(np.float32)
             rgba = np.dstack([col * alpha[..., None], alpha])
             k = disk_kernel(self.coc(depth))
@@ -213,14 +247,18 @@ class BackgroundStack:
             a = w[..., 3:4]
             out = w[..., :3] + out * (1 - a)
             cover = a[..., 0] + cover * (1 - a[..., 0])
-        # whatever no plane covers (thin slivers at depth breaks): fill from around it
+        # hair-thin slivers no plane covers (cracks at depth breaks): fill from
+        # around them; wider gaps show the backdrop, which is the clean plate
         hole = (cover < 0.97).astype(np.uint8)
+        if self.has_plate:
+            k7 = np.ones((7, 7), np.uint8)
+            hole = hole & (1 - cv2.dilate(cv2.erode(hole, k7), k7))
         if hole.any():
             half = (size[0] // 2, size[1] // 2)
             sm = cv2.resize(np.clip(out, 0, 1), half, interpolation=cv2.INTER_AREA)
             hm = cv2.dilate(cv2.resize(hole, half, interpolation=cv2.INTER_NEAREST), np.ones((3, 3), np.uint8))
             fill = cv2.inpaint((sm * 255).astype(np.uint8), hm, 5, cv2.INPAINT_TELEA).astype(np.float32) / 255
             fill = cv2.resize(fill, size, interpolation=cv2.INTER_LINEAR)
-            k = np.clip(1 - cover, 0, 1)[..., None]
+            k = (np.clip(1 - cover, 0, 1) * hole)[..., None]
             out = out * (1 - k) + fill * k
         return out

@@ -5,9 +5,9 @@ Normally run through `python -m factory_orbit render`; see __main__.py.
 Timing. The source's camera swings about 30 degrees and the figures turn with
 it; a single photo cannot support an arc that wide. So the figures are taken
 from source frames 95 -> 70, played in reverse and slowed to fill the 7 s with
-flow-interpolated in-betweens, and the camera arcs 7.5 degrees to the left -
-the arc that matches the turn they show over that span, so both shoes stay
-put on the floor.
+flow-interpolated in-betweens, and the camera arcs 4.5 degrees to the left -
+the turn the figures actually show over that span (measured on the face), and
+an arc at which both shoes stay within ~2 px of their floor points.
 """
 from __future__ import annotations
 
@@ -36,7 +36,7 @@ FIG_HEIGHT = 1.86            # m, shoe sole to top of beanie
 F1 = 3000.0                  # output focal length, px
 CY1 = 545.0                  # horizon row of the level output camera (lens shift: framing low)
 YAW_MID = np.radians(-23.3)  # mid-shot heading (photo camera looks along 0)
-ARC = np.radians(7.5)        # total arc around the pair, camera moving left
+ARC = np.radians(4.5)        # total arc around the pair, camera moving left
 APERTURE = 0.030             # m, entrance pupil
 SHAKE = (np.radians(0.04), np.radians(0.03), np.radians(0.05))   # yaw, pitch, roll amplitudes
 # source frames (1-based) at the first and last output frame. Solved together with
@@ -141,7 +141,10 @@ def main(argv=None):
     tex2 = np.pad(tex2, ((0, PAD_BOTTOM * 2), (PAD_LEFT * 2, 0), (0, 0)), mode="symmetric")
     focus = cam_mid.depth(0.5 * (feet[0] + feet[1]) - np.array([0, 0.9, 0]))
     roi = (0, 120, PAD_LEFT + 1050, scene.H)
-    bs = BackgroundStack(scene, tex2, 2, cam_mid, focus, APERTURE, roi)
+    from . import models
+    cache = Path(__file__).resolve().parent.parent / ".cache" / "factory_orbit"
+    bs = BackgroundStack(scene, tex2, 2, cam_mid, focus, APERTURE, roi,
+                         inpaint=lambda im, m: models.inpaint(cache, im, m))
     print(f"background ready {time.time() - t0:.0f}s", flush=True)
 
     look = Look((W_OUT, H_OUT))

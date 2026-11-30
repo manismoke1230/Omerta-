@@ -4,6 +4,8 @@
 - Depth Anything V2 Base (monocular depth): gives the factory photo its depth.
 - Swin2SR real-world x4, PSNR variant (super-resolution): a cleaner, sharper
   base for the photo, which is magnified about 2.4x in the shot.
+- LaMa (inpainting): a clean plate of the far background with the nearer
+  machines removed, used only for the slivers the camera move uncovers.
 
 None of them generates picture content. Weights are downloaded once from
 Hugging Face into .cache/factory_orbit/models/.
@@ -20,6 +22,7 @@ import numpy as np
 
 HF = "https://huggingface.co/{repo}/resolve/main/onnx/model.onnx"
 MODELS = {
+    "lama": "Carve/LaMa-ONNX",
     "birefnet": "onnx-community/BiRefNet-ONNX",
     "depth": "onnx-community/depth-anything-v2-base",
     "sr": "Xenova/swin2SR-realworld-sr-x4-64-bsrgan-psnr",
@@ -33,6 +36,8 @@ def model_path(cache: Path, name: str) -> Path:
     if not p.exists():
         p.parent.mkdir(parents=True, exist_ok=True)
         url = HF.format(repo=MODELS[name])
+        if name == "lama":
+            url = "https://huggingface.co/Carve/LaMa-ONNX/resolve/main/lama_fp32.onnx"
         print(f"downloading {MODELS[name]} ...", flush=True)
         urllib.request.urlretrieve(url, p.with_suffix(".part"))
         os.replace(p.with_suffix(".part"), p)
@@ -115,3 +120,20 @@ def super_resolve(cache: Path, img_rgb: np.ndarray, threads: int = 4, tile: int 
             if n % 20 == 0:
                 print(f"super-resolution {n}/{total}", flush=True)
     return (np.clip(out / np.maximum(wsum, 1e-6), 0, 1) * 255 + 0.5).astype(np.uint8)
+
+
+def inpaint(cache: Path, img_rgb: np.ndarray, mask: np.ndarray, threads: int = 4) -> np.ndarray:
+    """LaMa at 512 x 512 on the whole (square-padded) image. float RGB 0..1 in and out."""
+    sess = session(cache, "lama", threads)
+    h, w = mask.shape
+    S = max(h, w)
+    im = np.zeros((S, S, 3), np.float32)
+    im[:h, :w] = img_rgb
+    m = np.ones((S, S), np.float32)
+    m[:h, :w] = mask
+    x = cv2.resize(im, (512, 512), interpolation=cv2.INTER_AREA).transpose(2, 0, 1)[None]
+    mm = (cv2.resize(m, (512, 512), interpolation=cv2.INTER_NEAREST) > 0.5).astype(np.float32)[None, None]
+    y = sess.run(None, {"image": x.astype(np.float32), "mask": mm})[0][0].transpose(1, 2, 0)
+    if y.max() > 2:
+        y = y / 255.0
+    return np.clip(cv2.resize(y, (S, S), interpolation=cv2.INTER_CUBIC)[:h, :w], 0, 1).astype(np.float32)
