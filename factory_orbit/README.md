@@ -1,5 +1,28 @@
 # Factory Orbit — the mannequin clip, moved into the real factory
 
+Two versions of the same shot live here:
+
+| Version | Output | Command |
+|---|---|---|
+| **Studio White** (latest) | `review/factory_orbit/studio_white.mp4`, 1080 × 1920, 7 s, with room tone | `python -m factory_orbit studio` |
+| Factory | `review/factory_orbit/factory_orbit.mp4`, 1080 × 1440, 7 s | `python -m factory_orbit render` |
+
+## Studio White
+
+Made to the client's reference video: a phone clip of a mannequin turning in front of a plain white wall. Same look:
+
+- **Format:** 9:16.
+- **Backdrop:** seamless and properly white, 247 at the top easing to about 229 at the floor. Like the reference wall, it is lit from above-left, with a touch of warmth low down and faint shading behind the pair.
+- **Camera:** a phone on a stand, with barely-there drift. It sharpens and smooths noise the way phones do, with a gentle contrast curve.
+- **Sound:** quiet room tone at the reference's level, about −60 dBFS. It is synthesized, not copied.
+- **Length:** shorter than the reference: 7 s, the whole source clip at its own speed.
+
+The motion is the source camera's slow orbit (about 25°). On a featureless backdrop it reads as what it is: an arc around two mannequins whose feet stay put, with the back one sliding a little against the front one. The source camera's wobble is smoothed out, and the pair is held centred and at a constant average size (`camera_path` in `studio.py`). The mannequins themselves go through the same steps as below: matte, figure split, plate removal, edge unmixing, beanie shading. They get soft contact shadows on the white floor and light wrap from the white room.
+
+What it can't do: the reference turns a full 360°. The source only ever shows the front of these mannequins (about 25° of turn), so a full turn would mean inventing their backs, and this pipeline doesn't invent picture content.
+
+## Factory
+
 The supplied clip (`assets/factory/orbit_source.mp4`, 7 s, 1080 × 1440, 30 fps) was AI-generated: two mannequins in an invented knitting hall, with the giveaways that come with it. The background is too perfect and warps as the camera orbits, the beanies look like flat stickers, the edges are cut-out, the lighting is flat and nothing casts a shadow.
 
 This package puts the same two mannequins into the client's real print hall (`assets/factory/factory_photo.webp`) and makes the result behave like one camera filmed it.

@@ -49,16 +49,24 @@ def split_figures(rgb: np.ndarray, alpha: np.ndarray) -> list[np.ndarray]:
     for k in (1, 2):
         sel = (lab == k).astype(np.float32)
         sel = cv2.GaussianBlur(cv2.dilate(sel, np.ones((3, 3), np.uint8)), (0, 0), 0.8)
-        a = alpha * np.clip(sel, 0, 1)
-        # drop specks: keep the main connected body
+        out.append(alpha * np.clip(sel, 0, 1))
+    # a piece cut off from one figure's body belongs to whichever body it is
+    # nearest (e.g. a bite of the back figure's sleeve the split gave to the
+    # front figure's arm)
+    bodies = []
+    for a in out:
         lab2, n = ndimage.label(a > 0.3)
         if n > 1:
             sizes = ndimage.sum(np.ones_like(lab2), lab2, range(1, n + 1))
-            body = lab2 == (1 + int(np.argmax(sizes)))
-            near = cv2.dilate(body.astype(np.uint8), np.ones((9, 9), np.uint8)) > 0
-            a = a * near
-        out.append(a)
-    return out
+            bodies.append(lab2 == (1 + int(np.argmax(sizes))))
+        else:
+            bodies.append(lab2 > 0)
+    grow = [cv2.dilate(b.astype(np.uint8), np.ones((5, 5), np.uint8)) > 0 for b in bodies]
+    dist = [cv2.distanceTransform((~b).astype(np.uint8), cv2.DIST_L2, 5) for b in bodies]
+    to0 = dist[0] <= dist[1]
+    stray = (out[0] * ~grow[0]) + (out[1] * ~grow[1])
+    out = [out[0] * grow[0] + stray * to0, out[1] * grow[1] + stray * ~to0]
+    return [np.clip(a, 0, 1).astype(np.float32) for a in out]
 
 
 def decontaminate(rgb: np.ndarray, alpha: np.ndarray) -> np.ndarray:
@@ -213,19 +221,23 @@ def place(rgb: np.ndarray, a: np.ndarray, foot_src, s: float, roll: float, foot_
     return out
 
 
-def contact_shadow(a_out: np.ndarray, foot, hgt: float) -> np.ndarray:
+def contact_shadow(a_out: np.ndarray, foot, hgt: float, pool_amt: float = 0.13, pool_rx: float = 0.14,
+                   taper: bool = False, falloff: float = 16.0) -> np.ndarray:
     """Floor darkening for one placed figure (0..1).
 
     Darkness falls off with distance from the shoe outline, measured on a
     floor foreshortened 3:1 (the floor recedes, so shadows are flat ellipses):
     ~65 % within 3 px, ~35 % at 10 px, nearly gone by 40 px. A faint, wide
-    pool from the ceiling panels sits under the pair of shoes.
+    pool from the ceiling panels sits under the pair of shoes. On a plain
+    floor (`taper`), the working box is larger and faded to zero at its edges
+    so it can never show as a rectangle.
     """
     h, w = a_out.shape
     fx, fy = foot
-    pad = int(0.25 * hgt)
+    pad = int((0.40 if taper else 0.25) * hgt)
     x0, x1 = int(max(fx - pad, 0)), int(min(fx + pad, w))
-    y0, y1 = int(max(fy - 0.12 * hgt, 0)), int(min(fy + 0.06 * hgt, h))
+    y0 = int(max(fy - (0.16 if taper else 0.12) * hgt, 0))
+    y1 = int(min(fy + (0.10 if taper else 0.06) * hgt, h))
     out = np.zeros((h, w), np.float32)
     if x1 <= x0 or y1 <= y0:
         return out
@@ -240,13 +252,19 @@ def contact_shadow(a_out: np.ndarray, foot, hgt: float) -> np.ndarray:
     d = cv2.resize(d, (sub.shape[1], sub.shape[0]), interpolation=cv2.INTER_AREA) * (32 / 32)
     scale = hgt / 900.0
     dk = d / max(scale, 0.5)
-    dark = 0.40 * np.exp(-dk / 4.0) + 0.50 * np.exp(-dk / 16.0)
+    dark = 0.40 * np.exp(-dk / 4.0) + 0.50 * np.exp(-dk / falloff)
     # light from above: no shadow above the soles' own height except right at the contact
     above = np.clip((fy - 0.012 * hgt - yy) / (0.02 * hgt), 0, 1)
     dark = dark * (1 - 0.85 * above)
     xx = np.arange(x0, x1, dtype=np.float32)[None, :]
-    pool = 0.13 * np.exp(-0.5 * (((xx - fx) / (0.14 * hgt)) ** 2 + ((yy - (fy - 0.006 * hgt)) / (0.022 * hgt)) ** 2))
-    out[y0:y1, x0:x1] = 1 - (1 - np.clip(dark, 0, 0.8)) * (1 - pool)
+    pool = pool_amt * np.exp(-0.5 * (((xx - fx) / (pool_rx * hgt)) ** 2
+                                     + ((yy - (fy - 0.006 * hgt)) / (0.022 * hgt)) ** 2))
+    val = 1 - (1 - np.clip(dark, 0, 0.8)) * (1 - pool)
+    if taper:
+        ty = np.sin(np.linspace(0, np.pi, y1 - y0))[:, None] ** 0.5
+        tx = np.sin(np.linspace(0, np.pi, x1 - x0))[None, :] ** 0.5
+        val = val * ty * tx
+    out[y0:y1, x0:x1] = val
     return cv2.GaussianBlur(out, (0, 0), 0.8)
 
 
@@ -264,6 +282,10 @@ class SourceClip:
         self.dis = cv2.DISOpticalFlow_create(cv2.DISOPTICAL_FLOW_PRESET_MEDIUM)
 
     def _raw(self, k):
+        # at the ends of the clip, the missing neighbour is the frame itself
+        while k > 1 and not (self.alpha_dir / f"{k:04d}.png").exists():
+            k -= 1
+        k = max(k, 1)
         if k not in self.cache:
             rgb = load_rgb(self.src_dir / f"{k:04d}.png")
             a = load_alpha(self.alpha_dir / f"{k:04d}.png")
