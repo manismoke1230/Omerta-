@@ -74,7 +74,7 @@ class Layer:
 class BackgroundStack:
     def __init__(self, scene: Scene, tex: np.ndarray, sc: int, cam_mid: Cam, focus: float,
                  aperture: float, roi: tuple[int, int, int, int], n_obj: int = 44, n_floor: int = 6,
-                 z_far: float = 16.0, fill_reach: int = 90, inpaint=None, log=print):
+                 z_far: float = 16.0, fill_reach: int = 90, inpaint=None, detail_tiles=(), log=print):
         self.scene, self.sc = scene, sc
         x0, y0, x1, y1 = roi
         self.roi = roi
@@ -123,7 +123,18 @@ class BackgroundStack:
         plate = None
         if inpaint is not None:
             near_m = cv2.dilate((((1 / inv1) < 9.0) & (floor < 0.5)).astype(np.uint8), np.ones((5, 5), np.uint8))
-            plate = up(inpaint(scene.img[y0:y1, x0:x1].astype(np.float32), near_m.astype(np.float32)))
+            img_r = scene.img[y0:y1, x0:x1].astype(np.float32)
+            plate1 = inpaint(img_r, near_m.astype(np.float32))
+            # full-resolution passes where the move uncovers most (beside the figures)
+            for cx0, cy0 in detail_tiles:
+                cx0, cy0 = cx0 - x0, cy0 - y0
+                if cx0 < 0 or cy0 < 0 or cx0 + 512 > img_r.shape[1] or cy0 + 512 > img_r.shape[0]:
+                    continue
+                t = inpaint(img_r[cy0:cy0 + 512, cx0:cx0 + 512], near_m[cy0:cy0 + 512, cx0:cx0 + 512].astype(np.float32))
+                ramp = np.minimum(np.linspace(0, 1, 512) * 8, 1)
+                wgt = np.minimum.outer(np.minimum(ramp, ramp[::-1]), np.minimum(ramp, ramp[::-1]))[..., None]
+                plate1[cy0:cy0 + 512, cx0:cx0 + 512] = wgt * t + (1 - wgt) * plate1[cy0:cy0 + 512, cx0:cx0 + 512]
+            plate = up(plate1)
         floor_s = cv2.GaussianBlur(up(floor), (0, 0), 0.7 * sc)
         tex = tex[y0 * sc:y1 * sc, x0 * sc:x1 * sc].astype(np.float32)
 
@@ -196,6 +207,7 @@ class BackgroundStack:
             dist = cv2.distanceTransform((~own).astype(np.uint8), cv2.DIST_L2, 5)
             behind = (1 - cum) > 0.5
             ext = np.clip((reach - dist) / (0.15 * reach), 0, 1) * behind * (a < 0.02) * (fill_owner == li)
+            ext = ext * (floor_s < 0.5)          # the floor needs no under-fill: its bands are coplanar
             col = tex
             if ext.max() > 0 and own.any():
                 # continue this surface's colour smoothly into the hidden area (copying

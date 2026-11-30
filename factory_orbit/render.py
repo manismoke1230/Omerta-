@@ -33,7 +33,7 @@ PAD_LEFT, PAD_BOTTOM = 160, 100
 # where each figure's feet stand, as pixels of the original photo (on open floor)
 FEET_PHOTO = {0: (112, 853), 1: (296, 837)}
 FIG_HEIGHT = 1.86            # m, shoe sole to top of beanie
-F1 = 3000.0                  # output focal length, px
+F1 = 3080.0                  # output focal length, px
 CY1 = 545.0                  # horizon row of the level output camera (lens shift: framing low)
 YAW_MID = np.radians(-23.3)  # mid-shot heading (photo camera looks along 0)
 ARC = np.radians(4.5)        # total arc around the pair, camera moving left
@@ -140,11 +140,12 @@ def main(argv=None):
         tex2 = bic
     tex2 = np.pad(tex2, ((0, PAD_BOTTOM * 2), (PAD_LEFT * 2, 0), (0, 0)), mode="symmetric")
     focus = cam_mid.depth(0.5 * (feet[0] + feet[1]) - np.array([0, 0.9, 0]))
-    roi = (0, 120, PAD_LEFT + 1050, scene.H)
+    roi = (0, 120, PAD_LEFT + 1200, scene.H)
     from . import models
     cache = Path(__file__).resolve().parent.parent / ".cache" / "factory_orbit"
     bs = BackgroundStack(scene, tex2, 2, cam_mid, focus, APERTURE, roi,
-                         inpaint=lambda im, m: models.inpaint(cache, im, m))
+                         inpaint=lambda im, m: models.inpaint(cache, im, m),
+                         detail_tiles=[(PAD_LEFT + 90, 330)])     # behind the middle printer's left end
     print(f"background ready {time.time() - t0:.0f}s", flush=True)
 
     look = Look((W_OUT, H_OUT))
