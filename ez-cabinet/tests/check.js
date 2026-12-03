@@ -199,6 +199,35 @@ const CHECKS = {
       return imageFailures(ctx.page);
     },
   },
+  labels: {
+    viewports: ['1440x900'],
+    run: async ctx => {
+      const out = [];
+      const d = await ctx.page.evaluate(() => ({
+        labels: Array.from(document.querySelectorAll('.label')).map(e => e.textContent.trim()).filter(t => /^\(\d\d\)/.test(t)).map(t => t.slice(0, 4)),
+        assembly: !!document.querySelector('#assembly'),
+        figs: Array.from(document.querySelectorAll('.fig__no')).map(e => getComputedStyle(e, '::before').content),
+        incs: Array.from(document.querySelectorAll('.fig__no')).map(e => getComputedStyle(e.parentElement).counterIncrement),
+        reset: getComputedStyle(document.querySelector('main')).counterReset,
+        mono: getComputedStyle(document.querySelector('.label')).fontFamily,
+      }));
+      const want = d.assembly ? ['(01)', '(02)', '(03)', '(04)', '(05)', '(06)', '(07)', '(08)'] : ['(01)', '(03)', '(04)', '(05)', '(06)', '(07)', '(08)'];
+      if (d.labels.join(',') !== want.join(',')) out.push(`section labels ${d.labels.join(',')} != ${want.join(',')}`);
+      if (!d.figs.length) out.push('no .fig__no found');
+      // Chromium reports a counter() content unresolved, so the digits cannot be read back from computed style;
+      // accept the resolved form, or the counter form with the counter incremented once per caption.
+      d.figs.forEach((c, i) => {
+        if (/^"FIG\. \d\d"$/.test(c)) { if (Number(c.slice(6, 8)) !== i + 1) out.push(`fig__no[${i}] is ${c}, not consecutive from 01`); }
+        else if (c !== '"FIG. " counter(fig, decimal-leading-zero)') out.push(`fig__no[${i}] content ${c}`);
+      });
+      if (d.incs.some(v => v !== 'fig 1') || d.reset !== 'fig 0') out.push(`counter wiring: reset ${d.reset}, increments ${d.incs.join('|')}`);
+      if (!d.mono.includes('JetBrains Mono')) out.push(`.label font-family is ${d.mono}`);
+      const src = fs.readFileSync(path.join(ROOT, 'src', 'index.html'), 'utf8');
+      const eases = src.match(/ease:\s*['"](power|expo|sine|circ|back|elastic|bounce)[^'"]*['"]/g) || [];
+      if (eases.length) out.push(`non-trio eases in src: ${eases.length} (first: ${eases[0]})`);
+      return out;
+    },
+  },
   console: {
     viewports: ALL,
     run: async ctx => ctx.consoleErrors.map(e => `console: ${e}`),

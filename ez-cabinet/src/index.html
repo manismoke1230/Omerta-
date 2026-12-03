@@ -108,7 +108,7 @@ html:not(.js) [data-bg="walnut"]{background:var(--walnut)}
 /* ---------- Layout primitives ---------- */
 .grid{display:grid;grid-template-columns:repeat(12,minmax(0,1fr));column-gap:var(--gutter);padding-inline:var(--margin)}
 .section{position:relative;padding-block:clamp(6rem,13vw,13rem)}
-.label{font-size:.72rem;line-height:1.3;font-weight:500;letter-spacing:.16em;text-transform:uppercase;color:var(--fg-muted)}
+.label{font:500 .7rem/1.3 var(--f-mono);letter-spacing:.14em;text-transform:uppercase;color:var(--fg-muted)}
 .display{font-family:var(--f-display);font-weight:900;text-transform:uppercase;line-height:.82;letter-spacing:-.015em}
 
 /* ---------- Links & buttons ---------- */
@@ -258,6 +258,22 @@ html:not(.js) [data-bg="walnut"]{background:var(--walnut)}
 .intro__fig--b .frame{aspect-ratio:3/4}
 .intro__copy{grid-column:8/span 5;grid-row:2;align-self:end;max-width:34rem}
 .intro__copy p{font-size:clamp(1.02rem,1.2vw,1.2rem);line-height:1.55}
+main{counter-reset:fig}
+/* drawing-set captions: FIG. 01 · Title, numbered by counter */
+.fig{counter-increment:fig;display:grid;grid-template-columns:auto 1fr;column-gap:1rem;row-gap:.25rem;align-items:baseline;margin-top:.85rem;font:500 .68rem/1.4 var(--f-mono);letter-spacing:.14em;text-transform:uppercase;color:var(--fg-muted)}
+.fig__no{grid-row:1/span 2;color:var(--fg)}
+.fig__no::before{content:"FIG. " counter(fig,decimal-leading-zero)}
+.fig__title{color:var(--fg)}
+.fig__meta{grid-column:2}
+/* corner crop marks, 14px L-shapes offset 8px outside the box; put on an element that does not clip */
+.crop{position:relative}
+.crop::after{content:"";position:absolute;inset:-8px;pointer-events:none;--c:var(--line);
+  background:
+    linear-gradient(var(--c),var(--c)) 0 0/14px 1px,linear-gradient(var(--c),var(--c)) 0 0/1px 14px,
+    linear-gradient(var(--c),var(--c)) 100% 0/14px 1px,linear-gradient(var(--c),var(--c)) 100% 0/1px 14px,
+    linear-gradient(var(--c),var(--c)) 0 100%/14px 1px,linear-gradient(var(--c),var(--c)) 0 100%/1px 14px,
+    linear-gradient(var(--c),var(--c)) 100% 100%/14px 1px,linear-gradient(var(--c),var(--c)) 100% 100%/1px 14px;
+  background-repeat:no-repeat}
 figcaption{display:flex;justify-content:space-between;gap:1rem;margin-top:.85rem;font-size:.68rem;font-weight:500;letter-spacing:.16em;text-transform:uppercase;color:var(--fg-muted)}
 .frame{position:relative;overflow:hidden;background:rgba(120,112,100,.18)}
 .frame img{position:absolute;left:0;top:-8%;width:100%;height:116%;object-fit:cover}
@@ -314,7 +330,7 @@ figcaption{display:flex;justify-content:space-between;gap:1rem;margin-top:.85rem
 .process__inner{padding-block:clamp(6rem,12vw,12rem)}
 .process__head{grid-column:1/-1;display:flex;flex-direction:column;gap:1.25rem}
 .process__title{font-size:clamp(3.5rem,10vw,10.5rem)}
-.process__count,.process__frame,.process__progress{display:none}
+.process__count,.process__stage,.process__progress{display:none}
 .process__steps{grid-column:1/-1;display:grid;gap:clamp(3.5rem,7vw,6rem);margin-top:clamp(3rem,6vw,5rem)}
 .step__fig{margin-bottom:1.5rem}
 .step__fig .frame{aspect-ratio:16/10}
@@ -333,13 +349,17 @@ figcaption{display:flex;justify-content:space-between;gap:1rem;margin-top:.85rem
 .process--pin .step{position:absolute;left:0;right:0;bottom:0}
 .process--pin .step__fig,.process--pin .step__num{display:none}
 .process--pin .step__title{font-size:clamp(2.2rem,4vw,4.4rem)}
-.process--pin .process__frame{display:block;grid-column:7/span 6;grid-row:1/span 4;position:relative;overflow:hidden;height:100%;background:rgba(120,112,100,.15)}
+.process--pin .process__stage{display:block;grid-column:7/span 6;grid-row:1/span 4;position:relative;min-height:0}
+.process--pin .process__frame{position:relative;overflow:hidden;height:100%;background:rgba(120,112,100,.15)}
 .process__shot{position:absolute;inset:0;overflow:hidden;background:var(--walnut)}
 /* 120% tall, offset -6%: after the outgoing yPercent:-10 drift (-12% of the frame) the bottom edge still sits at 102% */
 .process__shot img{position:absolute;left:0;top:-6%;width:100%;height:120%;object-fit:cover}
 .process__shot figcaption{position:absolute;left:1.1rem;bottom:1rem;margin:0;color:var(--bone);text-shadow:0 1px 12px rgba(0,0,0,.5)}
 .process--pin .process__progress{display:flex;flex-direction:column;gap:.9rem;grid-column:1/span 5;grid-row:4}
-.process__bar{position:relative;height:1px;background:rgba(238,231,219,.2)}
+.process__row{display:flex;align-items:center;gap:1rem}
+.process__no{font:500 .66rem/1 var(--f-mono);letter-spacing:.14em;color:var(--muted-ink)}
+.process__no b{color:var(--bone);font-weight:500}
+.process__bar{position:relative;flex:1;height:1px;background:rgba(238,231,219,.2)}
 .process__bar-fill{position:absolute;inset:0;background:var(--brass);transform:scaleX(0);transform-origin:left}
 .process__ticks{display:flex;justify-content:space-between;font-size:.66rem;font-weight:700;letter-spacing:.16em;text-transform:uppercase;color:var(--muted-ink)}
 .process__tick{transition:color .5s}
@@ -356,10 +376,10 @@ figcaption{display:flex;justify-content:space-between;gap:1rem;margin-top:.85rem
 .work-card{flex:0 0 78vw;scroll-snap-align:center;display:flex;flex-direction:column}
 .work-card__frame{aspect-ratio:4/5}
 .work-card__frame img{position:absolute;top:0;left:-10%;width:120%;height:100%;object-fit:cover}
-.work-card__cap{display:grid;grid-template-columns:auto 1fr;column-gap:1rem;row-gap:.25rem;margin-top:1rem;overflow:hidden}
-.work-card__num{grid-row:1/span 2;font:900 1rem/1.2 var(--f-display);color:var(--brass);letter-spacing:.04em}
-.work-card__title{font:900 clamp(1.6rem,2.3vw,2.6rem)/.95 var(--f-display);text-transform:uppercase;letter-spacing:-.005em}
-.work-card__meta{font-size:.68rem;font-weight:500;letter-spacing:.16em;text-transform:uppercase;color:var(--fg-muted)}
+.work-card__cap{margin-top:1rem;overflow:hidden}
+.work-card__cap .fig__no{color:var(--brass);align-self:start}
+.work-card__cap .work-card__title{font:900 clamp(1.6rem,2.3vw,2.6rem)/.95 var(--f-display);text-transform:uppercase;letter-spacing:-.005em}
+.work-card__cap .work-card__meta{color:var(--fg-muted)}
 .work__outro{flex:0 0 80vw;scroll-snap-align:center;display:flex;flex-direction:column;justify-content:center;align-items:flex-start;gap:2rem}
 .work__outro-title{font-size:clamp(3.5rem,8vw,9rem)}
 .work__ghost,.work__hud{display:none}
@@ -391,7 +411,7 @@ figcaption{display:flex;justify-content:space-between;gap:1rem;margin-top:.85rem
   .motion-ok .hint-pin{display:inline}
   .motion-ok .hint-swipe{display:none}
   .motion-ok .work__ghost{display:block;position:absolute;left:0;bottom:-3.2vw;font:900 31vw/.8 var(--f-display);text-transform:uppercase;white-space:nowrap;letter-spacing:-.02em;color:transparent;-webkit-text-stroke:1px rgba(238,231,219,.12);pointer-events:none}
-  .motion-ok .work__hud{display:flex;position:absolute;left:var(--margin);right:var(--margin);bottom:clamp(1.25rem,3.5vh,2.25rem);align-items:center;gap:1.5rem;font-size:.68rem;font-weight:700;letter-spacing:.16em;text-transform:uppercase;color:var(--muted-ink)}
+  .motion-ok .work__hud{display:flex;position:absolute;left:var(--margin);right:var(--margin);bottom:clamp(1.25rem,3.5vh,2.25rem);align-items:center;gap:1.5rem;font-family:var(--f-mono);font-size:.68rem;font-weight:500;letter-spacing:.14em;text-transform:uppercase;color:var(--muted-ink)}
   .work__hud b{color:var(--bone);font-weight:700}
   .work__hud-bar{position:relative;flex:1;height:1px;background:rgba(238,231,219,.18)}
   .work__hud-fill{position:absolute;inset:0;background:var(--brass);transform:scaleX(0);transform-origin:left}
@@ -509,7 +529,7 @@ figcaption{display:flex;justify-content:space-between;gap:1rem;margin-top:.85rem
   .intro__statement{grid-column:1/-1}
   .intro__sign{grid-column:1/-1}
   .intro__fig--a{grid-column:1/span 5;grid-row:1}
-  .intro__fig--b{grid-column:4/span 3;grid-row:2;margin-top:-5rem}
+  .intro__fig--b{grid-column:4/span 3;grid-row:2;margin-top:-1.5rem}
   .intro__copy{grid-column:1/-1;grid-row:3}
 
   .services__title{grid-column:1/-1}
@@ -524,7 +544,7 @@ figcaption{display:flex;justify-content:space-between;gap:1rem;margin-top:.85rem
   .process--pin .process__inner{grid-template-rows:auto minmax(0,1fr) auto auto;row-gap:1.1rem;padding-top:5.5rem}
   .process--pin .process__head{grid-column:1/-1}
   .process--pin .process__title{font-size:2.6rem}
-  .process--pin .process__frame{grid-column:1/-1;grid-row:2}
+  .process--pin .process__stage{grid-column:1/-1;grid-row:2}
   .process--pin .process__count{grid-column:1/span 2;grid-row:3;align-self:start;font-size:min(24vw,8.5rem)}
   .process--pin .process__steps{grid-column:3/span 4;grid-row:3;align-self:start;min-height:12.5rem}
   .process--pin .step{top:0;bottom:auto}
@@ -738,21 +758,21 @@ figcaption{display:flex;justify-content:space-between;gap:1rem;margin-top:.85rem
     </div>
 
     <div class="intro__media grid">
-      <figure class="intro__fig intro__fig--a" data-reveal="up">
+      <figure class="intro__fig intro__fig--a crop" data-reveal="up">
         <div class="frame">
           <img src="img/tt-570487231547645957.webp"
                alt="A matched pair of black arched glass-front display cabinets, assembled and filled with glassware"
                loading="lazy" decoding="async" width="1600" height="1200">
         </div>
-        <figcaption><span>Glass-front hutches</span><span>Columbus, OH</span></figcaption>
+        <figcaption class="fig"><span class="fig__no" aria-hidden="true"></span><span class="fig__title">Glass-front hutches</span><span class="fig__meta">Columbus, OH</span></figcaption>
       </figure>
 
-      <figure class="intro__fig intro__fig--b" data-reveal="right" data-speed="-.6">
+      <figure class="intro__fig intro__fig--b crop" data-reveal="right" data-speed="-.6">
         <div class="frame">
           <img src="img/un-1586864387967-d02ef85d93e8.webp"
                alt="A claw hammer resting on weathered wooden boards" loading="lazy" decoding="async" width="800" height="1067">
         </div>
-        <figcaption><span>Hand tools</span><span>Always on the truck</span></figcaption>
+        <figcaption class="fig"><span class="fig__no" aria-hidden="true"></span><span class="fig__title">Hand tools</span><span class="fig__meta">Always on the truck</span></figcaption>
       </figure>
 
       <div class="intro__copy">
@@ -770,7 +790,7 @@ figcaption{display:flex;justify-content:space-between;gap:1rem;margin-top:.85rem
   <!-- ============================== SERVICES ============================== -->
   <section class="services section" id="services" data-theme="bone" aria-labelledby="services-title">
     <div class="services__head grid">
-      <p class="label">(02) — Services</p>
+      <p class="label">(03) — Services</p>
       <h2 class="services__title display" id="services-title" data-lines>What we<br>build</h2>
       <p class="services__lede">One call covers the whole room, from the first cabinet box to the last drawer pull. Pick a service and I’ll quote it straight.</p>
     </div>
@@ -843,7 +863,7 @@ figcaption{display:flex;justify-content:space-between;gap:1rem;margin-top:.85rem
   <section class="process" id="process" data-theme="ink" data-bg="ink" aria-labelledby="process-title">
     <div class="process__inner grid">
       <div class="process__head">
-        <p class="label">(03) — Process</p>
+        <p class="label">(04) — Process</p>
         <h2 class="process__title display" id="process-title" data-lines>How it goes</h2>
       </div>
 
@@ -884,15 +904,17 @@ figcaption{display:flex;justify-content:space-between;gap:1rem;margin-top:.85rem
         </li>
       </ol>
 
-      <div class="process__frame" aria-hidden="true">
+      <div class="process__stage crop" aria-hidden="true">
+      <div class="process__frame">
         <figure class="process__shot"><img src="img/un-1503387762-592deb58ef4e.webp" alt="" loading="lazy" decoding="async"><figcaption>01 — Plan</figcaption></figure>
         <figure class="process__shot"><img src="img/un-1567361808960-dec9cb578182.webp" alt="" loading="lazy" decoding="async"><figcaption>02 — Quote</figcaption></figure>
         <figure class="process__shot"><img src="img/un-1504148455328-c376907d081c.webp" alt="" loading="lazy" decoding="async"><figcaption>03 — Build</figcaption></figure>
         <figure class="process__shot"><img src="img/tt-570487230627758091.webp" alt="" loading="lazy" decoding="async"><figcaption>04 — Done</figcaption></figure>
       </div>
+      </div>
 
       <div class="process__progress" aria-hidden="true">
-        <div class="process__bar"><span class="process__bar-fill"></span></div>
+        <div class="process__row"><span class="process__no"><b>01</b> / 04</span><div class="process__bar"><span class="process__bar-fill"></span></div></div>
         <div class="process__ticks"><span class="process__tick is-active">Send</span><span class="process__tick">Price</span><span class="process__tick">Build</span><span class="process__tick">Walkthrough</span></div>
       </div>
     </div>
@@ -903,7 +925,7 @@ figcaption{display:flex;justify-content:space-between;gap:1rem;margin-top:.85rem
     <p class="work__ghost" aria-hidden="true">The work — The work —</p>
     <div class="work__track" data-cursor="Scroll" tabindex="0" role="region" aria-label="Selected work gallery">
       <div class="work__intro">
-        <p class="label">(04) — Selected work</p>
+        <p class="label">(05) — Selected work</p>
         <h2 class="work__title display" id="work-title" data-lines>Real rooms.<br>Real jobs.</h2>
         <p>Every photo here is a real EZ job from around Columbus, shot on site minutes before the owners moved their things back in.</p>
         <span class="work__hint" aria-hidden="true"><span class="hint-pin">Keep scrolling</span><span class="hint-swipe">Swipe to browse</span> <svg class="arrow" viewBox="0 0 24 24" width="16" height="16"><path d="M4 12h16M14 6l6 6-6 6" fill="none" stroke="currentColor" stroke-width="1.8"/></svg></span>
@@ -914,7 +936,7 @@ figcaption{display:flex;justify-content:space-between;gap:1rem;margin-top:.85rem
           <img src="img/tt-570487230627758091.webp"
                alt="Three black arched-door sideboards assembled and set side by side as one run in a dining room" loading="lazy" decoding="async" width="1600" height="1200">
         </div>
-        <figcaption class="work-card__cap"><span class="work-card__num">01</span><span class="work-card__title">Arched credenza run</span><span class="work-card__meta">Dining room · 3 pieces set as one</span></figcaption>
+        <figcaption class="work-card__cap fig"><span class="fig__no" aria-hidden="true"></span><span class="fig__title work-card__title">Arched credenza run</span><span class="fig__meta work-card__meta">Dining room · 3 pieces set as one</span></figcaption>
       </figure>
 
       <figure class="work-card work-card--tall work-card--down">
@@ -922,7 +944,7 @@ figcaption{display:flex;justify-content:space-between;gap:1rem;margin-top:.85rem
           <img src="img/tt-594572736190496772.webp"
                alt="White fluted five-drawer dresser with brass pulls, assembled in a bedroom" loading="lazy" decoding="async" width="956" height="2048">
         </div>
-        <figcaption class="work-card__cap"><span class="work-card__num">02</span><span class="work-card__title">Fluted dresser</span><span class="work-card__meta">Bedroom · 5 drawers, brass pulls</span></figcaption>
+        <figcaption class="work-card__cap fig"><span class="fig__no" aria-hidden="true"></span><span class="fig__title work-card__title">Fluted dresser</span><span class="fig__meta work-card__meta">Bedroom · 5 drawers, brass pulls</span></figcaption>
       </figure>
 
       <figure class="work-card work-card--wide">
@@ -930,7 +952,7 @@ figcaption{display:flex;justify-content:space-between;gap:1rem;margin-top:.85rem
           <img src="img/tt-570487231547645957.webp"
                alt="Pair of black arched glass-front hutches filled with glassware and dishes" loading="lazy" decoding="async" width="1600" height="1200">
         </div>
-        <figcaption class="work-card__cap"><span class="work-card__num">03</span><span class="work-card__title">Glass-front hutches</span><span class="work-card__meta">Living room · Matched pair</span></figcaption>
+        <figcaption class="work-card__cap fig"><span class="fig__no" aria-hidden="true"></span><span class="fig__title work-card__title">Glass-front hutches</span><span class="fig__meta work-card__meta">Living room · Matched pair</span></figcaption>
       </figure>
 
       <figure class="work-card work-card--tall work-card--up">
@@ -938,7 +960,7 @@ figcaption{display:flex;justify-content:space-between;gap:1rem;margin-top:.85rem
           <img src="img/tt-594572738206908417.webp"
                alt="Red Adirondack chairs, a patio table and a red umbrella assembled in a fenced backyard" loading="lazy" decoding="async" width="956" height="2048">
         </div>
-        <figcaption class="work-card__cap"><span class="work-card__num">04</span><span class="work-card__title">Backyard set</span><span class="work-card__meta">Patio · Chairs, table &amp; umbrella</span></figcaption>
+        <figcaption class="work-card__cap fig"><span class="fig__no" aria-hidden="true"></span><span class="fig__title work-card__title">Backyard set</span><span class="fig__meta work-card__meta">Patio · Chairs, table &amp; umbrella</span></figcaption>
       </figure>
 
       <figure class="work-card work-card--wide work-card--down">
@@ -946,7 +968,7 @@ figcaption{display:flex;justify-content:space-between;gap:1rem;margin-top:.85rem
           <img src="img/tt-575564470452658184.webp"
                alt="Grey outdoor sectional sofas around a fire table, assembled on a wooden deck" loading="lazy" decoding="async" width="1600" height="1200">
         </div>
-        <figcaption class="work-card__cap"><span class="work-card__num">05</span><span class="work-card__title">Fire-table sectional</span><span class="work-card__meta">Deck · 5-piece outdoor set</span></figcaption>
+        <figcaption class="work-card__cap fig"><span class="fig__no" aria-hidden="true"></span><span class="fig__title work-card__title">Fire-table sectional</span><span class="fig__meta work-card__meta">Deck · 5-piece outdoor set</span></figcaption>
       </figure>
 
       <div class="work__outro">
@@ -964,7 +986,7 @@ figcaption{display:flex;justify-content:space-between;gap:1rem;margin-top:.85rem
   <!-- ============================== REVIEWS ============================== -->
   <section class="reviews section" id="reviews" data-theme="bone" data-bg="bone" aria-labelledby="reviews-title">
     <div class="reviews__head grid">
-      <p class="label">(05) — Word of mouth</p>
+      <p class="label">(06) — Word of mouth</p>
       <h2 class="reviews__score" id="reviews-title"><span class="visually-hidden">Rated 4.8 out of 5</span><span aria-hidden="true" data-count="4.8">4.8</span><span class="reviews__of" aria-hidden="true">/5</span></h2>
       <div class="reviews__meta">
         <div class="stars" aria-hidden="true">
@@ -1031,7 +1053,7 @@ figcaption{display:flex;justify-content:space-between;gap:1rem;margin-top:.85rem
   <section class="faq section" id="faq" data-theme="bone" aria-labelledby="faq-title">
     <div class="grid">
       <div class="faq__aside">
-        <p class="label">(06) — FAQ</p>
+        <p class="label">(07) — FAQ</p>
         <h2 class="faq__title display" id="faq-title" data-lines>Straight<br>answers</h2>
         <p>Don’t see your question? Send it over on Thumbtack — I usually reply the same day.</p>
       </div>
@@ -1068,7 +1090,7 @@ figcaption{display:flex;justify-content:space-between;gap:1rem;margin-top:.85rem
   <section class="cta" id="contact" data-theme="brass" aria-labelledby="cta-title">
     <div class="cta__panel">
       <div class="cta__inner grid">
-        <p class="label">(07) — Start a project</p>
+        <p class="label">(08) — Start a project</p>
         <h2 class="cta__title display" id="cta-title" aria-label="Let’s get it built.">
           <span class="cta__line" aria-hidden="true">Let’s get</span>
           <span class="cta__line cta__line--2" aria-hidden="true">it built.</span>
@@ -1194,7 +1216,7 @@ figcaption{display:flex;justify-content:space-between;gap:1rem;margin-top:.85rem
 
   function playHero() {
     if (reduce) {
-      return gsap.from(['.hero__inner', '.header'], { autoAlpha: 0, duration: 1.2, ease: 'power2.out' }).then();
+      return gsap.from(['.hero__inner', '.header'], { autoAlpha: 0, duration: 1.2, ease: E.out }).then();
     }
     return gsap.timeline({ defaults: { ease: E.out } })
       .to('.hero__reveal', { clipPath: 'inset(0% 0% 0% 0%)', duration: 1.7, ease: E.inOut }, 0)
@@ -1208,13 +1230,13 @@ figcaption{display:flex;justify-content:space-between;gap:1rem;margin-top:.85rem
 
   function heroScroll(desktop) {
     gsap.timeline({ scrollTrigger: { trigger: '.hero', start: 'top top', end: 'bottom top', scrub: 0.8 } })
-      .to('.hero__line--1', { xPercent: desktop ? -16 : -8, ease: 'power1.in' }, 0)
-      .to('.hero__line--2', { xPercent: desktop ? 10 : 6, ease: 'power1.in' }, 0)
-      .to('.hero__line--3', { scale: 1.32, yPercent: -24, transformOrigin: '100% 100%', ease: 'power2.in' }, 0)
-      .to('.hero__title', { autoAlpha: 0, ease: 'power3.in' }, 0)
-      .fromTo('.hero__media', { clipPath: 'inset(0% 0% 0% 0%)' }, { clipPath: desktop ? 'inset(14% 4% 14% 4%)' : 'inset(9% 0% 9% 0%)', ease: 'power2.inOut', immediateRender: false }, 0)
-      .to('.hero__parallax', { yPercent: 14, scale: 1.12, ease: 'power1.in' }, 0)
-      .to(['.hero__top', '.hero__aside', '.hero__foot'], { autoAlpha: 0, y: -48, ease: 'power2.in', stagger: 0.02 }, 0);
+      .to('.hero__line--1', { xPercent: desktop ? -16 : -8, ease: 'none' }, 0)
+      .to('.hero__line--2', { xPercent: desktop ? 10 : 6, ease: 'none' }, 0)
+      .to('.hero__line--3', { scale: 1.32, yPercent: -24, transformOrigin: '100% 100%', ease: E.in }, 0)
+      .to('.hero__title', { autoAlpha: 0, ease: E.in }, 0)
+      .fromTo('.hero__media', { clipPath: 'inset(0% 0% 0% 0%)' }, { clipPath: desktop ? 'inset(14% 4% 14% 4%)' : 'inset(9% 0% 9% 0%)', ease: E.inOut, immediateRender: false }, 0)
+      .to('.hero__parallax', { yPercent: 14, scale: 1.12, ease: 'none' }, 0)
+      .to(['.hero__top', '.hero__aside', '.hero__foot'], { autoAlpha: 0, y: -48, ease: E.in, stagger: 0.02 }, 0);
   }
 
   /* ======================================================= GENERIC REVEALS */
@@ -1235,7 +1257,7 @@ figcaption{display:flex;justify-content:space-between;gap:1rem;margin-top:.85rem
       SplitText.create(el, {
         type: 'words', autoSplit: true,
         onSplit: self => gsap.fromTo(self.words, { opacity: 0.13 }, {
-          opacity: 1, stagger: 0.1, ease: 'power2.out',
+          opacity: 1, stagger: 0.1, ease: E.out,
           scrollTrigger: { trigger: el, start: 'top 78%', end: 'bottom 52%', scrub: 1 }
         })
       });
@@ -1253,15 +1275,15 @@ figcaption{display:flex;justify-content:space-between;gap:1rem;margin-top:.85rem
       const frame = $('.frame', fig) || fig;
       const img = $('img', frame);
       gsap.fromTo(frame, { clipPath: clipFrom[fig.dataset.reveal] || clipFrom.up }, {
-        clipPath: 'inset(0% 0% 0% 0%)', ease: 'power4.out',
+        clipPath: 'inset(0% 0% 0% 0%)', ease: E.out,
         scrollTrigger: { trigger: fig, start: 'top 92%', end: 'top 38%', scrub: 1 }
       });
       if (!img) return;
-      gsap.fromTo(img, { scale: 1.35 }, { scale: 1, ease: 'power2.out', scrollTrigger: { trigger: fig, start: 'top bottom', end: 'top 25%', scrub: 1 } });
-      gsap.fromTo(img, { yPercent: -7 }, { yPercent: 7, ease: 'sine.inOut', scrollTrigger: { trigger: fig, start: 'top bottom', end: 'bottom top', scrub: true } });
+      gsap.fromTo(img, { scale: 1.35 }, { scale: 1, ease: E.out, scrollTrigger: { trigger: fig, start: 'top bottom', end: 'top 25%', scrub: 1 } });
+      gsap.fromTo(img, { yPercent: -7 }, { yPercent: 7, ease: 'none', scrollTrigger: { trigger: fig, start: 'top bottom', end: 'bottom top', scrub: true } });
     });
     $$('.service__thumb').forEach(t => {
-      gsap.fromTo(t, { clipPath: 'inset(0% 0% 100% 0%)' }, { clipPath: 'inset(0% 0% 0% 0%)', ease: 'power4.out', scrollTrigger: { trigger: t, start: 'top 95%', end: 'top 55%', scrub: 1 } });
+      gsap.fromTo(t, { clipPath: 'inset(0% 0% 100% 0%)' }, { clipPath: 'inset(0% 0% 0% 0%)', ease: E.out, scrollTrigger: { trigger: t, start: 'top 95%', end: 'top 55%', scrub: 1 } });
     });
   }
 
@@ -1270,7 +1292,7 @@ figcaption{display:flex;justify-content:space-between;gap:1rem;margin-top:.85rem
       const s = parseFloat(el.dataset.speed) * (desktop ? 1 : 0.35);
       if (!s) return;
       gsap.fromTo(el, { y: () => -s * innerHeight * 0.22 }, {
-        y: () => s * innerHeight * 0.22, ease: 'sine.inOut',
+        y: () => s * innerHeight * 0.22, ease: 'none',
         scrollTrigger: { trigger: el, start: 'top bottom', end: 'bottom top', scrub: true, invalidateOnRefresh: true }
       });
     });
@@ -1301,9 +1323,9 @@ figcaption{display:flex;justify-content:space-between;gap:1rem;margin-top:.85rem
     if (!desktop || !fine) return;
     const pv = $('.svc-preview'), imgs = $$('img', pv), list = $('.services__list'), links = $$('.service__link');
     gsap.set(pv, { xPercent: -50, yPercent: -50, scale: 0.5, autoAlpha: 0 });
-    const xTo = gsap.quickTo(pv, 'x', { duration: 0.8, ease: 'power3.out' });
-    const yTo = gsap.quickTo(pv, 'y', { duration: 0.8, ease: 'power3.out' });
-    const rTo = gsap.quickTo(pv, 'rotation', { duration: 1, ease: 'power3.out' });
+    const xTo = gsap.quickTo(pv, 'x', { duration: 0.8, ease: E.out });
+    const yTo = gsap.quickTo(pv, 'y', { duration: 0.8, ease: E.out });
+    const rTo = gsap.quickTo(pv, 'rotation', { duration: 1, ease: E.out });
     let lastX = 0, current = -1, z = 1, placed = false;
     listen(bag, list, 'pointermove', e => {
       if (!placed) { gsap.set(pv, { x: e.clientX, y: e.clientY }); placed = true; }
@@ -1316,7 +1338,7 @@ figcaption{display:flex;justify-content:space-between;gap:1rem;margin-top:.85rem
       if (!placed) { gsap.set(pv, { x: e.clientX, y: e.clientY }); xTo(e.clientX, e.clientX); yTo(e.clientY, e.clientY); placed = true; lastX = e.clientX; }
       gsap.to(pv, { autoAlpha: 1, scale: 1, duration: 0.7, ease: E.out, overwrite: 'auto' });
     });
-    listen(bag, list, 'pointerleave', () => { current = -1; placed = false; gsap.to(pv, { autoAlpha: 0, scale: 0.5, duration: 0.5, ease: 'power3.out', overwrite: 'auto' }); });
+    listen(bag, list, 'pointerleave', () => { current = -1; placed = false; gsap.to(pv, { autoAlpha: 0, scale: 0.5, duration: 0.5, ease: E.out, overwrite: 'auto' }); });
     links.forEach((l, i) => listen(bag, l, 'pointerenter', () => {
       if (i === current) return;
       current = i;
@@ -1331,7 +1353,7 @@ figcaption{display:flex;justify-content:space-between;gap:1rem;margin-top:.85rem
     const sec = $('.process');
     sec.classList.add('process--pin');
     const steps = $$('.step', sec), shots = $$('.process__shot', sec), col = $('.digit-col', sec);
-    const fill = $('.process__bar-fill', sec), ticks = $$('.process__tick', sec), n = steps.length;
+    const fill = $('.process__bar-fill', sec), no = $('.process__no b', sec), ticks = $$('.process__tick', sec), n = steps.length;
     gsap.set(steps.slice(1), { autoAlpha: 0, yPercent: 35 });
     gsap.set(shots.slice(1), { clipPath: 'inset(100% 0% 0% 0%)' });
     gsap.set(shots.slice(1).map(s => $('img', s)), { scale: 1.35 });
@@ -1343,16 +1365,18 @@ figcaption{display:flex;justify-content:space-between;gap:1rem;margin-top:.85rem
         onUpdate: self => {
           const idx = Math.min(n - 1, Math.floor(self.progress * n * 1.05));
           ticks.forEach((t, k) => t.classList.toggle('is-active', k <= idx));
+          const label = String(idx + 1).padStart(2, '0');
+          if (no.textContent !== label) no.textContent = label;
         }
       }
     });
-    tl.fromTo('.process__frame', { scale: 0.86 }, { scale: 1, duration: 0.8, ease: 'power2.out' }, 0);
+    tl.fromTo('.process__frame', { scale: 0.86 }, { scale: 1, duration: 0.8, ease: E.out }, 0);
     for (let i = 1; i < n; i++) {
       tl.to(steps[i - 1], { autoAlpha: 0, yPercent: -30, duration: 0.4, ease: E.in }, i - 0.25)
         .to(steps[i], { autoAlpha: 1, yPercent: 0, duration: 0.7, ease: E.out }, i + 0.1)
         .to(shots[i], { clipPath: 'inset(0% 0% 0% 0%)', duration: 1, ease: E.inOut }, i - 0.4)
-        .to($('img', shots[i]), { scale: 1, duration: 1.2, ease: 'power3.out' }, i - 0.4)
-        .to($('img', shots[i - 1]), { yPercent: -10, duration: 1, ease: 'power2.in' }, i - 0.4)
+        .to($('img', shots[i]), { scale: 1, duration: 1.2, ease: E.out }, i - 0.4)
+        .to($('img', shots[i - 1]), { yPercent: -10, duration: 1, ease: E.in }, i - 0.4)
         .to(col, { yPercent: -100 * i / n, duration: 0.8, ease: E.inOut }, i - 0.3);
     }
     tl.to({}, { duration: 0.5 });
@@ -1406,7 +1430,7 @@ figcaption{display:flex;justify-content:space-between;gap:1rem;margin-top:.85rem
         scrollTrigger: { trigger: card, containerAnimation: tl, start: 'left 100%', end: 'left 50%', scrub: 1 }
       });
       gsap.fromTo(img, { xPercent: -7, scale: 1.25 }, {
-        xPercent: 7, scale: 1.04, ease: 'sine.inOut',
+        xPercent: 7, scale: 1.04, ease: 'none',
         scrollTrigger: { trigger: card, containerAnimation: tl, start: 'left right', end: 'right left', scrub: true }
       });
       gsap.from(card.querySelectorAll('.work-card__cap > *'), {
@@ -1433,7 +1457,7 @@ figcaption{display:flex;justify-content:space-between;gap:1rem;margin-top:.85rem
   /* ========================================================== CTA/FOOTER */
   function cta() {
     gsap.fromTo('.cta__panel', { clipPath: 'circle(0% at 50% 100%)' }, {
-      clipPath: 'circle(150% at 50% 100%)', ease: 'power2.inOut',
+      clipPath: 'circle(150% at 50% 100%)', ease: E.inOut,
       scrollTrigger: { trigger: '.cta', start: 'top 95%', end: 'top 5%', scrub: 1 }
     });
     const s = SplitText.create('.cta__line', { type: 'chars', charsClass: 'char' });
@@ -1454,7 +1478,7 @@ figcaption{display:flex;justify-content:space-between;gap:1rem;margin-top:.85rem
       scrollTrigger: { trigger: '.footer__mark', start: 'top 100%', end: 'bottom 98%', scrub: 1 }
     });
     gsap.from('.footer__inner', {
-      yPercent: -18, ease: 'power1.out',
+      yPercent: -18, ease: 'none',
       scrollTrigger: { trigger: '.footer', start: 'top bottom', end: 'bottom bottom', scrub: true }
     });
   }
@@ -1462,7 +1486,7 @@ figcaption{display:flex;justify-content:space-between;gap:1rem;margin-top:.85rem
   /* ===================================================== REDUCED MOTION */
   function calmReveals() {
     $$('[data-lines], [data-words], [data-reveal], .review, .service, .work-card, .step, .cta__title').forEach(el => {
-      gsap.from(el, { autoAlpha: 0, duration: 1.2, ease: 'power2.out', scrollTrigger: { trigger: el, start: 'top 92%', once: true } });
+      gsap.from(el, { autoAlpha: 0, duration: 1.2, ease: E.out, scrollTrigger: { trigger: el, start: 'top 92%', once: true } });
     });
   }
 
@@ -1495,7 +1519,7 @@ figcaption{display:flex;justify-content:space-between;gap:1rem;margin-top:.85rem
         band, track, group, x: 0, last: 1, visible: true, w: group.offsetWidth,
         base: parseFloat(band.dataset.speed || 1), dir: parseFloat(band.dataset.dir || 1),
         setX: gsap.quickSetter(track, 'x', 'px'),
-        skew: gsap.quickTo(track, 'skewX', { duration: 0.6, ease: 'power3.out' })
+        skew: gsap.quickTo(track, 'skewX', { duration: 0.6, ease: E.out })
       };
       ScrollTrigger.create({ trigger: band, start: 'top bottom', end: 'bottom top', onToggle: s => { m.visible = s.isActive; } });
       return m;
@@ -1568,7 +1592,7 @@ figcaption{display:flex;justify-content:space-between;gap:1rem;margin-top:.85rem
     html.classList.add('has-cursor');
     const c = $('.cursor'), dot = $('.cursor__dot'), ring = $('.cursor__ring'), label = $('.cursor__label');
     gsap.set(label, { xPercent: -50, yPercent: -50 });
-    const q = (el, p, d) => gsap.quickTo(el, p, { duration: d, ease: 'power3.out' });
+    const q = (el, p, d) => gsap.quickTo(el, p, { duration: d, ease: E.out });
     const dx = q(dot, 'x', 0.12), dy = q(dot, 'y', 0.12);
     const rx = q(ring, 'x', 0.5), ry = q(ring, 'y', 0.5);
     const lx = q(label, 'x', 0.5), ly = q(label, 'y', 0.5);
@@ -1605,15 +1629,15 @@ figcaption{display:flex;justify-content:space-between;gap:1rem;margin-top:.85rem
       }
     };
     document.addEventListener('pointerover', e => set(e.target));
-    addEventListener('pointerdown', () => gsap.to(ring, { scale: '*=0.8', duration: 0.2, ease: 'power2.out' }));
+    addEventListener('pointerdown', () => gsap.to(ring, { scale: '*=0.8', duration: 0.2, ease: E.out }));
     addEventListener('pointerup', () => { const s = state; state = '__'; set(document.elementFromPoint(gsap.getProperty(ring, 'x'), gsap.getProperty(ring, 'y'))); if (state === '__') state = s; });
   }
 
   function magnetic() {
     if (!fine || reduce) return;
     $$('.magnetic').forEach(el => {
-      const xTo = gsap.quickTo(el, 'x', { duration: 1, ease: 'elastic.out(1, 0.35)' });
-      const yTo = gsap.quickTo(el, 'y', { duration: 1, ease: 'elastic.out(1, 0.35)' });
+      const xTo = gsap.quickTo(el, 'x', { duration: 1, ease: E.out });
+      const yTo = gsap.quickTo(el, 'y', { duration: 1, ease: E.out });
       let r = null;
       el.addEventListener('pointerenter', () => { r = el.getBoundingClientRect(); });
       el.addEventListener('pointermove', e => {
@@ -1715,7 +1739,7 @@ figcaption{display:flex;justify-content:space-between;gap:1rem;margin-top:.85rem
     digits.forEach((d, i) => { if (d.textContent !== s[i]) d.textContent = s[i]; });
     gsap.set(fill, { scaleX: counter.v / 100 });
   };
-  const firstRun = gsap.to(counter, { v: 86, duration: reduce ? 0.3 : 1.6, ease: 'power2.out', onUpdate: renderCount });
+  const firstRun = gsap.to(counter, { v: 86, duration: reduce ? 0.3 : 1.6, ease: E.out, onUpdate: renderCount });
   const wait = ms => new Promise(r => setTimeout(r, ms));
   const heroImg = $('.hero__img');
   const imgReady = heroImg.complete ? Promise.resolve() : new Promise(r => { heroImg.addEventListener('load', r, { once: true }); heroImg.addEventListener('error', r, { once: true }); });
@@ -1732,7 +1756,7 @@ figcaption{display:flex;justify-content:space-between;gap:1rem;margin-top:.85rem
 
   function exitLoader() {
     if (reduce) {
-      gsap.to(loader, { autoAlpha: 0, duration: 0.5, ease: 'power2.out', onComplete: finish });
+      gsap.to(loader, { autoAlpha: 0, duration: 0.5, ease: E.out, onComplete: finish });
       playHero();
       return;
     }
@@ -1756,7 +1780,7 @@ figcaption{display:flex;justify-content:space-between;gap:1rem;margin-top:.85rem
       return;
     }
     firstRun.kill();
-    gsap.to(counter, { v: 100, duration: reduce ? 0.2 : 0.6, ease: 'power3.inOut', onUpdate: renderCount, onComplete: exitLoader });
+    gsap.to(counter, { v: 100, duration: reduce ? 0.2 : 0.6, ease: E.inOut, onUpdate: renderCount, onComplete: exitLoader });
   });
 })();
 </script>
