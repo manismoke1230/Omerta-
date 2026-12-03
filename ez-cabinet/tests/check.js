@@ -253,6 +253,31 @@ const CHECKS = {
       return faded.concat(await imageFailures(ctx.page));
     },
   },
+  // The hero blueprint must be a distinct phase: sampled every frame from page start, the drawing is fully
+  // visible, the photo still clipped away and the loader gone for a continuous stretch (>= 800 ms).
+  blueprinthero: {
+    viewports: ['1440x900', '390x844'],
+    initScript: () => {
+      window.__hold = { ms: 0, best: 0, last: 0, seen: false };
+      const tick = t => {
+        const h = window.__hold, bp = document.querySelector('.hero__bp'), ph = document.querySelector('.hero__img');
+        if (bp && ph) {
+          const clip = getComputedStyle(ph).clipPath, m = /inset\(([\d.]+)%? ([\d.]+)%? ([\d.]+)%?/.exec(clip);
+          const hidden = !!m && parseFloat(m[3]) >= 99;
+          const on = parseFloat(getComputedStyle(bp).opacity) >= 0.9 && hidden && !document.querySelector('.loader');
+          if (on) { h.ms += h.last ? t - h.last : 0; h.best = Math.max(h.best, h.ms); } else if (h.ms) h.ms = 0;
+          h.last = t;
+        }
+        requestAnimationFrame(tick);
+      };
+      requestAnimationFrame(tick);
+    },
+    run: async ctx => {
+      await ctx.page.waitForFunction(() => window.__hold.best >= 800, null, { timeout: 5000 }).catch(() => {});
+      const best = await ctx.page.evaluate(() => window.__hold.best);
+      return best >= 800 ? [] : [`hero blueprint is clearly visible alone for only ${Math.round(best)} ms, expected >= 800`];
+    },
+  },
   blueprint: {
     viewports: ['1440x900', '390x844'],
     run: async ctx => {
@@ -260,6 +285,17 @@ const CHECKS = {
       const out = [];
       const n = await page.evaluate(() => document.querySelectorAll('.has-bp').length);
       if (n !== 8) out.push(`${n} .has-bp wrappers, expected 8`);
+      // before any scrolling the below-the-fold blueprints must still be showing and their photos clipped away
+      const pre = await page.evaluate(mobile => Array.from(document.querySelectorAll('.has-bp')).slice(1)
+        .filter(w => !mobile || !w.closest('.work-card'))
+        .map(w => {
+          const bp = w.querySelector(':scope > .bp'), ph = w.querySelector(':scope > img:not(.bp)');
+          return { l: w.closest('figure').className.split(' ')[0], op: parseFloat(getComputedStyle(bp).opacity), clip: getComputedStyle(ph).clipPath };
+        }), viewport.mobile);
+      pre.forEach(r => {
+        if (r.op < 0.95) out.push(`${r.l}: .bp opacity ${r.op} before its reveal, expected ~1`);
+        if (r.clip === 'none' || /^inset\(0(%|px)?( 0(%|px)?){0,3}\)$/.test(r.clip)) out.push(`${r.l}: photo already unclipped (${r.clip}) before its reveal`);
+      });
       await scrollThrough(page);
       const bad = await page.evaluate(() => Array.from(document.querySelectorAll('.bp'))
         .filter(i => !(i.complete && i.naturalWidth > 1)).map(i => `bp not loaded: ${i.getAttribute('src')}`));
@@ -439,6 +475,7 @@ async function runCheck(browser, base, target, name, check, vpName) {
   page.on('request', r => requests.push(r.url()));
   page.on('console', m => { if (m.type() === 'error') consoleErrors.push(m.text()); });
   page.on('pageerror', e => consoleErrors.push(`pageerror: ${e.message}`));
+  if (check.initScript) await page.addInitScript(check.initScript);
   if (check.blockCdn) await page.route('**/cdn.jsdelivr.net/**', route => route.abort());
   try {
     await page.goto(base + (target === 'src' ? '/src/index.html' : '/index.html'), { waitUntil: 'load' });

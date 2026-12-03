@@ -81,8 +81,6 @@ BLUEPRINTS: list[str] = [
 ]
 BRASS = (0xC9, 0xA2, 0x4D)
 BLUEPRINT_ALPHA = 0.9
-# per-photo max width; the full-bleed hero gets more pixels than the cards
-BP_WIDTH = {"un-1622372738946-62e02505feb3": 1000}
 
 
 def _shifted(a: np.ndarray, dy: int, dx: int) -> np.ndarray:
@@ -152,8 +150,8 @@ def _canny(g: np.ndarray, lo_pct: float, hi_pct: float, min_len: int) -> np.ndar
     return out
 
 
-def _canny_prune(mask: np.ndarray, min_len: int) -> np.ndarray:
-    """Drop 8-connected components shorter than min_len pixels."""
+def _canny_prune(mask: np.ndarray, min_len: int, min_extent: int = 0) -> np.ndarray:
+    """Drop 8-connected components that are short (< min_len px) or compact (bbox side < min_extent)."""
     ys, xs = np.nonzero(mask)
     idx = {(int(y), int(x)) for y, x in zip(ys, xs)}
     out = np.zeros(mask.shape, dtype=bool)
@@ -172,29 +170,71 @@ def _canny_prune(mask: np.ndarray, min_len: int) -> np.ndarray:
                     if n in idx and n not in seen:
                         seen.add(n)
                         stack.append(n)
-        if len(comp) >= min_len:
+        cy, cx = [c[0] for c in comp], [c[1] for c in comp]
+        extent = max(max(cy) - min(cy), max(cx) - min(cx))
+        if len(comp) >= min_len and extent >= min_extent:
             for y, x in comp:
                 out[y, x] = True
     return out
 
 
-def make_blueprint(photo: Path, out: Path, max_width: int = 900, lo_pct: float = 60.0, hi_pct: float = 92.0,
-                   min_len: int = 45, sigma_r: float = 32.0, max_density: float = 0.17) -> int:
-    """Write a brass line-drawing of `photo` (RGBA WebP, transparent ground, same aspect); returns bytes."""
+# Defaults suit clean interiors; textured photos override per name (see BLUEPRINT_PARAMS).
+BP_DEFAULTS = dict(width=700, passes=2, sigma_r=32.0, lo_pct=60.0, hi_pct=92.0, min_len=45, min_extent=0,
+                   max_density=0.17, gamma=0.6, erase=(), silhouette=None, sil_blur=0, sil_dark=255, sil_light=0)
+BLUEPRINT_PARAMS: dict[str, dict] = {
+    "un-1622372738946-62e02505feb3": dict(width=1000),
+    # hammer: trace the grey/black/silver tool against the saturated wood, ignore grain
+    "un-1586864387967-d02ef85d93e8": dict(silhouette=0.4, sil_dark=60, sil_light=150, sigma_r=25, sil_blur=3,
+                                          min_len=60, min_extent=40,
+                                          erase=[(0, 0, 1, 0.14), (0, 0.86, 1, 1), (0, 0, 0.14, 1), (0.78, 0, 1, 1)]),
+    # dresser: drop the floor-plank / rug fan, keep the furniture and wall lines
+    "tt-594572736190496772": dict(width=500, sigma_r=36, min_len=55, min_extent=35, max_density=0.13, hi_pct=93,
+                                  erase=[(0, 0.7, 1, 1), (0, 0.55, 0.35, 1)]),
+    # backyard and deck: foliage, gravel, slats and boards are texture; keep fence, table and furniture masses
+    "tt-594572738206908417": dict(width=500, sigma_r=36, min_len=50, min_extent=30, max_density=0.13, hi_pct=91,
+                                  erase=[(0, 0, 1, 0.3)]),
+    "tt-575564470452658184": dict(width=560, sigma_r=36, min_len=55, min_extent=40, max_density=0.12, hi_pct=94),
+}
+
+
+def make_blueprint(photo: Path, out: Path, max_width: int = 900, **opts) -> int:
+    """Write a brass line-drawing of `photo` (RGBA WebP, transparent ground, same aspect); returns bytes.
+
+    opts override BP_DEFAULTS: width (working/output px), passes + sigma_r (bilateral smoothing), lo_pct/hi_pct
+    (hysteresis percentiles), min_len/min_extent (component filters), max_density (texture rejection),
+    erase ((x0,y0,x1,y1) fractions blanked out), silhouette (saturation threshold 0-1; trace the outline of low-saturation pixels,
+    optionally only darker than sil_dark or brighter than sil_light, instead of using gradients).
+    """
+    o = {**BP_DEFAULTS, **opts}
     with Image.open(photo) as im:
-        im = im.convert("L")
-        if im.width > max_width:
-            im = im.resize((max_width, round(im.height * max_width / im.width)), Image.LANCZOS)
-        g = np.asarray(im, dtype=np.float32)
-    g = 255.0 * (g / 255.0) ** 0.6  # lift shadows so dark cabinets still produce edges
-    g = _bilateral(_bilateral(g), sigma_r=sigma_r)
-    edges = _canny(g, lo_pct, hi_pct, min_len)
+        w = min(o["width"], im.width)
+        im = im.convert("RGB").resize((w, round(im.height * w / im.width)), Image.LANCZOS)
+        rgb = np.asarray(im, dtype=np.float32)
+        g = np.asarray(im.convert("L"), dtype=np.float32)
+    if o["silhouette"] is not None:
+        # grey/black/silver subject on a saturated (wood) ground: threshold saturation, not brightness
+        sat = (rgb.max(2) - rgb.min(2)) / np.maximum(rgb.max(2), 1.0)
+        m = _bilateral(sat * 255.0, sigma_r=o["sigma_r"]) < o["silhouette"] * 255.0
+        m &= (g < o["sil_dark"]) | (g > o["sil_light"])  # black body or silver, not mid-tone shadow in the ground
+        for _ in range(o["sil_blur"]):  # majority filter: smooths the silhouette, removes specks
+            n = sum(_shifted(m.astype(np.float32), dy, dx) for dy in (-1, 0, 1) for dx in (-1, 0, 1))
+            m = n >= 5
+        # outline = mask pixels with at least one background neighbour
+        edges = m & ~(_shifted(m, 0, 1) & _shifted(m, 0, -1) & _shifted(m, 1, 0) & _shifted(m, -1, 0))
+    else:
+        g = 255.0 * (g / 255.0) ** o["gamma"]  # lift shadows so dark cabinets still produce edges
+        for _ in range(o["passes"]):
+            g = _bilateral(g, sigma_r=o["sigma_r"])
+        edges = _canny(g, o["lo_pct"], o["hi_pct"], o["min_len"])
+    h, wd = g.shape
+    for x0, y0, x1, y1 in o["erase"]:
+        edges[int(y0 * h):int(y1 * h), int(x0 * wd):int(x1 * wd)] = False
     # texture (grain, foliage, carpet) is dense with short edges; architectural lines are sparse. Drop busy windows.
     e = edges.astype(np.float32)
     ii = np.pad(e, ((9, 8), (9, 8))).cumsum(0).cumsum(1)
     dens = (ii[17:, 17:] - ii[:-17, 17:] - ii[17:, :-17] + ii[:-17, :-17]) / 289.0
-    busy = dens[: e.shape[0], : e.shape[1]] > max_density
-    edges = _canny_prune(edges & ~busy, min_len)
+    busy = dens[:h, :wd] > o["max_density"]
+    edges = _canny_prune(edges & ~busy, o["min_len"], o["min_extent"])
     # thicken to ~2px so the line survives CSS up-scaling
     thick = edges.copy()
     for dy, dx in ((0, 1), (1, 0), (1, 1)):
@@ -207,7 +247,7 @@ def make_blueprint(photo: Path, out: Path, max_width: int = 900, lo_pct: float =
 
 def make_all_blueprints(dest: Path) -> None:
     for name in BLUEPRINTS:
-        size = make_blueprint(dest / f"{name}.webp", dest / f"{name}.bp.webp", BP_WIDTH.get(name, 700))
+        size = make_blueprint(dest / f"{name}.webp", dest / f"{name}.bp.webp", **BLUEPRINT_PARAMS.get(name, {}))
         print(f"{name}.bp.webp: {size:,} bytes")
 
 
