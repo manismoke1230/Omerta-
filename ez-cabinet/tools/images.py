@@ -9,7 +9,7 @@ import tempfile
 from pathlib import Path
 
 import numpy as np
-from PIL import Image
+from PIL import Image, ImageDraw, ImageFilter
 
 DEST = Path(__file__).resolve().parent.parent / "src" / "img"
 
@@ -180,21 +180,135 @@ def _canny_prune(mask: np.ndarray, min_len: int, min_extent: int = 0) -> np.ndar
 
 # Defaults suit clean interiors; textured photos override per name (see BLUEPRINT_PARAMS).
 BP_DEFAULTS = dict(width=700, passes=2, sigma_r=32.0, lo_pct=60.0, hi_pct=92.0, min_len=45, min_extent=0,
-                   max_density=0.17, gamma=0.6, erase=(), silhouette=None, sil_blur=0, sil_dark=255, sil_light=0)
+                   max_density=0.17, gamma=0.6, erase=(), silhouette=None, sil_blur=0, sil_dark=255, sil_light=0,
+                   trace=None, mask_fn=None, mask_area=0, regions=0, reg_passes=2, reg_mode=7, reg_median=5, reg_seed=3, canny_too=False)
+# Busy photos (foliage, gravel, slats, floor planks) defeat edge detection, so these three carry a hand-traced
+# line drawing of the subject (fractions of the frame, read off the photo) instead of detected edges.
+def _lerp(a, b, t):
+    return (a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t)
+
+
+def _rect(x0, y0, x1, y1):
+    return ("poly", [(x0, y0), (x1, y0), (x1, y1), (x0, y1)])
+
+
+def _dresser_trace():
+    tl, tr, br, bl = (0.35, 0.29), (0.90, 0.32), (0.80, 0.75), (0.34, 0.63)
+    t = [("poly", [tl, tr, br, bl]), ("poly", [tr, (0.99, 0.38), (0.97, 0.66), br])]
+    for k in (0.2, 0.4, 0.6, 0.8):
+        a, b = _lerp(tl, bl, k), _lerp(tr, br, k)
+        t.append(("line", [a, b]))
+    for k in (0.1, 0.3, 0.5, 0.7, 0.9):
+        a, b = _lerp(tl, bl, k), _lerp(tr, br, k)
+        t.append(("line", [_lerp(a, b, 0.46), _lerp(a, b, 0.62)]))
+    t += [_rect(0.02, 0.0, 0.2, 0.58), _rect(0.05, 0.05, 0.17, 0.25), _rect(0.05, 0.3, 0.17, 0.52),
+          ("ellipse", [(0.11, 0.36), (0.14, 0.40)]),
+          ("poly", [(0.46, 0.0), (0.99, 0.0), (0.99, 0.25), (0.46, 0.26)]),          # wall TV
+          ("line", [(0.0, 0.57), (0.34, 0.63)]), ("line", [(0.0, 0.60), (0.34, 0.66)]),  # baseboard
+          ("line", [(0.80, 0.75), (0.97, 0.66)]),                                    # base shadow edge
+          ("line", [(0.0, 0.78), (0.45, 0.95)]), ("line", [(0.0, 0.9), (0.2, 0.98)])]  # plank lines
+    return t
+
+
+def _backyard_trace():
+    t = [("poly", [(0.01, 0.37), (0.04, 0.34), (0.22, 0.31), (0.45, 0.295), (0.70, 0.295), (0.93, 0.31), (0.99, 0.335),
+                   (0.99, 0.355), (0.8, 0.345), (0.62, 0.352), (0.42, 0.348), (0.22, 0.355), (0.01, 0.37)]),
+         ("line", [(0.51, 0.35), (0.51, 0.60)]),
+         ("line", [(0.2, 0.315), (0.5, 0.35), (0.8, 0.315)]), ("line", [(0.5, 0.30), (0.5, 0.35)]),
+         ("line", [(0.0, 0.37), (0.99, 0.37)]), ("line", [(0.0, 0.63), (0.57, 0.46)]),        # fence top and base
+         ("line", [(0.58, 0.44), (0.99, 0.44)]),
+         ("line", [(0.51, 0.295), (0.1, 0.345)]), ("line", [(0.51, 0.295), (0.3, 0.352)]), ("line", [(0.51, 0.295), (0.72, 0.352)]),
+         ("line", [(0.51, 0.295), (0.92, 0.345)]),                                          # umbrella ribs
+         ("line", [(0.31, 0.58), (0.47, 0.58)]), ("line", [(0.30, 0.61), (0.48, 0.61)]),   # chair slats
+         ("line", [(0.70, 0.52), (0.84, 0.52)]), ("line", [(0.62, 0.63), (0.80, 0.62)]),
+         ("line", [(0.0, 0.1), (0.5, 0.2), (0.99, 0.24)]),
+         ("ellipse", [(0.36, 0.50), (0.65, 0.545)]), ("line", [(0.5, 0.545), (0.5, 0.60)]),  # table
+         ("line", [(0.38, 0.53), (0.36, 0.62)]), ("line", [(0.62, 0.53), (0.64, 0.62)]),
+         ("poly", [(0.43, 0.46), (0.54, 0.46), (0.54, 0.50), (0.43, 0.50)]),                # back chair
+         ("poly", [(0.28, 0.55), (0.50, 0.55), (0.52, 0.64), (0.26, 0.64)]),                # front chair back
+         ("poly", [(0.26, 0.64), (0.52, 0.64), (0.54, 0.67), (0.25, 0.67)]),
+         ("line", [(0.29, 0.67), (0.28, 0.71)]), ("line", [(0.50, 0.67), (0.50, 0.71)]),
+         ("poly", [(0.66, 0.48), (0.82, 0.47), (0.93, 0.56), (0.82, 0.60), (0.66, 0.54)]),  # right chair
+         ("poly", [(0.58, 0.60), (0.80, 0.58), (0.93, 0.66), (0.78, 0.68), (0.58, 0.66)]),
+         ("line", [(0.62, 0.68), (0.63, 0.72)]), ("line", [(0.88, 0.66), (0.88, 0.70)]),
+         ("poly", [(0.01, 0.53), (0.15, 0.53), (0.27, 0.58), (0.27, 0.67), (0.01, 0.66)]),   # dark chair
+         ("line", [(0.05, 0.66), (0.05, 0.72)]), ("line", [(0.24, 0.67), (0.24, 0.72)]),
+         ("line", [(0.0, 0.74), (0.2, 0.8), (0.5, 0.82), (0.8, 0.79), (0.99, 0.73)])]      # gravel border
+    for i in range(1, 14):  # fence boards
+        x = i * 0.07
+        t.append(("line", [(x, 0.37), (x, 0.37 + (0.6 - x) * 0.4 if x < 0.57 else 0.44)]))
+    return t
+
+
+def _deck_trace():
+    t = [("line", [(0.0, 0.125), (1.0, 0.125)]), ("line", [(0.0, 0.2), (0.76, 0.2)]), ("line", [(0.0, 0.27), (0.7, 0.27)]),
+         ("poly", [(0.78, 0.12), (1.0, 0.12), (1.0, 0.40), (0.78, 0.40)]), ("line", [(0.78, 0.2), (1.0, 0.2)]),
+         ("line", [(0.78, 0.28), (1.0, 0.28)]),
+         ("poly", [(0.34, 0.15), (0.70, 0.15), (0.70, 0.27), (0.34, 0.27)]), ("line", [(0.47, 0.15), (0.47, 0.27)]),
+         ("line", [(0.58, 0.15), (0.58, 0.27)]),
+         ("poly", [(0.33, 0.27), (0.62, 0.27), (0.69, 0.42), (0.31, 0.42)]), _rect(0.37, 0.20, 0.58, 0.27),
+         _rect(0.38, 0.42, 0.64, 0.50), ("line", [(0.40, 0.50), (0.40, 0.56)]), ("line", [(0.62, 0.50), (0.62, 0.56)]),
+         ("poly", [(0.03, 0.26), (0.17, 0.24), (0.20, 0.33), (0.05, 0.40)]),                  # left armchair
+         ("poly", [(0.02, 0.40), (0.24, 0.36), (0.26, 0.44), (0.02, 0.48)]),
+         ("line", [(0.04, 0.48), (0.04, 0.58)]), ("line", [(0.23, 0.44), (0.23, 0.54)]),
+         ("poly", [(0.88, 0.28), (0.97, 0.31), (0.94, 0.38), (0.84, 0.33)]),                  # right armchair
+         ("poly", [(0.72, 0.46), (0.97, 0.40), (0.99, 0.47), (0.73, 0.53)]),
+         ("line", [(0.74, 0.54), (0.74, 0.62)]), ("line", [(0.96, 0.48), (0.96, 0.58)]),
+         ("poly", [(0.18, 0.45), (0.47, 0.44), (0.48, 0.62), (0.17, 0.63)]),                  # front sofa
+         ("poly", [(0.48, 0.44), (0.78, 0.45), (0.80, 0.63), (0.48, 0.62)]),
+         ("poly", [(0.20, 0.67), (0.48, 0.67), (0.48, 0.79), (0.20, 0.79)]),
+         ("poly", [(0.50, 0.67), (0.76, 0.67), (0.77, 0.79), (0.50, 0.79)]),
+         ("poly", [(0.17, 0.63), (0.80, 0.63), (0.80, 0.82), (0.17, 0.82)]),
+         ("line", [(0.18, 0.82), (0.18, 0.94)]), ("line", [(0.79, 0.82), (0.79, 0.93)]),
+         ("poly", [(0.80, 0.55), (0.89, 0.55), (0.98, 0.82), (0.86, 0.82)]),                  # rug
+         ("line", [(0.0, 0.9), (0.16, 0.92)]), ("line", [(0.84, 0.9), (1.0, 0.93)]), ("line", [(0.0, 0.97), (1.0, 0.99)])]
+    return t
+
+
 BLUEPRINT_PARAMS: dict[str, dict] = {
     "un-1622372738946-62e02505feb3": dict(width=1000),
     # hammer: trace the grey/black/silver tool against the saturated wood, ignore grain
     "un-1586864387967-d02ef85d93e8": dict(silhouette=0.4, sil_dark=60, sil_light=150, sigma_r=25, sil_blur=3,
                                           min_len=60, min_extent=40,
                                           erase=[(0, 0, 1, 0.14), (0, 0.86, 1, 1), (0, 0, 0.14, 1), (0.78, 0, 1, 1)]),
-    # dresser: drop the floor-plank / rug fan, keep the furniture and wall lines
-    "tt-594572736190496772": dict(width=500, sigma_r=36, min_len=55, min_extent=35, max_density=0.13, hi_pct=93,
-                                  erase=[(0, 0.7, 1, 1), (0, 0.55, 0.35, 1)]),
-    # backyard and deck: foliage, gravel, slats and boards are texture; keep fence, table and furniture masses
-    "tt-594572738206908417": dict(width=500, sigma_r=36, min_len=50, min_extent=30, max_density=0.13, hi_pct=91,
-                                  erase=[(0, 0, 1, 0.3)]),
-    "tt-575564470452658184": dict(width=560, sigma_r=36, min_len=55, min_extent=40, max_density=0.12, hi_pct=94),
+    "tt-594572736190496772": dict(width=420, trace=_dresser_trace(), min_len=1, max_density=1.0),
+    "tt-594572738206908417": dict(width=420, trace=_backyard_trace(), min_len=1, max_density=1.0),
+    "tt-575564470452658184": dict(width=560, trace=_deck_trace(), min_len=1, max_density=1.0),
 }
+
+def _kmeans(x: np.ndarray, k: int, seed: int, iters: int = 12) -> np.ndarray:
+    """Tiny k-means over (n, 3) float features; returns labels ordered by cluster brightness."""
+    rng = np.random.default_rng(seed)
+    cen = x[rng.choice(len(x), k, replace=False)].copy()
+    for _ in range(iters):
+        lab = np.argmin(((x[:, None, :] - cen[None]) ** 2).sum(2), axis=1)
+        for j in range(k):
+            if (lab == j).any():
+                cen[j] = x[lab == j].mean(0)
+    order = np.argsort(cen.sum(1))
+    rank = np.empty(k, dtype=np.int64)
+    rank[order] = np.arange(k)
+    return rank[lab]
+
+
+def _region_edges(rgb: np.ndarray, k: int, mode: int, median: int, seed: int, passes: int = 2) -> np.ndarray:
+    """Boundaries between k colour masses: median-flatten, k-means quantise, mode-filter away small regions."""
+    im = Image.fromarray(rgb.astype(np.uint8))
+    for _ in range(2):
+        im = im.filter(ImageFilter.MedianFilter(median))
+    a = np.asarray(im, dtype=np.float32)
+    h, w, _ = a.shape
+    lab = _kmeans(a.reshape(-1, 3)[:: max(1, (h * w) // 6000)], k, seed)  # fit on a sample
+    cen = np.stack([a.reshape(-1, 3)[:: max(1, (h * w) // 6000)][lab == j].mean(0) for j in range(k)])
+    labels = np.argmin(((a.reshape(-1, 1, 3) - cen[None]) ** 2).sum(2), axis=1).reshape(h, w).astype(np.uint8)
+    lim = Image.fromarray(labels, "L")
+    for _ in range(passes):
+        lim = lim.filter(ImageFilter.ModeFilter(mode))
+    labels = np.asarray(lim)
+    edge = np.zeros((h, w), dtype=bool)
+    edge[:, :-1] |= labels[:, :-1] != labels[:, 1:]
+    edge[:-1, :] |= labels[:-1, :] != labels[1:, :]
+    return edge
 
 
 def make_blueprint(photo: Path, out: Path, max_width: int = 900, **opts) -> int:
@@ -211,7 +325,42 @@ def make_blueprint(photo: Path, out: Path, max_width: int = 900, **opts) -> int:
         im = im.convert("RGB").resize((w, round(im.height * w / im.width)), Image.LANCZOS)
         rgb = np.asarray(im, dtype=np.float32)
         g = np.asarray(im.convert("L"), dtype=np.float32)
-    if o["silhouette"] is not None:
+    if o["trace"] is not None:
+        # hand-traced architectural line drawing: ("line"|"poly"|"ellipse", [(x, y), ...]) in 0-1 fractions
+        h, wd = g.shape
+        canvas = Image.new("L", (wd, h), 0)
+        d = ImageDraw.Draw(canvas)
+        for kind, pts in o["trace"]:
+            xy = [(x * (wd - 1), y * (h - 1)) for x, y in pts]
+            if kind == "line":
+                d.line(xy, fill=255, width=1)
+            elif kind == "poly":
+                d.line(xy + [xy[0]], fill=255, width=1)
+            elif kind == "ellipse":
+                d.ellipse([xy[0], xy[1]], outline=255, width=1)
+            elif kind == "arc":  # bbox + start/end degrees packed as the 3rd/4th point's x
+                d.arc([xy[0], xy[1]], start=pts[2][0], end=pts[3][0], fill=255, width=1)
+        edges = np.asarray(canvas) > 0
+    elif o["mask_fn"] is not None:
+        # subject mass picked by a colour rule (e.g. red chairs, grey sofa, white dresser): outline the mass
+        sat = (rgb.max(2) - rgb.min(2)) / np.maximum(rgb.max(2), 1.0)
+        m = o["mask_fn"](rgb, g, sat)
+        for _ in range(o["sil_blur"]):
+            n = sum(_shifted(m.astype(np.float32), dy, dx) for dy in (-2, -1, 0, 1, 2) for dx in (-2, -1, 0, 1, 2))
+            m = n >= 13
+        m = _canny_prune(m, o["mask_area"]) if o["mask_area"] else m
+        edges = m & ~(_shifted(m, 0, 1) & _shifted(m, 0, -1) & _shifted(m, 1, 0) & _shifted(m, -1, 0))
+        if o["canny_too"]:
+            gg = 255.0 * (g / 255.0) ** o["gamma"]
+            for _ in range(o["passes"]):
+                gg = _bilateral(gg, sigma_r=o["sigma_r"])
+            edges |= _canny(gg, o["lo_pct"], o["hi_pct"], o["min_len"])
+    elif o["regions"]:
+        edges = _region_edges(rgb, o["regions"], o["reg_mode"], o["reg_median"], o["reg_seed"], o["reg_passes"])
+        if o["canny_too"]:
+            gg = _bilateral(_bilateral(255.0 * (g / 255.0) ** o["gamma"], sigma_r=o["sigma_r"]), sigma_r=o["sigma_r"])
+            edges |= _canny(gg, o["lo_pct"], o["hi_pct"], max(o["min_len"], 80))
+    elif o["silhouette"] is not None:
         # grey/black/silver subject on a saturated (wood) ground: threshold saturation, not brightness
         sat = (rgb.max(2) - rgb.min(2)) / np.maximum(rgb.max(2), 1.0)
         m = _bilateral(sat * 255.0, sigma_r=o["sigma_r"]) < o["silhouette"] * 255.0
