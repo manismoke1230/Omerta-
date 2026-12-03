@@ -322,22 +322,23 @@ figcaption{display:flex;justify-content:space-between;gap:1rem;margin-top:.85rem
 .step__title{font:900 clamp(2.4rem,5vw,5.25rem)/.88 var(--f-display);text-transform:uppercase;letter-spacing:-.01em;margin-bottom:1rem}
 .step__body{max-width:30rem;color:var(--fg-muted);font-size:clamp(1rem,1.15vw,1.15rem)}
 
-.process--pin .process__inner{height:100vh;height:100svh;padding-block:clamp(5.5rem,12vh,8rem) clamp(1.5rem,4vh,2.75rem);grid-template-rows:auto minmax(0,1fr) auto;row-gap:1.5rem}
+.process--pin .process__inner{height:100vh;height:100svh;padding-block:clamp(5.5rem,12vh,8rem) clamp(1.5rem,4vh,2.75rem);grid-template-rows:auto minmax(0,1fr) auto auto;row-gap:1rem}
 .process--pin .process__head{grid-column:1/span 5;grid-row:1}
 .process--pin .process__title{font-size:clamp(2.2rem,4.4vw,4.6rem)}
-.process--pin .process__count{display:flex;grid-column:1/span 5;grid-row:2;align-self:center;font:900 clamp(9rem,21vw,23rem)/.86 var(--f-display);letter-spacing:-.03em;color:var(--brass)}
+.process--pin .process__count{display:flex;grid-column:1/span 5;grid-row:2;align-self:center;font:900 min(21vw,27vh,23rem)/.86 var(--f-display);letter-spacing:-.03em;color:var(--brass)}
 .digit-roll{display:block;height:.86em;overflow:hidden}
 .digit-col{display:block}
 .digit-col span{display:block;height:.86em}
-.process--pin .process__steps{grid-column:1/span 5;grid-row:2;align-self:end;position:relative;display:block;margin:0;min-height:13.5rem}
+.process--pin .process__steps{grid-column:1/span 5;grid-row:3;align-self:end;position:relative;display:block;margin:0;min-height:13.5rem}
 .process--pin .step{position:absolute;left:0;right:0;bottom:0}
 .process--pin .step__fig,.process--pin .step__num{display:none}
 .process--pin .step__title{font-size:clamp(2.2rem,4vw,4.4rem)}
-.process--pin .process__frame{display:block;grid-column:7/span 6;grid-row:1/span 3;position:relative;overflow:hidden;height:100%;background:rgba(120,112,100,.15)}
-.process__shot{position:absolute;inset:0;overflow:hidden}
-.process__shot img{width:100%;height:100%;object-fit:cover}
+.process--pin .process__frame{display:block;grid-column:7/span 6;grid-row:1/span 4;position:relative;overflow:hidden;height:100%;background:rgba(120,112,100,.15)}
+.process__shot{position:absolute;inset:0;overflow:hidden;background:var(--walnut)}
+/* 120% tall, offset -6%: after the outgoing yPercent:-10 drift (-12% of the frame) the bottom edge still sits at 102% */
+.process__shot img{position:absolute;left:0;top:-6%;width:100%;height:120%;object-fit:cover}
 .process__shot figcaption{position:absolute;left:1.1rem;bottom:1rem;margin:0;color:var(--bone);text-shadow:0 1px 12px rgba(0,0,0,.5)}
-.process--pin .process__progress{display:flex;flex-direction:column;gap:.9rem;grid-column:1/span 5;grid-row:3}
+.process--pin .process__progress{display:flex;flex-direction:column;gap:.9rem;grid-column:1/span 5;grid-row:4}
 .process__bar{position:relative;height:1px;background:rgba(238,231,219,.2)}
 .process__bar-fill{position:absolute;inset:0;background:var(--brass);transform:scaleX(0);transform-origin:left}
 .process__ticks{display:flex;justify-content:space-between;font-size:.66rem;font-weight:700;letter-spacing:.16em;text-transform:uppercase;color:var(--muted-ink)}
@@ -733,7 +734,7 @@ figcaption{display:flex;justify-content:space-between;gap:1rem;margin-top:.85rem
       <p class="label intro__label">(01) — The pro</p>
       <h2 class="visually-hidden" id="intro-title">About EZ Cabinet Assembly &amp; Installation</h2>
       <p class="intro__statement" data-words>Five years at the bench <span class="pill" aria-hidden="true"><img src="img/un-1540932239986-30128078f3c5.webp" alt="" loading="lazy" decoding="async" width="240" height="96"></span> taught me one rule: it isn’t finished until every door closes like it means it. Kitchens, vanities, the 300-piece wardrobe in your hallway — built right the first time, then cleaned up like I was <em>never there.</em></p>
-      <p class="intro__sign">— Elam, owner &amp; lead installer</p>
+      <p class="intro__sign">— Elab, owner &amp; lead installer</p>
     </div>
 
     <div class="intro__media grid">
@@ -1681,8 +1682,8 @@ figcaption{display:flex;justify-content:space-between;gap:1rem;margin-top:.85rem
   /* ============================================================== BUILD */
   function build() {
     const mm = gsap.matchMedia();
-    mm.add({ desktop: '(min-width: 900px)', mobile: '(max-width: 899px)', rm: '(prefers-reduced-motion: reduce)' }, ctx => {
-      const { desktop, rm } = ctx.conditions;
+    mm.add({ desktop: '(min-width: 900px)', mobile: '(max-width: 899px)', rm: '(prefers-reduced-motion: reduce)', short: '(max-height: 499px)' }, ctx => {
+      const { desktop, rm, short } = ctx.conditions;
       if (rm) { calmReveals(); return; }
       const bag = [];
       heroScroll(desktop);
@@ -1692,7 +1693,7 @@ figcaption{display:flex;justify-content:space-between;gap:1rem;margin-top:.85rem
       parallax(desktop);
       counters();
       services(desktop, bag);
-      const undoProcess = processPin();
+      const undoProcess = short ? () => {} : processPin(); // short landscape: list layout, no pin
       work(desktop);
       reviews();
       cta();

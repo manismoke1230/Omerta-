@@ -161,6 +161,17 @@ async function imageFailures(page) {
   });
 }
 
+
+const PROCESS_SELS = ['.process__head', '.process__count',
+  '.step:not([style*="visibility: hidden"]) .step__title', '.step:not([style*="visibility: hidden"]) .step__body',
+  '.process__progress', '.process__frame'];
+const processSteps = 4;
+
+const hasPin = (page, sel) => page.evaluate(s => {
+  const el = document.querySelector(s);
+  return !!(window.ScrollTrigger && ScrollTrigger.getAll().some(t => t.pin && t.trigger === el));
+}, sel);
+
 const CHECKS = {
   hosts: {
     viewports: ALL,
@@ -201,6 +212,53 @@ const CHECKS = {
         .filter(el => parseFloat(getComputedStyle(el).opacity) < 0.99)
         .map(el => `faded under reduced motion: ${el.tagName.toLowerCase()}.${el.className}`));
       return faded.concat(await imageFailures(ctx.page));
+    },
+  },
+  process: {
+    viewports: ALL,
+    run: async ctx => {
+      const { page } = ctx;
+      const out = [];
+      if (!(await hasPin(page, '.process'))) {
+        // R2: no pin (short landscape phone / reduced motion) -> static list layout
+        await page.evaluate(() => document.querySelector('.process').scrollIntoView());
+        await sleep(600);
+        const o = await overlaps(page, ['.process__head', '.step__title', '.step__body', '.step__fig', '.step__num']);
+        return o.map(m => `list layout: ${m}`);
+      }
+      for (let k = 0; k < processSteps; k++) {
+        await scrollPin(page, '.process', (k + 0.5) / processSteps);
+        const caps = await page.evaluate(() => document.querySelectorAll('.process__frame figcaption').length);
+        let visible = 0;
+        for (let c = 1; c <= caps; c++) if (await visibleAt(page, `.process__shot:nth-child(${c}) figcaption`)) visible++;
+        if (visible !== 1) out.push(`step ${k + 1}: ${visible} captions visible, expected 1`);
+        const shots = await page.evaluate(() => Array.from(document.querySelectorAll('.process__shot')).map((sh, i) => {
+          const bg = getComputedStyle(sh).backgroundColor.match(/[\d.]+/g).map(Number);
+          const a = bg.length > 3 ? bg[3] : 1;
+          const s = sh.getBoundingClientRect(), im = sh.querySelector('img').getBoundingClientRect();
+          const gap = Math.max(im.top - s.top, s.bottom - im.bottom, im.left - s.left, s.right - im.right);
+          return { i: i + 1, a, gap };
+        }));
+        for (const sh of shots) {
+          if (sh.a < 1) out.push(`step ${k + 1}: shot ${sh.i} background is not opaque (alpha ${sh.a})`);
+          if (sh.gap > 1) out.push(`step ${k + 1}: shot ${sh.i} image leaves a ${sh.gap.toFixed(0)}px gap inside its frame`);
+        }
+        (await overlaps(page, PROCESS_SELS)).forEach(m => out.push(`step ${k + 1}: ${m}`));
+      }
+      return out;
+    },
+  },
+  reload: {
+    viewports: ['1440x900', '390x844'],
+    run: async ctx => {
+      const { page } = ctx;
+      await scrollPin(page, '.process', 0.6);
+      await page.reload({ waitUntil: 'load' });
+      await page.waitForFunction(() => !document.querySelector('.loader'), null, { timeout: 15000 }).catch(() => {});
+      await sleep(1500);
+      const out = ctx.consoleErrors.map(e => `console: ${e}`);
+      (await overlaps(page, PROCESS_SELS)).forEach(m => out.push(`after reload: ${m}`));
+      return out;
     },
   },
   nocdn: {
@@ -312,5 +370,5 @@ async function main() {
   process.exit(fail ? 1 : 0);
 }
 
-module.exports = { CHECKS, VIEWPORTS, scrollPin, scrollThrough, overlaps, visibleAt };
+module.exports = { processSteps, CHECKS, VIEWPORTS, scrollPin, scrollThrough, overlaps, visibleAt };
 if (require.main === module) main().catch(e => { console.error(e); process.exit(1); });
