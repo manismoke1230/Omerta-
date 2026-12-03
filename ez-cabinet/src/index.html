@@ -277,6 +277,12 @@ main{counter-reset:fig}
 figcaption{display:flex;justify-content:space-between;gap:1rem;margin-top:.85rem;font-size:.68rem;font-weight:500;letter-spacing:.16em;text-transform:uppercase;color:var(--fg-muted)}
 .frame{position:relative;overflow:hidden;background:rgba(120,112,100,.18)}
 .frame img{position:absolute;left:0;top:-8%;width:100%;height:116%;object-fit:cover}
+/* blueprint-to-photo: line art on a dark ground, wiped away by the photo; JS-only so no-JS and reduced motion show the photo */
+.bp{display:none;pointer-events:none}
+.js.motion-ok .bp{display:block}
+.js.motion-ok .has-bp{background-color:var(--walnut);
+  background-image:linear-gradient(rgba(201,162,77,.07) 1px,transparent 1px),linear-gradient(90deg,rgba(201,162,77,.07) 1px,transparent 1px);background-size:32px 32px}
+.hero__bp{position:absolute;left:0;top:0;width:100%;height:100%;object-fit:cover;object-position:72% 38%}
 .stats{display:grid;grid-template-columns:1fr 1fr;gap:2.25rem 1.5rem;margin-top:2.75rem;padding-top:2rem;border-top:1px solid var(--line)}
 .stat{display:flex;flex-direction:column-reverse;gap:.6rem}
 .stat dd{font:900 clamp(3.25rem,5.6vw,6rem)/.8 var(--f-display);letter-spacing:-.02em}
@@ -657,7 +663,8 @@ figcaption{display:flex;justify-content:space-between;gap:1rem;margin-top:.85rem
   <section class="hero" id="top" data-theme="ink" data-bg="ink" aria-labelledby="hero-title">
     <div class="hero__media" aria-hidden="true">
       <div class="hero__reveal">
-        <div class="hero__parallax">
+        <div class="hero__parallax has-bp">
+          <img class="bp hero__bp" src="img/un-1622372738946-62e02505feb3.bp.webp" alt="" aria-hidden="true" decoding="async">
           <img class="hero__img"
                src="img/un-1622372738946-62e02505feb3.webp" alt="" width="2200" height="2403" fetchpriority="high" decoding="async">
         </div>
@@ -759,7 +766,8 @@ figcaption{display:flex;justify-content:space-between;gap:1rem;margin-top:.85rem
 
     <div class="intro__media grid">
       <figure class="intro__fig intro__fig--a crop" data-reveal="up">
-        <div class="frame">
+        <div class="frame has-bp">
+          <img class="bp" src="img/tt-570487231547645957.bp.webp" alt="" aria-hidden="true" loading="lazy" decoding="async">
           <img src="img/tt-570487231547645957.webp"
                alt="A matched pair of black arched glass-front display cabinets, assembled and filled with glassware"
                loading="lazy" decoding="async" width="1600" height="1200">
@@ -768,7 +776,8 @@ figcaption{display:flex;justify-content:space-between;gap:1rem;margin-top:.85rem
       </figure>
 
       <figure class="intro__fig intro__fig--b crop" data-reveal="right" data-speed="-.6">
-        <div class="frame">
+        <div class="frame has-bp">
+          <img class="bp" src="img/un-1586864387967-d02ef85d93e8.bp.webp" alt="" aria-hidden="true" loading="lazy" decoding="async">
           <img src="img/un-1586864387967-d02ef85d93e8.webp"
                alt="A claw hammer resting on weathered wooden boards" loading="lazy" decoding="async" width="800" height="1067">
         </div>
@@ -932,7 +941,8 @@ figcaption{display:flex;justify-content:space-between;gap:1rem;margin-top:.85rem
       </div>
 
       <figure class="work-card work-card--wide work-card--up">
-        <div class="work-card__frame frame">
+        <div class="work-card__frame frame has-bp">
+          <img class="bp" src="img/tt-570487230627758091.bp.webp" alt="" aria-hidden="true" loading="lazy" decoding="async">
           <img src="img/tt-570487230627758091.webp"
                alt="Three black arched-door sideboards assembled and set side by side as one run in a dining room" loading="lazy" decoding="async" width="1600" height="1200">
         </div>
@@ -940,7 +950,8 @@ figcaption{display:flex;justify-content:space-between;gap:1rem;margin-top:.85rem
       </figure>
 
       <figure class="work-card work-card--tall work-card--down">
-        <div class="work-card__frame frame">
+        <div class="work-card__frame frame has-bp">
+          <img class="bp" src="img/tt-594572736190496772.bp.webp" alt="" aria-hidden="true" loading="lazy" decoding="async">
           <img src="img/tt-594572736190496772.webp"
                alt="White fluted five-drawer dresser with brass pulls, assembled in a bedroom" loading="lazy" decoding="async" width="956" height="2048">
         </div>
@@ -948,7 +959,8 @@ figcaption{display:flex;justify-content:space-between;gap:1rem;margin-top:.85rem
       </figure>
 
       <figure class="work-card work-card--wide">
-        <div class="work-card__frame frame">
+        <div class="work-card__frame frame has-bp">
+          <img class="bp" src="img/tt-570487231547645957.bp.webp" alt="" aria-hidden="true" loading="lazy" decoding="async">
           <img src="img/tt-570487231547645957.webp"
                alt="Pair of black arched glass-front hutches filled with glassware and dishes" loading="lazy" decoding="async" width="1600" height="1200">
         </div>
@@ -956,7 +968,8 @@ figcaption{display:flex;justify-content:space-between;gap:1rem;margin-top:.85rem
       </figure>
 
       <figure class="work-card work-card--tall work-card--up">
-        <div class="work-card__frame frame">
+        <div class="work-card__frame frame has-bp">
+          <img class="bp" src="img/tt-594572738206908417.bp.webp" alt="" aria-hidden="true" loading="lazy" decoding="async">
           <img src="img/tt-594572738206908417.webp"
                alt="Red Adirondack chairs, a patio table and a red umbrella assembled in a fenced backyard" loading="lazy" decoding="async" width="956" height="2048">
         </div>
@@ -964,7 +977,8 @@ figcaption{display:flex;justify-content:space-between;gap:1rem;margin-top:.85rem
       </figure>
 
       <figure class="work-card work-card--wide work-card--down">
-        <div class="work-card__frame frame">
+        <div class="work-card__frame frame has-bp">
+          <img class="bp" src="img/tt-575564470452658184.bp.webp" alt="" aria-hidden="true" loading="lazy" decoding="async">
           <img src="img/tt-575564470452658184.webp"
                alt="Grey outdoor sectional sofas around a fire table, assembled on a wooden deck" loading="lazy" decoding="async" width="1600" height="1200">
         </div>
@@ -1209,7 +1223,8 @@ figcaption{display:flex;justify-content:space-between;gap:1rem;margin-top:.85rem
     gsap.set(heroSplit.chars, { yPercent: 120 });
     gsap.set('[data-hero-fade]', { autoAlpha: 0, y: 24 });
     gsap.set('.hero__reveal', { clipPath: 'inset(50% 0% 50% 0%)' });
-    gsap.set('.hero__img', { scale: 1.5 });
+    gsap.set(['.hero__img', '.hero__bp'], { scale: 1.5 });
+    gsap.set('.hero__img', { clipPath: 'inset(0% 0% 100% 0%)' }); // photo wipes in over the blueprint
     gsap.set('.badge', { scale: 0, rotation: -120 });
     gsap.set('.header', { autoAlpha: 0 });
   }
@@ -1220,7 +1235,9 @@ figcaption{display:flex;justify-content:space-between;gap:1rem;margin-top:.85rem
     }
     return gsap.timeline({ defaults: { ease: E.out } })
       .to('.hero__reveal', { clipPath: 'inset(0% 0% 0% 0%)', duration: 1.7, ease: E.inOut }, 0)
-      .to('.hero__img', { scale: 1, duration: 2.8 }, 0.1)
+      .to(['.hero__img', '.hero__bp'], { scale: 1, duration: 2.8 }, 0.1)
+      .to('.hero__img', { clipPath: 'inset(0% 0% 0% 0%)', duration: 1.5, ease: E.inOut }, 0.6) // blueprint holds ~0.6s first
+      .to('.hero__bp', { opacity: 0, duration: 1.2, ease: 'none' }, 0.95)
       .to(heroSplit.chars, { yPercent: 0, duration: 1.45, stagger: 0.04 }, 0.55)
       .to('[data-hero-fade]', { autoAlpha: 1, y: 0, duration: 1.2, stagger: 0.07 }, 1.05)
       .to('.header', { autoAlpha: 1, duration: 1 }, 1.1)
@@ -1273,14 +1290,15 @@ figcaption{display:flex;justify-content:space-between;gap:1rem;margin-top:.85rem
   function imageReveals() {
     $$('[data-reveal]').forEach(fig => {
       const frame = $('.frame', fig) || fig;
-      const img = $('img', frame);
-      gsap.fromTo(frame, { clipPath: clipFrom[fig.dataset.reveal] || clipFrom.up }, {
+      const imgs = $$('img', frame); // photo plus its blueprint twin, which must move together
+      // has-bp frames get the blueprint wipe (blueprints()) instead of the frame clip
+      if (!frame.classList.contains('has-bp')) gsap.fromTo(frame, { clipPath: clipFrom[fig.dataset.reveal] || clipFrom.up }, {
         clipPath: 'inset(0% 0% 0% 0%)', ease: E.out,
         scrollTrigger: { trigger: fig, start: 'top 92%', end: 'top 38%', scrub: 1 }
       });
-      if (!img) return;
-      gsap.fromTo(img, { scale: 1.35 }, { scale: 1, ease: E.out, scrollTrigger: { trigger: fig, start: 'top bottom', end: 'top 25%', scrub: 1 } });
-      gsap.fromTo(img, { yPercent: -7 }, { yPercent: 7, ease: 'none', scrollTrigger: { trigger: fig, start: 'top bottom', end: 'bottom top', scrub: true } });
+      if (!imgs.length) return;
+      gsap.fromTo(imgs, { scale: 1.35 }, { scale: 1, ease: E.out, scrollTrigger: { trigger: fig, start: 'top bottom', end: 'top 25%', scrub: 1 } });
+      gsap.fromTo(imgs, { yPercent: -7 }, { yPercent: 7, ease: 'none', scrollTrigger: { trigger: fig, start: 'top bottom', end: 'bottom top', scrub: true } });
     });
     $$('.service__thumb').forEach(t => {
       gsap.fromTo(t, { clipPath: 'inset(0% 0% 100% 0%)' }, { clipPath: 'inset(0% 0% 0% 0%)', ease: E.out, scrollTrigger: { trigger: t, start: 'top 95%', end: 'top 55%', scrub: 1 } });
@@ -1386,7 +1404,9 @@ figcaption{display:flex;justify-content:space-between;gap:1rem;margin-top:.85rem
   }
 
   /* ================================================================ WORK */
+  let workTl = null; // the desktop container animation, read by blueprints()
   function work(desktop) {
+    workTl = null;
     const sec = $('.work'), track = $('.work__track', sec), cards = $$('.work-card', sec);
     // Images sit outside the clipped viewport until the track moves, so load them before we arrive.
     ScrollTrigger.create({ trigger: sec, start: 'top 300%', once: true, onEnter: () => $$('img', sec).forEach(i => { i.loading = 'eager'; }) });
@@ -1419,12 +1439,13 @@ figcaption{display:flex;justify-content:space-between;gap:1rem;margin-top:.85rem
         }
       }
     });
+    workTl = tl;
     tl.to(track, { x: () => -dist() }, 0)
       .to('.work__ghost', { xPercent: -42 }, 0)
       .fromTo('.work__hud-fill', { scaleX: 0 }, { scaleX: 1 }, 0);
 
     cards.forEach(card => {
-      const frame = $('.work-card__frame', card), img = $('img', frame);
+      const frame = $('.work-card__frame', card), img = $$('img', frame); // photo + blueprint move together
       gsap.fromTo(frame, { clipPath: 'inset(0% 0% 0% 100%)' }, {
         clipPath: 'inset(0% 0% 0% 0%)', ease: E.out,
         scrollTrigger: { trigger: card, containerAnimation: tl, start: 'left 100%', end: 'left 50%', scrub: 1 }
@@ -1442,6 +1463,30 @@ figcaption{display:flex;justify-content:space-between;gap:1rem;margin-top:.85rem
     gsap.from(outro.children, {
       y: 80, autoAlpha: 0, stagger: 0.12, ease: E.out,
       scrollTrigger: { trigger: outro, containerAnimation: tl, start: 'left 85%', end: 'left 45%', scrub: 1 }
+    });
+  }
+
+  /* ======================================================= BLUEPRINTS */
+  // Each .has-bp wrapper holds a brass line-art image (.bp) under its photo. The photo starts clipped
+  // (applied here, so no-JS and reduced motion keep plain photos) and wipes in top-down while the blueprint fades.
+  function blueprints(desktop) {
+    const wipe = (wrap, st) => {
+      const photo = $(':scope > img:not(.bp)', wrap), bp = $(':scope > .bp', wrap);
+      if (!photo || !bp) return;
+      gsap.fromTo(photo, { clipPath: 'inset(0% 0% 100% 0%)' }, { clipPath: 'inset(0% 0% 0% 0%)', ease: 'none', scrollTrigger: st });
+      gsap.fromTo(bp, { opacity: 1 }, { opacity: 0, ease: 'none', scrollTrigger: st });
+    };
+    $$('.intro__media .has-bp').forEach(wrap => {
+      wipe(wrap, { trigger: wrap.closest('figure'), start: 'top 85%', end: 'top 50%', scrub: 1 });
+    });
+    $$('.work-card .has-bp').forEach(wrap => {
+      const card = wrap.closest('.work-card');
+      if (desktop && workTl) {
+        wipe(wrap, { trigger: card, containerAnimation: workTl, start: 'left 85%', end: 'left 45%', scrub: 1 });
+      } else {
+        // native carousel: reveal as each card is swiped into the track's own horizontal scroll
+        wipe(wrap, { trigger: card, scroller: $('.work__track'), horizontal: true, start: 'left 92%', end: 'left 40%', scrub: 1 });
+      }
     });
   }
 
@@ -1719,6 +1764,7 @@ figcaption{display:flex;justify-content:space-between;gap:1rem;margin-top:.85rem
       services(desktop, bag);
       const undoProcess = short ? () => {} : processPin(); // short landscape: list layout, no pin
       work(desktop);
+      blueprints(desktop);
       reviews();
       cta();
       footer();
@@ -1742,7 +1788,8 @@ figcaption{display:flex;justify-content:space-between;gap:1rem;margin-top:.85rem
   const firstRun = gsap.to(counter, { v: 86, duration: reduce ? 0.3 : 1.6, ease: E.out, onUpdate: renderCount });
   const wait = ms => new Promise(r => setTimeout(r, ms));
   const heroImg = $('.hero__img');
-  const imgReady = heroImg.complete ? Promise.resolve() : new Promise(r => { heroImg.addEventListener('load', r, { once: true }); heroImg.addEventListener('error', r, { once: true }); });
+  const ready = img => img.complete ? Promise.resolve() : new Promise(r => { img.addEventListener('load', r, { once: true }); img.addEventListener('error', r, { once: true }); });
+  const imgReady = Promise.all([heroImg, $('.hero__bp')].filter(Boolean).map(ready));
   const fontsReady = document.fonts ? document.fonts.ready : Promise.resolve();
 
   let finished = false;
@@ -1774,7 +1821,7 @@ figcaption{display:flex;justify-content:space-between;gap:1rem;margin-top:.85rem
     } catch (err) {
       console.error(err);
       html.classList.remove('js', 'motion-ok');
-      gsap.set(['.header', '[data-hero-fade]', '.hero__reveal', '.hero__img', '.badge'], { clearProps: 'all' });
+      gsap.set(['.header', '[data-hero-fade]', '.hero__reveal', '.hero__img', '.hero__bp', '.badge', '.has-bp img'], { clearProps: 'all' });
       if (heroSplit) heroSplit.revert();
       finish();
       return;

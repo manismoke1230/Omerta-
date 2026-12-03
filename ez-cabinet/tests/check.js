@@ -253,6 +253,89 @@ const CHECKS = {
       return faded.concat(await imageFailures(ctx.page));
     },
   },
+  blueprint: {
+    viewports: ['1440x900', '390x844'],
+    run: async ctx => {
+      const { page, viewport } = ctx;
+      const out = [];
+      const n = await page.evaluate(() => document.querySelectorAll('.has-bp').length);
+      if (n !== 8) out.push(`${n} .has-bp wrappers, expected 8`);
+      await scrollThrough(page);
+      const bad = await page.evaluate(() => Array.from(document.querySelectorAll('.bp'))
+        .filter(i => !(i.complete && i.naturalWidth > 1)).map(i => `bp not loaded: ${i.getAttribute('src')}`));
+      out.push(...bad);
+      for (let k = 0; k < n; k++) {
+        const info = await page.evaluate(i => {
+          const w = document.querySelectorAll('.has-bp')[i];
+          const card = w.closest('.work-card');
+          if (!card) {
+            window.scrollTo(0, 0);
+            const y = w.getBoundingClientRect().top + scrollY + w.getBoundingClientRect().height / 2 - innerHeight / 2;
+            window.scrollTo(0, Math.max(0, y));
+            return { work: false };
+          }
+          const track = card.parentElement;
+          const dist = Math.max(1, track.scrollWidth - innerWidth);
+          return { work: true, p: Math.min(1, Math.max(0, (card.offsetLeft + card.offsetWidth / 2 - innerWidth / 2) / dist)), name: card.querySelector('.work-card__title').textContent };
+        }, k);
+        if (info.work) {
+          if (viewport.mobile) {
+            await page.evaluate(i => {
+              const w = document.querySelectorAll('.has-bp')[i], card = w.closest('.work-card');
+              card.closest('.work').scrollIntoView({ block: 'center' });
+              card.parentElement.scrollLeft = card.offsetLeft + card.offsetWidth / 2 - innerWidth / 2;
+            }, k);
+            await sleep(900);
+          } else {
+            await scrollPin(page, '.work', info.p);
+          }
+        } else {
+          await sleep(900);
+        }
+        // the hero blueprint hands over on a timeline, so give every wrapper a few seconds to settle
+        const settled = await page.waitForFunction(i => {
+          const w = document.querySelectorAll('.has-bp')[i], bp = w.querySelector(':scope > .bp');
+          const photo = w.querySelector(':scope > img:not(.bp)'), c = getComputedStyle(photo).clipPath;
+          return parseFloat(getComputedStyle(bp).opacity) <= 0.05 && (c === 'none' || /^inset\(0(%|px)?( 0(%|px)?){0,3}\)$/.test(c));
+        }, k, { timeout: 4000 }).then(() => true, () => false);
+        const st = await page.evaluate(i => {
+          const w = document.querySelectorAll('.has-bp')[i];
+          const bp = w.querySelector(':scope > .bp'), photo = w.querySelector(':scope > img:not(.bp)');
+          return {
+            label: `${w.className.split(' ')[0]}#${i}`,
+            op: parseFloat(getComputedStyle(bp).opacity), clip: getComputedStyle(photo).clipPath,
+            pe: getComputedStyle(bp).pointerEvents, hasPhoto: !!photo,
+          };
+        }, k);
+        if (!st.hasPhoto) out.push(`${st.label}: no photo img`);
+        if (!settled || st.op > 0.05) out.push(`${st.label}: .bp opacity ${st.op} after reveal`);
+        if (!(st.clip === 'none' || /^inset\(0(%|px)?( 0(%|px)?){0,3}\)$/.test(st.clip))) out.push(`${st.label}: photo clip-path ${st.clip}`);
+        if (st.pe !== 'none') out.push(`${st.label}: .bp pointer-events ${st.pe}`);
+      }
+      return out;
+    },
+  },
+  blueprintrm: {
+    viewports: ['1440x900', '390x844'],
+    reducedMotion: true,
+    run: async ctx => {
+      const { page } = ctx;
+      await scrollThrough(page);
+      const out = await page.evaluate(() => {
+        const o = [];
+        const ws = Array.from(document.querySelectorAll('.has-bp'));
+        if (ws.length !== 8) o.push(`${ws.length} .has-bp wrappers, expected 8`);
+        ws.forEach((w, i) => {
+          const bp = w.querySelector(':scope > .bp'), photo = w.querySelector(':scope > img:not(.bp)');
+          if (!bp || getComputedStyle(bp).display !== 'none') o.push(`wrapper ${i}: .bp not display:none under reduced motion`);
+          if (!photo || getComputedStyle(photo).clipPath !== 'none') o.push(`wrapper ${i}: photo clipped under reduced motion`);
+          if (photo && getComputedStyle(photo).opacity !== '1') o.push(`wrapper ${i}: photo not fully opaque`);
+        });
+        return o;
+      });
+      return out.concat(await imageFailures(page));
+    },
+  },
   process: {
     viewports: ALL,
     run: async ctx => {
