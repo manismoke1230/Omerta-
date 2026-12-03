@@ -243,8 +243,8 @@ A sole proprietorship costs nothing to form beyond local licenses and a DBA. An 
   Rough first-year fixed total: about **$1,500–$2,500** in a low-fee state with light vehicle use, rising to **$4,000–$5,000+** with commercial auto, a CA or MA LLC, or NYC licensing.
 - **S-corp break-even.** This is my own illustrative math. It assumes about $1,500–$3,000/yr of added payroll-service and 1120-S preparation costs (not sourced) and ignores state-specific S-corp taxes.
   - At **$60k** net profit and a $40k salary: SE tax is about $8,480 vs. payroll tax of about $6,120, a gross saving of about $2,360. That is largely consumed by added costs, so it is not worth it.
-  - At **$80k** and a $45k salary: SE tax is about $11,300 vs. about $6,890, a gross saving of about $4,400. The salary portion is not QBI, which cuts the QBI deduction by about $7,900 and costs about $950–$1,750 more income tax at 12–22% brackets. Net gain is roughly $0–$2,000.
-  - At **$120k** and a $55k salary: gross saving is about $8,500, minus about $2,000 of lost QBI value and costs, for a net gain of roughly $3,500–$4,500.
+  - At **$80k** and a $45k salary: SE tax is about $11,300 vs. about $6,890, a gross saving of about $4,400. The salary portion is not QBI, which cuts the QBI deduction by roughly $7,900–$8,600, or about $950–$1,900 more income tax at 12–22% brackets. Deducting the employer half of payroll tax offsets about $400–$750 of that. Net gain is roughly break-even to +$2,500.
+  - At **$120k** and a $55k salary: gross saving is about $8,500. Subtract about $1,300 of net QBI-related tax cost (lost QBI value of about $2,200 at 22%, minus about $900 from deducting the employer payroll tax) and $1,500–$3,000 of costs. Net gain is roughly $4,000–$5,700.
   
   So the commonly repeated "elect S-corp at $40k–$60k" advice looks optimistic for a solo assembler once QBI and fees are counted. Get a CPA projection, and note that CA S-corps owe at least the $800 minimum franchise tax (state S-corp rate not verified).
 
