@@ -1,0 +1,279 @@
+#!/usr/bin/env node
+/* Playwright check harness for ez-cabinet.
+ *   node ez-cabinet/tests/check.js --target src|dist [--only a,b] [--viewport WxH]
+ * Serves ez-cabinet/ on a random localhost port and runs every check in CHECKS at
+ * each of its viewports. Exits 0 only when everything passes.
+ */
+const http = require('http');
+const fs = require('fs');
+const path = require('path');
+const { chromium } = require('playwright');
+
+const ROOT = path.resolve(__dirname, '..');
+const ALLOWED_HOSTS = ['fonts.googleapis.com', 'fonts.gstatic.com', 'cdn.jsdelivr.net'];
+
+const VIEWPORTS = {
+  '1440x900': { width: 1440, height: 900 },
+  '1200x800': { width: 1200, height: 800 },
+  '1024x768': { width: 1024, height: 768 },
+  '390x844': { width: 390, height: 844, isMobile: true, hasTouch: true },
+  '375x667': { width: 375, height: 667, isMobile: true, hasTouch: true },
+  '844x390': { width: 844, height: 390, isMobile: true, hasTouch: true },
+};
+const ALL = Object.keys(VIEWPORTS);
+
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+
+/* ------------------------------------------------------------- helpers */
+
+/** Scroll to `progress` (0-1) of the pinned ScrollTrigger whose trigger is `sectionSelector`. */
+async function scrollPin(page, sectionSelector, progress) {
+  const ok = await page.evaluate(([sel, p]) => {
+    const el = document.querySelector(sel);
+    const st = window.ScrollTrigger && ScrollTrigger.getAll().find(t => t.pin && t.trigger === el);
+    if (!st) return false;
+    window.scrollTo(0, st.start + (st.end - st.start) * p);
+    return true;
+  }, [sectionSelector, progress]);
+  if (!ok) throw new Error(`no pinned ScrollTrigger for ${sectionSelector}`);
+  await sleep(900);
+}
+
+/** Step down the whole page, then step every horizontal scroller through its scrollLeft. */
+async function scrollThrough(page) {
+  const vh = await page.evaluate(() => innerHeight);
+  const step = Math.round(vh * 0.6);
+  for (let y = 0; ; y += step) {
+    await page.evaluate(v => window.scrollTo(0, v), y);
+    await sleep(250);
+    const done = await page.evaluate(() => scrollY + innerHeight >= document.documentElement.scrollHeight - 2);
+    if (done) break;
+  }
+  const scrollers = await page.evaluate(() => {
+    const found = [];
+    document.querySelectorAll('*').forEach((el, i) => {
+      const ox = getComputedStyle(el).overflowX;
+      if ((ox === 'auto' || ox === 'scroll') && el.scrollWidth > el.clientWidth + 10) {
+        el.setAttribute('data-hscroll', String(i));
+        found.push(i);
+      }
+    });
+    return found;
+  });
+  for (const id of scrollers) {
+    const sel = `[data-hscroll="${id}"]`;
+    const w = await page.evaluate(s => {
+      const el = document.querySelector(s);
+      el.scrollIntoView({ block: 'center' });
+      return [el.clientWidth, el.scrollWidth];
+    }, sel);
+    await sleep(250);
+    for (let x = 0; x < w[1]; x += Math.max(50, Math.round(w[0] * 0.6))) {
+      await page.evaluate(([s, v]) => { document.querySelector(s).scrollLeft = v; }, [sel, x]);
+      await sleep(250);
+    }
+    await page.evaluate(s => { document.querySelector(s).scrollLeft = 0; }, sel);
+  }
+  await sleep(250);
+}
+
+/** Messages for every pair of rendered, visible elements whose rects intersect by more than 2px. */
+async function overlaps(page, selectors) {
+  return page.evaluate(sels => {
+    const items = [];
+    sels.forEach(sel => document.querySelectorAll(sel).forEach((el, i) => {
+      const cs = getComputedStyle(el);
+      const r = el.getBoundingClientRect();
+      if (parseFloat(cs.opacity) <= 0.05 || cs.visibility !== 'visible' || cs.display === 'none') return;
+      if (r.width === 0 || r.height === 0) return;
+      items.push({ el, r, name: `${sel}[${i}]` });
+    }));
+    const out = [];
+    for (let a = 0; a < items.length; a++) {
+      for (let b = a + 1; b < items.length; b++) {
+        if (items[a].el.contains(items[b].el) || items[b].el.contains(items[a].el)) continue;
+        const A = items[a].r, B = items[b].r;
+        const w = Math.min(A.right, B.right) - Math.max(A.left, B.left);
+        const h = Math.min(A.bottom, B.bottom) - Math.max(A.top, B.top);
+        if (w > 2 && h > 2) out.push(`${items[a].name} overlaps ${items[b].name} by ${w.toFixed(0)}x${h.toFixed(0)}px`);
+      }
+    }
+    return out;
+  }, selectors);
+}
+
+/** True if elementFromPoint at the element's centre is the element or a descendant. */
+async function visibleAt(page, selector) {
+  return page.evaluate(sel => {
+    const el = document.querySelector(sel);
+    if (!el) return false;
+    const r = el.getBoundingClientRect();
+    const hit = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
+    return !!hit && (hit === el || el.contains(hit));
+  }, selector);
+}
+
+/* -------------------------------------------------------------- checks */
+
+// Images with no layout box (display:none, e.g. the desktop-only pinned process shots on mobile) are
+// lazy and never fetched by the browser, so they are exempt; every rendered image must be loaded.
+async function imageFailures(page) {
+  return page.evaluate(() => Array.from(document.images)
+    .filter(i => i.getClientRects().length > 0)
+    .filter(i => !(i.complete && i.naturalWidth > 0))
+    .map(i => `image not loaded: ${(i.currentSrc || i.src).slice(0, 80)} (${i.getAttribute('data-img') || i.getAttribute('data-dup') || 'no data attr'})`));
+}
+
+const CHECKS = {
+  hosts: {
+    viewports: ALL,
+    run: async ctx => {
+      const bad = [];
+      for (const url of ctx.requests) {
+        if (url.startsWith('data:') || url.startsWith('blob:')) continue;
+        const u = new URL(url);
+        const local = u.hostname === '127.0.0.1' || u.hostname === 'localhost';
+        if (local) {
+          if (u.pathname === '/favicon.ico') continue;
+          if (ctx.target === 'dist' && u.pathname !== '/index.html') bad.push(`dist made a localhost request: ${u.pathname}`);
+        } else if (!ALLOWED_HOSTS.includes(u.hostname)) {
+          bad.push(`disallowed host: ${url}`);
+        }
+      }
+      return bad;
+    },
+  },
+  images: {
+    viewports: ALL,
+    run: async ctx => {
+      await scrollThrough(ctx.page);
+      return imageFailures(ctx.page);
+    },
+  },
+  console: {
+    viewports: ALL,
+    run: async ctx => ctx.consoleErrors.map(e => `console: ${e}`),
+  },
+  reduced: {
+    viewports: ['1440x900', '390x844'],
+    reducedMotion: true,
+    run: async ctx => {
+      await scrollThrough(ctx.page);
+      const faded = await ctx.page.evaluate(() => Array.from(document.querySelectorAll(
+        '[data-reveal],[data-lines],[data-words],.step,.work-card,.review'))
+        .filter(el => parseFloat(getComputedStyle(el).opacity) < 0.99)
+        .map(el => `faded under reduced motion: ${el.tagName.toLowerCase()}.${el.className}`));
+      return faded.concat(await imageFailures(ctx.page));
+    },
+  },
+  nocdn: {
+    viewports: ['1440x900'],
+    blockCdn: true,
+    run: async ctx => {
+      const { page } = ctx;
+      const gone = await page.waitForFunction(() => {
+        const l = document.querySelector('.loader');
+        return !l || getComputedStyle(l).display === 'none' || getComputedStyle(l).visibility === 'hidden';
+      }, null, { timeout: 10000 }).then(() => true, () => false);
+      const out = [];
+      if (!gone) out.push('loader still visible 10s after the CDN was blocked');
+      if (!(await page.locator('h1').first().isVisible())) out.push('h1 not visible with the CDN blocked');
+      return out;
+    },
+  },
+  size: {
+    viewports: ['1440x900'],
+    distOnly: true,
+    run: async ctx => {
+      const n = fs.statSync(path.join(ROOT, 'index.html')).size;
+      return n > 2500000 ? [`index.html is ${n} bytes, over 2500000`] : [];
+    },
+  },
+};
+
+/* ------------------------------------------------------------- server */
+
+function serve() {
+  const types = { '.html': 'text/html', '.webp': 'image/webp', '.js': 'text/javascript', '.css': 'text/css' };
+  const server = http.createServer((req, res) => {
+    const p = decodeURIComponent(req.url.split('?')[0]);
+    const file = path.join(ROOT, p === '/' ? 'index.html' : p);
+    if (!file.startsWith(ROOT) || !fs.existsSync(file) || fs.statSync(file).isDirectory()) {
+      res.writeHead(404); res.end('not found'); return;
+    }
+    res.writeHead(200, { 'content-type': types[path.extname(file)] || 'application/octet-stream' });
+    fs.createReadStream(file).pipe(res);
+  });
+  return new Promise(r => server.listen(0, '127.0.0.1', () => r(server)));
+}
+
+/* --------------------------------------------------------------- main */
+
+async function runCheck(browser, base, target, name, check, vpName) {
+  const vp = VIEWPORTS[vpName];
+  const context = await browser.newContext({
+    viewport: { width: vp.width, height: vp.height },
+    isMobile: !!vp.isMobile,
+    hasTouch: !!vp.hasTouch,
+    reducedMotion: check.reducedMotion ? 'reduce' : 'no-preference',
+  });
+  const page = await context.newPage();
+  const requests = [], consoleErrors = [];
+  page.on('request', r => requests.push(r.url()));
+  page.on('console', m => { if (m.type() === 'error') consoleErrors.push(m.text()); });
+  page.on('pageerror', e => consoleErrors.push(`pageerror: ${e.message}`));
+  if (check.blockCdn) await page.route('**/cdn.jsdelivr.net/**', route => route.abort());
+  try {
+    await page.goto(base + (target === 'src' ? '/src/index.html' : '/index.html'), { waitUntil: 'load' });
+    if (!check.blockCdn) {
+      // wait for the intro loader to clear (page failsafe is 9s) before measuring anything
+      await page.waitForFunction(() => !document.querySelector('.loader'), null, { timeout: 15000 }).catch(() => {});
+      await sleep(500);
+    }
+    return await check.run({ page, viewport: { name: vpName, ...vp, mobile: !!vp.isMobile, landscape: vp.width > vp.height }, target, requests, consoleErrors });
+  } catch (e) {
+    return [`threw: ${e.message.split('\n')[0]}`];
+  } finally {
+    await context.close();
+  }
+}
+
+async function main() {
+  const argv = process.argv.slice(2);
+  const arg = k => { const i = argv.indexOf(k); return i >= 0 ? argv[i + 1] : null; };
+  const target = arg('--target');
+  if (target !== 'src' && target !== 'dist') { console.error('usage: check.js --target src|dist [--only a,b] [--viewport WxH]'); process.exit(2); }
+  const only = arg('--only') ? arg('--only').split(',') : null;
+  const onlyVp = arg('--viewport');
+  if (only) for (const n of only) if (!CHECKS[n]) { console.error(`unknown check: ${n}`); process.exit(2); }
+  if (onlyVp && !VIEWPORTS[onlyVp]) { console.error(`unknown viewport: ${onlyVp}`); process.exit(2); }
+
+  const server = await serve();
+  const base = `http://127.0.0.1:${server.address().port}`;
+  const opts = process.env.HTTPS_PROXY ? { proxy: { server: process.env.HTTPS_PROXY, bypass: '127.0.0.1,localhost' } } : {};
+  const browser = await chromium.launch(opts);
+  let pass = 0, fail = 0;
+  for (const [name, check] of Object.entries(CHECKS)) {
+    if (only && !only.includes(name)) continue;
+    if (check.distOnly && target !== 'dist') continue;
+    for (const vpName of check.viewports) {
+      if (onlyVp && vpName !== onlyVp) continue;
+      const failures = await runCheck(browser, base, target, name, check, vpName);
+      if (failures.length) {
+        fail++;
+        for (const f of failures) console.log(`  FAIL ${name} @ ${vpName}: ${f}`);
+      } else {
+        pass++;
+        console.log(`  ok   ${name} @ ${vpName}`);
+      }
+    }
+  }
+  await browser.close();
+  server.close();
+  console.log(`PASS ${pass}`);
+  console.log(`FAIL ${fail}`);
+  process.exit(fail ? 1 : 0);
+}
+
+module.exports = { CHECKS, VIEWPORTS, scrollPin, scrollThrough, overlaps, visibleAt };
+if (require.main === module) main().catch(e => { console.error(e); process.exit(1); });

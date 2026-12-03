@@ -1,0 +1,1763 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>EZ Cabinet Assembly &amp; Installation — Reynoldsburg, Ohio</title>
+<meta name="description" content="Cabinet installation, cabinet and furniture assembly, repairs and finish carpentry in Reynoldsburg and greater Columbus, Ohio. Top Pro on Thumbtack, rated 4.8 from 29 reviews. Available 7 days a week.">
+<meta name="theme-color" content="#0D0C0A">
+<meta name="color-scheme" content="dark light">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='32' fill='%230D0C0A'/%3E%3Ctext x='32' y='43' font-family='Impact,Arial Narrow,sans-serif' font-size='30' font-weight='900' text-anchor='middle' fill='%23C9A24D'%3EEZ%3C/text%3E%3C/svg%3E">
+
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="preconnect" href="https://cdn.jsdelivr.net">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Big+Shoulders+Display:wght@600;800;900&amp;family=Manrope:wght@400;500;700&amp;family=JetBrains+Mono:wght@400;500&amp;display=swap">
+
+<script>document.documentElement.classList.add('js');</script>
+
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "HomeAndConstructionBusiness",
+  "name": "EZ Cabinet Assembly & Installation",
+  "description": "Cabinet installation, cabinet and furniture assembly, cabinet repair and finish carpentry. Available 7 days a week.",
+  "address": { "@type": "PostalAddress", "addressLocality": "Reynoldsburg", "addressRegion": "OH", "postalCode": "43068", "addressCountry": "US" },
+  "areaServed": "Greater Columbus, Ohio",
+  "paymentAccepted": "Cash, PayPal, Venmo, Zelle",
+  "aggregateRating": { "@type": "AggregateRating", "ratingValue": "4.8", "reviewCount": "29", "bestRating": "5" },
+  "sameAs": ["https://www.thumbtack.com/oh/reynoldsburg/cabinet-installation/ez-cabinet-assembly-installation/service/564187683095027717"]
+}
+</script>
+
+<style>
+/* ==========================================================================
+   Workshop Noir — EZ Cabinet Assembly & Installation
+   ========================================================================== */
+:root{
+  --ink:#0D0C0A;
+  --walnut:#1C1611;
+  --bone:#EEE7DB;
+  --brass:#C9A24D;
+  --brass-deep:#7A5C1E;      /* brass for text on bone (AA) */
+  --muted-ink:#A49D91;       /* secondary text on dark  (7.3:1) */
+  --muted-bone:#5C554A;      /* secondary text on light (6.0:1) */
+
+  --f-display:"Big Shoulders Display","Arial Narrow",Impact,sans-serif;
+  --f-body:"Manrope",ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif;
+  --f-mono:"JetBrains Mono",ui-monospace,monospace;
+
+  --margin:clamp(1.25rem,4vw,4rem);
+  --gutter:clamp(.75rem,1.4vw,1.5rem);
+  --ease-out:cubic-bezier(.19,1,.22,1);
+  --ease-in-out:cubic-bezier(.77,0,.18,1);
+}
+
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+html{background:var(--ink);-webkit-text-size-adjust:100%;text-size-adjust:100%}
+html.lenis,html.lenis body{height:auto}
+.lenis.lenis-smooth{scroll-behavior:auto!important}
+.lenis.lenis-smooth [data-lenis-prevent]{overscroll-behavior:contain}
+.lenis.lenis-stopped{overflow:hidden}
+body{
+  font-family:var(--f-body);
+  font-size:clamp(1rem,.96rem + .18vw,1.125rem);
+  line-height:1.5;
+  color:var(--bone);
+  -webkit-font-smoothing:antialiased;
+  -moz-osx-font-smoothing:grayscale;
+  overflow-x:clip;
+}
+img{display:block;max-width:100%}
+a{color:inherit;text-decoration:none}
+button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
+ul,ol{list-style:none}
+address{font-style:normal}
+:focus-visible{outline:2px solid var(--brass);outline-offset:4px;border-radius:2px}
+[tabindex="-1"]:focus{outline:none}
+::selection{background:var(--brass);color:var(--ink)}
+
+.visually-hidden{position:absolute!important;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
+.skip{position:fixed;left:1rem;top:-5rem;z-index:400;background:var(--brass);color:var(--ink);padding:.8rem 1.1rem;font-weight:700;border-radius:999px;transition:transform .4s var(--ease-out)}
+.skip:focus{transform:translateY(6rem)}
+
+/* ---------- Themes (sections set colour, a fixed stage paints the background) ---------- */
+[data-theme]{color:var(--fg)}
+[data-theme="ink"],[data-theme="walnut"]{--fg:var(--bone);--bg:var(--ink);--fg-muted:var(--muted-ink);--line:rgba(238,231,219,.16)}
+[data-theme="walnut"]{--bg:var(--walnut)}
+[data-theme="bone"]{--fg:var(--ink);--bg:var(--bone);--fg-muted:var(--muted-bone);--line:rgba(13,12,10,.16)}
+[data-theme="brass"]{--fg:var(--ink);--bg:var(--brass);--fg-muted:#3B2F17;--line:rgba(13,12,10,.28)}
+
+.stage{position:fixed;inset:0;z-index:-1;background:var(--ink);pointer-events:none}
+.stage__layer{position:absolute;inset:0;opacity:0}
+/* Without JS the sections paint their own backgrounds */
+html:not(.js) [data-bg="bone"],html:not(.js) .faq{background:var(--bone)}
+html:not(.js) [data-bg="walnut"]{background:var(--walnut)}
+
+/* ---------- Grain ---------- */
+.grain{
+  position:fixed;inset:-50%;width:200%;height:200%;z-index:300;pointer-events:none;opacity:.075;
+  background-image:url("data:image/svg+xml;utf8,%3Csvg xmlns='http://www.w3.org/2000/svg' width='240' height='240'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.8' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+  animation:grain 1.2s steps(6) infinite;
+}
+@keyframes grain{
+  0%{transform:translate(0,0)}20%{transform:translate(-4%,3%)}40%{transform:translate(3%,-5%)}
+  60%{transform:translate(-2%,4%)}80%{transform:translate(5%,2%)}100%{transform:translate(0,0)}
+}
+
+/* ---------- Layout primitives ---------- */
+.grid{display:grid;grid-template-columns:repeat(12,minmax(0,1fr));column-gap:var(--gutter);padding-inline:var(--margin)}
+.section{position:relative;padding-block:clamp(6rem,13vw,13rem)}
+.label{font-size:.72rem;line-height:1.3;font-weight:500;letter-spacing:.16em;text-transform:uppercase;color:var(--fg-muted)}
+.display{font-family:var(--f-display);font-weight:900;text-transform:uppercase;line-height:.82;letter-spacing:-.015em}
+
+/* ---------- Links & buttons ---------- */
+.u-link{position:relative;display:inline-block}
+.u-link::after{content:"";position:absolute;left:0;right:0;bottom:-.2em;height:1px;background:currentColor;transform:scaleX(0);transform-origin:right;transition:transform .7s var(--ease-out)}
+.u-link:hover::after,.u-link:focus-visible::after{transform:scaleX(1);transform-origin:left}
+
+.btn{
+  position:relative;display:inline-flex;align-items:center;gap:.8rem;
+  padding:1.05rem 1.55rem;border-radius:999px;overflow:hidden;isolation:isolate;
+  font-size:.8rem;font-weight:700;letter-spacing:.1em;text-transform:uppercase;line-height:1;white-space:nowrap;
+  transition:color .55s var(--ease-out);
+}
+.btn::before{content:"";position:absolute;inset:-1px;z-index:-1;border-radius:inherit;background:var(--btn-fill);transform:translateY(102%);transition:transform .7s var(--ease-out)}
+.btn:focus-visible::before{transform:translateY(0)}
+.btn .arrow{width:.95em;height:.95em;transition:transform .7s var(--ease-out)}
+.btn:focus-visible .arrow{transform:rotate(45deg)}
+.btn--brass{background:var(--brass);color:var(--ink);--btn-fill:var(--bone)}
+.btn--ink{background:var(--ink);color:var(--bone);--btn-fill:var(--bone)}
+.btn--ink:focus-visible{color:var(--ink)}
+.btn--line{box-shadow:inset 0 0 0 1px currentColor;--btn-fill:var(--fg)}
+.btn--line:focus-visible{color:var(--bg)}
+.arrow{display:inline-block;flex:none}
+
+/* ---------- Custom cursor ---------- */
+.cursor{position:fixed;top:0;left:0;z-index:350;pointer-events:none;display:none;opacity:0}
+.has-cursor .cursor{display:block}
+.has-cursor,.has-cursor *{cursor:none!important}
+.cursor__ring,.cursor__dot,.cursor__label{position:absolute;top:0;left:0}
+.cursor__ring{width:46px;height:46px;margin:-23px 0 0 -23px;border-radius:50%;border:1px solid var(--brass);transition:background-color .4s var(--ease-out),border-color .4s}
+.cursor__dot{width:6px;height:6px;margin:-3px 0 0 -3px;border-radius:50%;background:var(--brass)}
+.cursor__label{font:700 .68rem/1 var(--f-body);letter-spacing:.14em;text-transform:uppercase;color:var(--ink);white-space:nowrap;opacity:0;transition:opacity .3s}
+.cursor.is-label .cursor__ring{background:var(--brass)}
+.cursor.is-label .cursor__label{opacity:1}
+
+/* ---------- Loader ---------- */
+.loader{position:fixed;inset:0;z-index:200;display:none;color:var(--bone)}
+.js .loader{display:block}
+.loader__panel{position:absolute;left:0;right:0;height:50.5%;background:var(--ink)}
+.loader__panel--top{top:0}
+.loader__panel--bot{bottom:0}
+.loader__content{position:absolute;inset:0;display:flex;flex-direction:column;justify-content:space-between;padding:clamp(1.25rem,3vw,2.5rem) var(--margin) clamp(2rem,9vh,6rem)}
+.loader__brand{display:flex;justify-content:space-between;font-size:.72rem;letter-spacing:.16em;text-transform:uppercase;color:var(--muted-ink)}
+.loader__count{font:900 clamp(7rem,26vw,28rem)/.78 var(--f-display);letter-spacing:-.02em;display:flex;align-items:flex-end;gap:.04em}
+.loader__digit{display:inline-block;width:.5em;text-align:center}
+.loader__count small{font-size:.16em;letter-spacing:.1em;color:var(--brass);margin:0 0 .5em .4em;font-weight:800}
+.loader__note{display:flex;justify-content:space-between;margin-top:1.5rem;font-size:.75rem;letter-spacing:.16em;text-transform:uppercase;color:var(--muted-ink)}
+.loader__rule{position:relative;height:22px;margin-top:1rem}
+.loader__ticks{position:absolute;inset:0;
+  background:
+    repeating-linear-gradient(90deg,rgba(238,231,219,.55) 0 1px,transparent 1px 64px) left bottom/100% 18px no-repeat,
+    repeating-linear-gradient(90deg,rgba(238,231,219,.28) 0 1px,transparent 1px 8px) left bottom/100% 8px no-repeat}
+.loader__fill{position:absolute;left:0;right:0;bottom:0;height:2px;background:var(--brass);transform:scaleX(0);transform-origin:left}
+
+/* ---------- Header ---------- */
+.header{position:fixed;inset:0 0 auto;z-index:60;padding-block:1.1rem;align-items:center;transition:transform .9s var(--ease-out),color .5s ease}
+.header::before{content:"";position:absolute;inset:0 0 -2.5rem;z-index:-1;pointer-events:none;background:linear-gradient(180deg,var(--bg) 0%,color-mix(in srgb,var(--bg) 70%,transparent) 55%,transparent 100%);opacity:0;transition:opacity .6s ease}
+.header.is-scrolled::before{opacity:1}
+.header.is-hidden{transform:translateY(-130%)}
+.menu-open .header{--fg:var(--ink);--bg:var(--brass);transform:none}
+.brand{grid-column:1/span 4;display:flex;align-items:center;gap:.8rem;justify-self:start}
+.brand__mark{display:grid;place-items:center;width:2.75rem;height:2.75rem;border-radius:50%;box-shadow:inset 0 0 0 1.5px currentColor;font:900 1.35rem/1 var(--f-display);letter-spacing:-.02em;transition:background-color .5s var(--ease-out),color .5s var(--ease-out)}
+.brand:hover .brand__mark,.brand:focus-visible .brand__mark{background:var(--brass);color:var(--ink);box-shadow:none}
+.brand__name{font-size:.68rem;line-height:1.2;font-weight:700;letter-spacing:.14em;text-transform:uppercase}
+.nav{grid-column:5/span 5;display:flex;justify-content:center;gap:clamp(1.1rem,2.2vw,2.5rem);font-size:.74rem;font-weight:500;letter-spacing:.14em;text-transform:uppercase}
+.header__cta{grid-column:10/span 3;justify-self:end;padding:.85rem 1.25rem}
+.menu-btn{display:none;align-items:center;gap:.7rem;font-size:.74rem;font-weight:700;letter-spacing:.14em;text-transform:uppercase;padding:.6rem 0}
+.menu-btn__icon{position:relative;width:1.6rem;height:.6rem}
+.menu-btn__icon i{position:absolute;left:0;right:0;height:1.5px;background:currentColor;transition:transform .6s var(--ease-out)}
+.menu-btn__icon i:first-child{top:0}
+.menu-btn__icon i:last-child{bottom:0}
+.menu-open .menu-btn__icon i:first-child{transform:translateY(.27rem) rotate(45deg)}
+.menu-open .menu-btn__icon i:last-child{transform:translateY(-.27rem) rotate(-45deg)}
+
+.menu{position:fixed;inset:0;z-index:55;background:var(--brass);color:var(--ink);display:flex;flex-direction:column;justify-content:flex-end;padding:7rem var(--margin) 2.25rem}
+.menu[hidden]{display:none}
+.menu__list li{overflow:hidden;border-bottom:1px solid rgba(13,12,10,.2)}
+.menu__list a{display:flex;justify-content:space-between;align-items:baseline;padding:.35rem 0;font:900 clamp(3rem,15vw,6.5rem)/.92 var(--f-display);text-transform:uppercase;letter-spacing:-.01em}
+.menu__list a span{display:block}
+.menu__list a small{font:500 .75rem/1 var(--f-body);letter-spacing:.14em}
+.menu__foot{display:flex;justify-content:space-between;gap:1rem;margin-top:2rem;font-size:.75rem;font-weight:700;letter-spacing:.14em;text-transform:uppercase}
+
+/* ---------- Hero ---------- */
+.hero{position:relative;min-height:100vh;min-height:100svh;display:flex;flex-direction:column;overflow:hidden}
+.hero__media{position:absolute;inset:0;overflow:hidden;clip-path:inset(0% 0% 0% 0%)}
+.hero__reveal{position:absolute;inset:0;overflow:hidden}
+.hero__parallax{position:absolute;inset:-12% 0}
+.hero__img{width:100%;height:100%;object-fit:cover;object-position:72% 38%}
+.hero__media::after{content:"";position:absolute;inset:0;pointer-events:none;
+  background:
+    linear-gradient(180deg,rgba(13,12,10,.86) 0%,rgba(13,12,10,.42) 34%,rgba(13,12,10,.5) 62%,rgba(13,12,10,.96) 100%),
+    linear-gradient(90deg,rgba(13,12,10,.82) 0%,rgba(13,12,10,.2) 60%,rgba(13,12,10,.35) 100%)}
+.hero__inner{position:relative;z-index:2;flex:1;grid-template-rows:auto 1fr auto auto;row-gap:1.5rem;padding-top:clamp(5.5rem,11vh,7.5rem);padding-bottom:clamp(1.1rem,3vh,2rem)}
+.hero__top{grid-column:1/-1;grid-row:1;display:grid;grid-template-columns:subgrid}
+.hero__meta{font-size:.7rem;line-height:1.55;font-weight:500;letter-spacing:.16em;text-transform:uppercase;color:var(--muted-ink)}
+.hero__meta strong{color:var(--bone);font-weight:700}
+.hero__meta--l{grid-column:1/span 3}
+.hero__meta--c{grid-column:5/span 4}
+.hero__meta--r{grid-column:10/span 3;text-align:right}
+.hero__title{grid-column:1/-1;grid-row:2;align-self:end;font:900 min(16vw,27vh)/.86 var(--f-display);font-size:min(16vw,27svh);letter-spacing:-.015em;text-transform:uppercase;margin-bottom:-.03em}
+.hero__line{display:block;overflow:hidden;padding-top:.06em;margin-top:-.06em}
+.hero__line-inner{display:inline-block}
+.hero__line--2{padding-left:34%}
+.hero__line--3{text-align:right;color:var(--brass)}
+.hero__aside{grid-column:1/span 4;grid-row:2;align-self:end;max-width:24rem;padding-bottom:clamp(.5rem,1.4vw,1.5rem);position:relative;z-index:2}
+.hero__aside p{font-size:clamp(1rem,1.1vw,1.15rem);line-height:1.5;margin-bottom:1.5rem}
+.hero__ctas{display:flex;align-items:center;flex-wrap:wrap;gap:1.25rem 1.75rem;font-size:.78rem;font-weight:700;letter-spacing:.12em;text-transform:uppercase}
+.hero__foot{grid-column:1/-1;grid-row:4;display:grid;grid-template-columns:subgrid;align-items:end;padding-top:1rem;border-top:1px solid rgba(238,231,219,.16);font-size:.7rem;font-weight:500;letter-spacing:.16em;text-transform:uppercase;color:var(--muted-ink)}
+.hero__foot > *:nth-child(1){grid-column:1/span 3;color:var(--bone)}
+.hero__foot > *:nth-child(2){grid-column:4/span 3}
+.hero__foot > *:nth-child(3){grid-column:7/span 3}
+.hero__foot > *:nth-child(4){grid-column:10/span 3;justify-self:end}
+.hero__foot .star{width:.9em;height:.9em;color:var(--brass);vertical-align:-.1em;margin-right:.35em}
+.scroll-cue{display:inline-flex;align-items:center;gap:.8rem}
+.scroll-cue__line{position:relative;width:1px;height:2.4rem;overflow:hidden;background:rgba(238,231,219,.2)}
+.scroll-cue__line::after{content:"";position:absolute;inset:0;background:var(--brass);transform-origin:top;animation:cue 2.2s var(--ease-in-out) infinite}
+@keyframes cue{0%{transform:scaleY(0);transform-origin:top}45%{transform:scaleY(1);transform-origin:top}55%{transform:scaleY(1);transform-origin:bottom}100%{transform:scaleY(0);transform-origin:bottom}}
+
+.badge{grid-column:10/span 2;grid-row:2;align-self:start;justify-self:center;position:relative;width:clamp(6.5rem,10vw,10rem);aspect-ratio:1;margin-top:2vh;color:var(--bone)}
+.badge svg{width:100%;height:100%;overflow:visible}
+.badge text{font:700 13.5px var(--f-body);letter-spacing:.16em;fill:currentColor;text-transform:uppercase}
+.badge__core{position:absolute;inset:0;display:grid;place-items:center;font:900 clamp(1.6rem,2.6vw,2.6rem)/1 var(--f-display);color:var(--brass)}
+
+/* ---------- Velocity marquee ---------- */
+.marquee{position:relative;padding-block:clamp(3.5rem,7vw,7rem) clamp(5rem,10vw,10rem);overflow:hidden;background:var(--ink)}
+.marquee__band{position:relative;display:flex;overflow:hidden;white-space:nowrap}
+.marquee__band--brass{z-index:2;background:var(--brass);color:var(--ink);transform:rotate(-2.2deg) scale(1.05);padding-block:.55rem .35rem;box-shadow:0 1.5rem 3rem rgba(0,0,0,.35)}
+.marquee__band--line{z-index:1;transform:rotate(1.6deg) scale(1.05);margin-top:clamp(1.25rem,4.2vw,4.5rem);padding-block:.3rem}
+.marquee__track{display:flex;flex:none;will-change:transform}
+.marquee__group{display:flex;flex:none;align-items:center}
+.marquee__item{display:inline-flex;align-items:center;gap:.32em;padding-right:.32em;font:900 clamp(3rem,8.8vw,9.5rem)/1 var(--f-display);text-transform:uppercase;letter-spacing:-.005em}
+.marquee__item svg{width:.36em;height:.36em;flex:none}
+.marquee__band--line .marquee__item{color:transparent;-webkit-text-stroke:1.2px rgba(238,231,219,.75)}
+.marquee__band--line .marquee__item svg{color:var(--brass)}
+
+/* ---------- Intro ---------- */
+.intro__label{grid-column:1/span 2;padding-top:.9rem}
+.intro__statement{grid-column:3/span 10;font:500 clamp(1.75rem,3.6vw,4rem)/1.06 var(--f-body);letter-spacing:-.035em;text-wrap:pretty}
+.intro__statement em{font-style:normal;color:var(--brass-deep)}
+.pill{display:inline-block;width:2.1em;height:.8em;margin:0 .08em;border-radius:999px;overflow:hidden;vertical-align:-.06em;transform-origin:left center}
+.pill img{width:100%;height:100%;object-fit:cover}
+.intro__sign{grid-column:3/span 6;margin-top:2.25rem;font-size:.75rem;font-weight:700;letter-spacing:.16em;text-transform:uppercase;color:var(--fg-muted)}
+.intro__media{margin-top:clamp(5rem,11vw,11rem);row-gap:3rem;align-items:start}
+.intro__fig--a{grid-column:2/span 5;grid-row:1/span 2}
+.intro__fig--a .frame{aspect-ratio:4/5}
+.intro__fig--b{grid-column:9/span 3;grid-row:1;margin-top:9vw}
+.intro__fig--b .frame{aspect-ratio:3/4}
+.intro__copy{grid-column:8/span 5;grid-row:2;align-self:end;max-width:34rem}
+.intro__copy p{font-size:clamp(1.02rem,1.2vw,1.2rem);line-height:1.55}
+figcaption{display:flex;justify-content:space-between;gap:1rem;margin-top:.85rem;font-size:.68rem;font-weight:500;letter-spacing:.16em;text-transform:uppercase;color:var(--fg-muted)}
+.frame{position:relative;overflow:hidden;background:rgba(120,112,100,.18)}
+.frame img{position:absolute;left:0;top:-8%;width:100%;height:116%;object-fit:cover}
+.stats{display:grid;grid-template-columns:1fr 1fr;gap:2.25rem 1.5rem;margin-top:2.75rem;padding-top:2rem;border-top:1px solid var(--line)}
+.stat{display:flex;flex-direction:column-reverse;gap:.6rem}
+.stat dd{font:900 clamp(3.25rem,5.6vw,6rem)/.8 var(--f-display);letter-spacing:-.02em}
+.stat dd sup{font-size:.4em;vertical-align:.95em;margin-left:.05em;color:var(--brass-deep)}
+.stat dt{font-size:.7rem;font-weight:500;letter-spacing:.16em;text-transform:uppercase;color:var(--fg-muted)}
+
+/* ---------- Services ---------- */
+.services{padding-bottom:clamp(6rem,10vw,10rem)}
+.services__head{row-gap:1.5rem;margin-bottom:clamp(3rem,6vw,6rem)}
+.services__head .label{grid-column:1/-1}
+.services__title{grid-column:1/span 8;font-size:clamp(4.2rem,13vw,14.5rem)}
+.services__lede{grid-column:9/span 4;align-self:end;max-width:26rem;font-size:clamp(1.02rem,1.2vw,1.2rem);padding-bottom:.6vw}
+.services__list{border-bottom:1px solid var(--line)}
+.service{position:relative}
+.service__rule{position:absolute;left:0;right:0;top:0;height:1px;background:var(--line);transform-origin:left}
+.service__link{position:relative;display:grid;grid-template-columns:repeat(12,minmax(0,1fr));column-gap:var(--gutter);align-items:center;padding:clamp(1.3rem,2.3vw,2.4rem) var(--margin);isolation:isolate;overflow:hidden;transition:color .55s var(--ease-out)}
+.service__link::after{content:"";position:absolute;inset:0;z-index:-1;background:var(--ink);transform:scaleY(0);transform-origin:bottom;transition:transform .75s var(--ease-out)}
+.service__link:focus-visible{color:var(--bone)}
+.service__link:focus-visible::after{transform:scaleY(1)}
+.service__link:focus-visible{outline-offset:-4px}
+.service__num{grid-column:1/span 1;font-size:.75rem;font-weight:700;letter-spacing:.14em}
+.service__name{grid-column:2/span 6;display:block;font:900 clamp(2.6rem,6.3vw,6.8rem)/.86 var(--f-display);text-transform:uppercase;letter-spacing:-.01em;transition:transform .8s var(--ease-out),color .55s var(--ease-out)}
+.service__name-inner{display:block}
+.service__link:focus-visible .service__name{transform:translateX(1.4vw);color:var(--brass)}
+.service__desc{grid-column:8/span 4;font-size:.95rem;line-height:1.5;color:var(--fg-muted);transition:color .55s var(--ease-out)}
+.service__link:focus-visible .service__desc{color:var(--muted-ink)}
+.service__tags{display:block;margin-top:.6rem;font-size:.66rem;font-weight:700;letter-spacing:.16em;text-transform:uppercase}
+.service__arrow{grid-column:12;justify-self:end;width:clamp(1.4rem,2.3vw,2.4rem);height:auto;transition:transform .8s var(--ease-out),color .55s}
+.service__link:focus-visible .service__arrow{transform:rotate(45deg);color:var(--brass)}
+@media (hover:hover){
+  .btn:hover::before{transform:translateY(0)}
+  .btn:hover .arrow{transform:rotate(45deg)}
+  .btn--ink:hover{color:var(--ink)}
+  .btn--line:hover{color:var(--bg)}
+  .service__link:hover{color:var(--bone)}
+  .service__link:hover::after{transform:scaleY(1)}
+  .service__link:hover .service__name{transform:translateX(1.4vw);color:var(--brass)}
+  .service__link:hover .service__desc{color:var(--muted-ink)}
+  .service__link:hover .service__arrow{transform:rotate(45deg);color:var(--brass)}
+  .faq__item summary:hover .faq__q{transform:translateX(.6rem)}
+  .faq__item summary:hover .faq__icon{background:var(--ink);color:var(--bone)}
+}
+.service__thumb{display:none}
+
+.svc-preview{position:fixed;top:0;left:0;z-index:45;width:clamp(15rem,21vw,23rem);aspect-ratio:4/5;pointer-events:none;overflow:hidden;display:none;visibility:hidden}
+.has-cursor .svc-preview{display:block}
+.svc-preview img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+
+/* ---------- Process (list by default, pinned when motion is on) ---------- */
+.process{position:relative}
+.process__inner{padding-block:clamp(6rem,12vw,12rem)}
+.process__head{grid-column:1/-1;display:flex;flex-direction:column;gap:1.25rem}
+.process__title{font-size:clamp(3.5rem,10vw,10.5rem)}
+.process__count,.process__frame,.process__progress{display:none}
+.process__steps{grid-column:1/-1;display:grid;gap:clamp(3.5rem,7vw,6rem);margin-top:clamp(3rem,6vw,5rem)}
+.step__fig{margin-bottom:1.5rem}
+.step__fig .frame{aspect-ratio:16/10}
+.step__num{display:block;font:900 clamp(2.4rem,4vw,3.5rem)/1 var(--f-display);color:var(--brass);margin-bottom:.4rem}
+.step__title{font:900 clamp(2.4rem,5vw,5.25rem)/.88 var(--f-display);text-transform:uppercase;letter-spacing:-.01em;margin-bottom:1rem}
+.step__body{max-width:30rem;color:var(--fg-muted);font-size:clamp(1rem,1.15vw,1.15rem)}
+
+.process--pin .process__inner{height:100vh;height:100svh;padding-block:clamp(5.5rem,12vh,8rem) clamp(1.5rem,4vh,2.75rem);grid-template-rows:auto minmax(0,1fr) auto;row-gap:1.5rem}
+.process--pin .process__head{grid-column:1/span 5;grid-row:1}
+.process--pin .process__title{font-size:clamp(2.2rem,4.4vw,4.6rem)}
+.process--pin .process__count{display:flex;grid-column:1/span 5;grid-row:2;align-self:center;font:900 clamp(9rem,21vw,23rem)/.86 var(--f-display);letter-spacing:-.03em;color:var(--brass)}
+.digit-roll{display:block;height:.86em;overflow:hidden}
+.digit-col{display:block}
+.digit-col span{display:block;height:.86em}
+.process--pin .process__steps{grid-column:1/span 5;grid-row:2;align-self:end;position:relative;display:block;margin:0;min-height:13.5rem}
+.process--pin .step{position:absolute;left:0;right:0;bottom:0}
+.process--pin .step__fig,.process--pin .step__num{display:none}
+.process--pin .step__title{font-size:clamp(2.2rem,4vw,4.4rem)}
+.process--pin .process__frame{display:block;grid-column:7/span 6;grid-row:1/span 3;position:relative;overflow:hidden;height:100%;background:rgba(120,112,100,.15)}
+.process__shot{position:absolute;inset:0;overflow:hidden}
+.process__shot img{width:100%;height:100%;object-fit:cover}
+.process__shot figcaption{position:absolute;left:1.1rem;bottom:1rem;margin:0;color:var(--bone);text-shadow:0 1px 12px rgba(0,0,0,.5)}
+.process--pin .process__progress{display:flex;flex-direction:column;gap:.9rem;grid-column:1/span 5;grid-row:3}
+.process__bar{position:relative;height:1px;background:rgba(238,231,219,.2)}
+.process__bar-fill{position:absolute;inset:0;background:var(--brass);transform:scaleX(0);transform-origin:left}
+.process__ticks{display:flex;justify-content:space-between;font-size:.66rem;font-weight:700;letter-spacing:.16em;text-transform:uppercase;color:var(--muted-ink)}
+.process__tick{transition:color .5s}
+.process__tick.is-active{color:var(--bone)}
+
+/* ---------- Work (native carousel by default, horizontal pin on desktop) ---------- */
+.work{position:relative;padding-block:clamp(5rem,10vw,8rem);overflow:hidden}
+.work__track{display:flex;gap:1.25rem;overflow-x:auto;scroll-snap-type:x mandatory;padding:0 var(--margin) 1.5rem;scrollbar-width:none;overscroll-behavior-x:contain}
+.work__track::-webkit-scrollbar{display:none}
+.work__intro{flex:0 0 84vw;scroll-snap-align:start;display:flex;flex-direction:column;justify-content:center;gap:1.5rem;padding-right:1rem}
+.work__title{font-size:clamp(4rem,9vw,10rem)}
+.work__intro p{max-width:24rem;color:var(--fg-muted)}
+.work__hint{display:inline-flex;align-items:center;gap:.6rem;font-size:.7rem;font-weight:700;letter-spacing:.16em;text-transform:uppercase}
+.work-card{flex:0 0 78vw;scroll-snap-align:center;display:flex;flex-direction:column}
+.work-card__frame{aspect-ratio:4/5}
+.work-card__frame img{position:absolute;top:0;left:-10%;width:120%;height:100%;object-fit:cover}
+.work-card__cap{display:grid;grid-template-columns:auto 1fr;column-gap:1rem;row-gap:.25rem;margin-top:1rem;overflow:hidden}
+.work-card__num{grid-row:1/span 2;font:900 1rem/1.2 var(--f-display);color:var(--brass);letter-spacing:.04em}
+.work-card__title{font:900 clamp(1.6rem,2.3vw,2.6rem)/.95 var(--f-display);text-transform:uppercase;letter-spacing:-.005em}
+.work-card__meta{font-size:.68rem;font-weight:500;letter-spacing:.16em;text-transform:uppercase;color:var(--fg-muted)}
+.work__outro{flex:0 0 80vw;scroll-snap-align:center;display:flex;flex-direction:column;justify-content:center;align-items:flex-start;gap:2rem}
+.work__outro-title{font-size:clamp(3.5rem,8vw,9rem)}
+.work__ghost,.work__hud{display:none}
+.hint-pin{display:none}
+
+/* Desktop sizes for the native carousel (reduced motion / no JS) */
+@media (min-width:900px){
+  .work__track{align-items:center;gap:3vw}
+  .work__intro{flex:0 0 34vw}
+  .work-card--wide{flex:0 0 46vw}
+  .work-card--wide .work-card__frame{aspect-ratio:4/3}
+  .work-card--tall{flex:0 0 27vw}
+  .work-card--tall .work-card__frame{aspect-ratio:3/4.3}
+  .work__outro{flex:0 0 30vw}
+}
+
+@media (min-width:900px){
+  .motion-ok .work{height:100vh;height:100svh;padding:0}
+  .motion-ok .work__track{height:100%;width:max-content;overflow:visible;scroll-snap-type:none;align-items:center;gap:7vw;padding:0 12vw 0 var(--margin)}
+  .motion-ok .work__intro{flex:0 0 34vw;padding-right:0}
+  .motion-ok .work-card{flex:none}
+  .motion-ok .work-card__frame{width:auto}
+  .motion-ok .work-card--wide .work-card__frame{height:50vh;height:50svh;aspect-ratio:4/3}
+  .motion-ok .work-card--tall .work-card__frame{height:62vh;height:62svh;aspect-ratio:3/4.3}
+  .motion-ok .work-card__cap{width:0;min-width:100%}
+  .motion-ok .work-card--up{align-self:flex-start;margin-top:15vh}
+  .motion-ok .work-card--down{align-self:flex-end;margin-bottom:13vh}
+  .motion-ok .work__outro{flex:0 0 32vw}
+  .motion-ok .hint-pin{display:inline}
+  .motion-ok .hint-swipe{display:none}
+  .motion-ok .work__ghost{display:block;position:absolute;left:0;bottom:-3.2vw;font:900 31vw/.8 var(--f-display);text-transform:uppercase;white-space:nowrap;letter-spacing:-.02em;color:transparent;-webkit-text-stroke:1px rgba(238,231,219,.12);pointer-events:none}
+  .motion-ok .work__hud{display:flex;position:absolute;left:var(--margin);right:var(--margin);bottom:clamp(1.25rem,3.5vh,2.25rem);align-items:center;gap:1.5rem;font-size:.68rem;font-weight:700;letter-spacing:.16em;text-transform:uppercase;color:var(--muted-ink)}
+  .work__hud b{color:var(--bone);font-weight:700}
+  .work__hud-bar{position:relative;flex:1;height:1px;background:rgba(238,231,219,.18)}
+  .work__hud-fill{position:absolute;inset:0;background:var(--brass);transform:scaleX(0);transform-origin:left}
+}
+
+/* ---------- Reviews ---------- */
+.reviews__head{row-gap:1.5rem;align-items:end;margin-bottom:clamp(4.5rem,9vw,9rem)}
+.reviews__head .label{grid-column:1/-1}
+.reviews__score{grid-column:1/span 7;display:flex;align-items:flex-start;font:900 clamp(10rem,31vw,34rem)/.74 var(--f-display);letter-spacing:-.04em}
+.reviews__of{font-size:.22em;margin:.3em 0 0 .18em;color:var(--fg-muted);letter-spacing:0}
+.reviews__meta{grid-column:8/span 5;display:flex;flex-direction:column;gap:1.25rem;padding-bottom:1.5vw;max-width:28rem}
+.reviews__meta p{font-size:clamp(1.02rem,1.2vw,1.2rem)}
+.stars{display:flex;gap:.3rem;color:var(--brass-deep)}
+.stars svg{width:1.25rem;height:1.25rem}
+.reviews__meta .btn{align-self:flex-start;margin-top:.5rem}
+.reviews__feature{margin-bottom:clamp(5rem,10vw,10rem)}
+.reviews__feature blockquote{grid-column:2/span 10;font:500 clamp(1.9rem,4.5vw,5rem)/1.04 var(--f-body);letter-spacing:-.04em;text-wrap:balance}
+.reviews__feature blockquote::before{content:"\201C";display:block;font:900 1.7em/.6 var(--f-display);color:var(--brass-deep);margin-bottom:.15em}
+.reviews__feature figcaption{grid-column:2/span 10;justify-content:flex-start;gap:2rem;margin-top:2rem}
+.reviews__cols{align-items:start}
+.reviews__col{display:flex;flex-direction:column;gap:clamp(3rem,5vw,4.5rem)}
+.reviews__col:nth-child(1){grid-column:1/span 4}
+.reviews__col:nth-child(2){grid-column:5/span 4;margin-top:clamp(4rem,12vw,12rem)}
+.reviews__col:nth-child(3){grid-column:9/span 4;margin-top:clamp(2rem,5vw,5rem)}
+.review{border-top:1px solid var(--line);padding-top:1.5rem}
+.review .stars{margin-bottom:1rem}
+.review .stars svg{width:.95rem;height:.95rem}
+.review blockquote p{font-size:clamp(1.05rem,1.35vw,1.4rem);line-height:1.38;letter-spacing:-.015em}
+.review figcaption{margin-top:1.25rem}
+.review figcaption b{color:var(--fg);font-weight:700}
+
+/* ---------- FAQ ---------- */
+.faq{padding-top:0}
+.faq .grid{align-items:start}
+.faq__aside{grid-column:1/span 4;position:sticky;top:7rem;display:flex;flex-direction:column;gap:1.5rem}
+.faq__title{font-size:clamp(3.5rem,8vw,9rem)}
+.faq__aside p{max-width:20rem;color:var(--fg-muted)}
+.faq__list{grid-column:6/span 7;border-top:1px solid var(--line)}
+.faq__item{border-bottom:1px solid var(--line)}
+.faq__item summary{list-style:none;display:flex;align-items:center;justify-content:space-between;gap:2rem;padding:1.6rem 0;cursor:pointer;font:700 clamp(1.1rem,1.65vw,1.6rem)/1.25 var(--f-body);letter-spacing:-.02em}
+.faq__item summary::-webkit-details-marker{display:none}
+.faq__q{transition:transform .7s var(--ease-out)}
+.faq__item summary:focus-visible .faq__q{transform:translateX(.6rem)}
+.faq__icon{position:relative;flex:none;width:2.4rem;height:2.4rem;border-radius:50%;box-shadow:inset 0 0 0 1px var(--line);transition:background-color .5s var(--ease-out)}
+.faq__icon::before,.faq__icon::after{content:"";position:absolute;left:50%;top:50%;width:.8rem;height:1.5px;margin:-.75px 0 0 -.4rem;background:currentColor;transition:transform .6s var(--ease-out)}
+.faq__icon::after{transform:rotate(90deg)}
+.faq__item[open] .faq__icon{background:var(--ink);color:var(--bone)}
+.faq__item[open] .faq__icon::after{transform:rotate(0deg)}
+.faq__a{padding:0 4rem 1.9rem 0;max-width:42rem;color:var(--fg-muted)}
+.faq__item[open] .faq__a{animation:faqIn .8s var(--ease-out)}
+@keyframes faqIn{from{opacity:0;transform:translateY(-.75rem)}}
+
+/* ---------- CTA ---------- */
+.cta{position:relative;display:flex;min-height:100vh;min-height:100svh}
+.cta__panel{flex:1;display:flex;align-items:center;background:var(--brass);color:var(--ink);clip-path:circle(150% at 50% 100%)}
+.cta__inner{width:100%;row-gap:2rem;align-items:end;padding-block:clamp(7rem,12vw,10rem) clamp(3rem,6vw,5rem)}
+.cta .label{grid-column:1/-1}
+.cta__title{grid-column:1/-1;font-size:clamp(4.5rem,15.5vw,17.5rem);line-height:.8}
+.cta__line{display:block;overflow:hidden;padding-top:.06em;margin-top:-.06em}
+.cta__line--2{padding-left:24%}
+.cta__lede{grid-column:1/span 5;max-width:30rem;font-size:clamp(1.05rem,1.35vw,1.35rem);line-height:1.45}
+.cta__actions{grid-column:7/span 6;display:flex;flex-wrap:wrap;justify-content:flex-end;gap:1rem}
+.cta__info{grid-column:1/-1;display:grid;grid-template-columns:subgrid;row-gap:1.25rem;margin-top:2.5rem;padding-top:1.4rem;border-top:1px solid var(--line)}
+.cta__info > div:nth-child(1){grid-column:1/span 4}
+.cta__info > div:nth-child(2){grid-column:5/span 4}
+.cta__info > div:nth-child(3){grid-column:9/span 4}
+.cta__info dt{font-size:.68rem;font-weight:500;letter-spacing:.16em;text-transform:uppercase;color:var(--fg-muted)}
+.cta__info dd{margin-top:.4rem;font-weight:700;font-size:1.02rem}
+
+/* ---------- Footer ---------- */
+.footer{position:relative;overflow:hidden;background:var(--ink)}
+.footer__inner{padding-top:clamp(5rem,9vw,8rem)}
+.footer__top{row-gap:2.5rem}
+.footer__col{display:flex;flex-direction:column;gap:.75rem;font-size:.95rem}
+.footer__col .label{margin-bottom:.4rem}
+.footer__col:nth-child(1){grid-column:1/span 3}
+.footer__col:nth-child(2){grid-column:4/span 3}
+.footer__col:nth-child(3){grid-column:7/span 3}
+.footer__col:nth-child(4){grid-column:10/span 3;align-items:flex-end;justify-content:flex-end}
+.footer__col a{align-self:flex-start}
+.footer__totop{display:inline-flex;align-items:center;gap:.7rem;font-size:.74rem;font-weight:700;letter-spacing:.14em;text-transform:uppercase}
+.footer__totop .arrow{width:1rem;height:1rem;transform:rotate(-45deg);transition:transform .7s var(--ease-out)}
+.footer__totop:hover .arrow,.footer__totop:focus-visible .arrow{transform:rotate(-45deg) translate(.15rem,-.15rem)}
+.footer__mark{margin-top:clamp(4rem,8vw,7rem);padding-inline:var(--margin);font:900 19.6vw/.8 var(--f-display);text-transform:uppercase;letter-spacing:-.03em;white-space:nowrap;text-align:center;color:var(--bone)}
+.footer__mark .b{color:var(--brass)}
+.footer__base{padding-block:1.5rem;margin-top:1.5rem;border-top:1px solid rgba(238,231,219,.14);row-gap:.6rem;font-size:.68rem;font-weight:500;letter-spacing:.14em;text-transform:uppercase;color:var(--muted-ink)}
+.footer__base > *:nth-child(1){grid-column:1/span 5}
+.footer__base > *:nth-child(2){grid-column:6/span 4}
+.footer__base > *:nth-child(3){grid-column:10/span 3;text-align:right}
+
+/* ==========================================================================
+   Responsive
+   ========================================================================== */
+@media (max-width:899px){
+  .grid{grid-template-columns:repeat(6,minmax(0,1fr))}
+  .nav,.header__cta{display:none}
+  .brand{grid-column:1/span 4}
+  .menu-btn{display:inline-flex;grid-column:5/span 2;justify-self:end}
+
+  .hero__inner{grid-template-rows:auto 1fr auto auto;row-gap:1.75rem}
+  .hero__meta--l{grid-column:1/span 3}
+  .hero__meta--c{display:none}
+  .hero__meta--r{display:none}
+  .hero__title{font-size:min(24vw,26svh);align-self:end}
+  .hero__line--2{padding-left:14%}
+  .hero__aside{grid-column:1/-1;grid-row:3;max-width:32rem;padding-bottom:0}
+  .hero__foot{grid-row:4;row-gap:.75rem}
+  .hero__foot > *:nth-child(1){grid-column:1/span 3}
+  .hero__foot > *:nth-child(2){grid-column:4/span 3;justify-self:end}
+  .hero__foot > *:nth-child(3){display:none}
+  .hero__foot > *:nth-child(4){display:none}
+  .badge{grid-column:5/span 2;grid-row:1;align-self:start;justify-self:end;margin-top:0;width:5.25rem}
+
+  .intro__label{grid-column:1/-1;margin-bottom:1.5rem;padding-top:0}
+  .intro__statement{grid-column:1/-1}
+  .intro__sign{grid-column:1/-1}
+  .intro__fig--a{grid-column:1/span 5;grid-row:1}
+  .intro__fig--b{grid-column:4/span 3;grid-row:2;margin-top:-5rem}
+  .intro__copy{grid-column:1/-1;grid-row:3}
+
+  .services__title{grid-column:1/-1}
+  .services__lede{grid-column:1/-1;padding:0}
+  .service__link{grid-template-columns:repeat(6,minmax(0,1fr));row-gap:.9rem}
+  .service__num{grid-column:1/span 1;align-self:start;padding-top:.5rem}
+  .service__name{grid-column:2/span 5}
+  .service__desc{grid-column:2/span 5}
+  .service__arrow{display:none}
+  .service__thumb{display:block;grid-column:2/span 5;aspect-ratio:16/9;margin-top:.4rem}
+
+  .process--pin .process__inner{grid-template-rows:auto minmax(0,1fr) auto auto;row-gap:1.1rem;padding-top:5.5rem}
+  .process--pin .process__head{grid-column:1/-1}
+  .process--pin .process__title{font-size:2.6rem}
+  .process--pin .process__frame{grid-column:1/-1;grid-row:2}
+  .process--pin .process__count{grid-column:1/span 2;grid-row:3;align-self:start;font-size:min(24vw,8.5rem)}
+  .process--pin .process__steps{grid-column:3/span 4;grid-row:3;align-self:start;min-height:12.5rem}
+  .process--pin .step{top:0;bottom:auto}
+  .process--pin .step__title{font-size:2.1rem;margin-bottom:.6rem}
+  .process--pin .step__body{font-size:.92rem;line-height:1.45}
+  .process--pin .process__progress{grid-column:1/-1;grid-row:4}
+
+  .reviews__score{grid-column:1/-1;font-size:52vw}
+  .reviews__meta{grid-column:1/-1}
+  .reviews__feature blockquote,.reviews__feature figcaption{grid-column:1/-1}
+  .reviews__col:nth-child(n){grid-column:1/-1;margin-top:0}
+  .reviews__cols{row-gap:3rem}
+
+  .faq{padding-top:2rem}
+  .faq__aside{grid-column:1/-1;position:static;margin-bottom:2.5rem}
+  .faq__list{grid-column:1/-1}
+  .faq__a{padding-right:0}
+
+  .cta__line--2{padding-left:10%}
+  .cta__lede,.cta__actions{grid-column:1/-1;justify-content:flex-start}
+  .cta__info > div:nth-child(n){grid-column:1/-1}
+
+  .footer__col:nth-child(1),.footer__col:nth-child(2),.footer__col:nth-child(3){grid-column:span 3}
+  .footer__col:nth-child(3){grid-column:1/span 3}
+  .footer__col:nth-child(4){grid-column:4/span 3}
+  .footer__mark{font-size:19vw}
+  .footer__base > *:nth-child(n){grid-column:1/-1;text-align:left}
+}
+
+@media (max-width:520px){
+  .hero__ctas .btn{flex:1 1 auto;justify-content:center}
+  .stats{gap:1.75rem 1rem}
+  .menu__foot{flex-direction:column}
+}
+
+@media (prefers-reduced-motion:reduce){
+  .grain,.scroll-cue__line::after{animation:none}
+  .btn::before,.service__link::after,.u-link::after{transition-duration:.01s}
+}
+</style>
+<noscript><style>.loader{display:none!important}</style></noscript>
+</head>
+
+<body>
+<a class="skip" href="#main">Skip to content</a>
+
+<div class="stage" aria-hidden="true"></div>
+<div class="grain" aria-hidden="true"></div>
+<div class="cursor" aria-hidden="true"><span class="cursor__ring"></span><span class="cursor__dot"></span><span class="cursor__label"></span></div>
+
+<!-- Floating preview for the services list (desktop, fine pointer only) -->
+<div class="svc-preview" aria-hidden="true">
+  <img alt="" src="img/un-1565183928294-7063f23ce0f8.webp">
+  <img alt="" src="img/tt-570487230627758091.webp">
+  <img alt="" src="img/tt-594572736190496772.webp">
+  <img alt="" src="img/un-1530124566582-a618bc2615dc.webp">
+  <img alt="" src="img/un-1505798577917-a65157d3320a.webp">
+  <img alt="" src="img/tt-575564470452658184.webp">
+</div>
+
+<!-- Intro loader: a tape measure that runs to 100 -->
+<div class="loader" aria-hidden="true">
+  <div class="loader__panel loader__panel--top"></div>
+  <div class="loader__panel loader__panel--bot"></div>
+  <div class="loader__content">
+    <p class="loader__brand"><span>EZ — Cabinet Assembly &amp; Installation</span><span>Reynoldsburg, OH</span></p>
+    <div>
+      <p class="loader__count"><span class="loader__digit">0</span><span class="loader__digit">0</span><span class="loader__digit">0</span><small>in</small></p>
+      <p class="loader__note"><span>Measure twice</span><span>Build once</span></p>
+      <div class="loader__rule"><div class="loader__ticks"></div><span class="loader__fill"></span></div>
+    </div>
+  </div>
+</div>
+
+<header class="header grid" data-theme="ink">
+  <a class="brand" href="#top" aria-label="EZ Cabinet Assembly and Installation, back to top">
+    <span class="brand__mark" aria-hidden="true">EZ</span>
+    <span class="brand__name" aria-hidden="true">Cabinet Assembly<br>&amp; Installation</span>
+  </a>
+  <nav class="nav" aria-label="Primary">
+    <a class="u-link" href="#work">Work</a>
+    <a class="u-link" href="#services">Services</a>
+    <a class="u-link" href="#process">Process</a>
+    <a class="u-link" href="#reviews">Reviews</a>
+    <a class="u-link" href="#faq">FAQ</a>
+  </nav>
+  <a class="header__cta btn btn--line magnetic" href="https://www.thumbtack.com/oh/reynoldsburg/cabinet-installation/ez-cabinet-assembly-installation/service/564187683095027717" target="_blank" rel="noopener" data-cursor="Book">Get a quote<svg class="arrow" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 18L18 6M18 6H8.5M18 6v9.5" fill="none" stroke="currentColor" stroke-width="1.8"/></svg><span class="visually-hidden"> (opens Thumbtack in a new tab)</span></a>
+  <button class="menu-btn" type="button" aria-expanded="false" aria-controls="menu"><span class="menu-btn__label">Menu</span><span class="menu-btn__icon" aria-hidden="true"><i></i><i></i></span></button>
+</header>
+
+<div class="menu" id="menu" hidden>
+  <nav aria-label="Mobile">
+    <ul class="menu__list">
+      <li><a href="#work"><span>Work</span><small>01</small></a></li>
+      <li><a href="#services"><span>Services</span><small>02</small></a></li>
+      <li><a href="#process"><span>Process</span><small>03</small></a></li>
+      <li><a href="#reviews"><span>Reviews</span><small>04</small></a></li>
+      <li><a href="#contact"><span>Contact</span><small>05</small></a></li>
+    </ul>
+  </nav>
+  <div class="menu__foot">
+    <a class="u-link" href="https://www.thumbtack.com/oh/reynoldsburg/cabinet-installation/ez-cabinet-assembly-installation/service/564187683095027717" target="_blank" rel="noopener">Get a free quote ↗</a>
+    <span>Reynoldsburg, Ohio · 7 days a week</span>
+  </div>
+</div>
+
+<main id="main" tabindex="-1">
+
+  <!-- ============================== HERO ============================== -->
+  <section class="hero" id="top" data-theme="ink" data-bg="ink" aria-labelledby="hero-title">
+    <div class="hero__media" aria-hidden="true">
+      <div class="hero__reveal">
+        <div class="hero__parallax">
+          <img class="hero__img"
+               src="img/un-1622372738946-62e02505feb3.webp" alt="" width="2200" height="2403" fetchpriority="high" decoding="async">
+        </div>
+      </div>
+    </div>
+
+    <div class="hero__inner grid">
+      <div class="hero__top">
+        <p class="hero__meta hero__meta--l" data-hero-fade><strong>Reynoldsburg, Ohio</strong><br>&amp; greater Columbus</p>
+        <p class="hero__meta hero__meta--c" data-hero-fade>Cabinets · Furniture · Repairs<br>Finish carpentry</p>
+        <p class="hero__meta hero__meta--r" data-hero-fade>5 years at the bench<br><strong>On the tools 7 days a week</strong></p>
+      </div>
+
+      <h1 class="hero__title" id="hero-title" aria-label="We make it look EZ.">
+        <span class="hero__line hero__line--1" aria-hidden="true"><span class="hero__line-inner">We make</span></span>
+        <span class="hero__line hero__line--2" aria-hidden="true"><span class="hero__line-inner">it look</span></span>
+        <span class="hero__line hero__line--3" aria-hidden="true"><span class="hero__line-inner">EZ.</span></span>
+      </h1>
+
+      <div class="badge" aria-hidden="true">
+        <svg viewBox="0 0 200 200">
+          <defs><path id="badge-circle" d="M100,100 m-80,0 a80,80 0 1,1 160,0 a80,80 0 1,1 -160,0"/></defs>
+          <text><textPath href="#badge-circle" textLength="500" lengthAdjust="spacing">Precision · Quality · Craftsmanship ·</textPath></text>
+        </svg>
+        <span class="badge__core">EZ</span>
+      </div>
+
+      <div class="hero__aside">
+        <p data-hero-fade>Cabinets hung dead level. Furniture built square. Flat-pack turned into the piece in the photo, usually in a single visit.</p>
+        <div class="hero__ctas" data-hero-fade>
+          <a class="btn btn--brass magnetic" href="https://www.thumbtack.com/oh/reynoldsburg/cabinet-installation/ez-cabinet-assembly-installation/service/564187683095027717" target="_blank" rel="noopener" data-cursor="Book">Get a free quote<svg class="arrow" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 18L18 6M18 6H8.5M18 6v9.5" fill="none" stroke="currentColor" stroke-width="1.8"/></svg><span class="visually-hidden"> (opens Thumbtack in a new tab)</span></a>
+          <a class="u-link" href="#work">See the work</a>
+        </div>
+      </div>
+
+      <div class="hero__foot">
+        <span data-hero-fade><svg class="star" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.5l2.9 6.1 6.6.8-4.9 4.6 1.3 6.6L12 17.3l-5.9 3.3 1.3-6.6L2.5 9.4l6.6-.8z" fill="currentColor"/></svg>4.8 · 29 reviews</span>
+        <span data-hero-fade>Top Pro on Thumbtack</span>
+        <span data-hero-fade>Hired 46× · Background checked</span>
+        <span class="scroll-cue" data-hero-fade><span class="scroll-cue__line" aria-hidden="true"></span>Scroll</span>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============================== MARQUEE (velocity) ============================== -->
+  <section class="marquee" data-theme="ink" aria-label="What we put together">
+    <div class="marquee__band marquee__band--brass" data-dir="1" data-speed="1.1">
+      <div class="marquee__track">
+        <div class="marquee__group">
+          <span class="marquee__item">Kitchen cabinets<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 0c.6 6.6 5.4 11.4 12 12-6.6.6-11.4 5.4-12 12-.6-6.6-5.4-11.4-12-12C6.6 11.4 11.4 6.6 12 0z" fill="currentColor"/></svg></span>
+          <span class="marquee__item">Vanities<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 0c.6 6.6 5.4 11.4 12 12-6.6.6-11.4 5.4-12 12-.6-6.6-5.4-11.4-12-12C6.6 11.4 11.4 6.6 12 0z" fill="currentColor"/></svg></span>
+          <span class="marquee__item">Dressers<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 0c.6 6.6 5.4 11.4 12 12-6.6.6-11.4 5.4-12 12-.6-6.6-5.4-11.4-12-12C6.6 11.4 11.4 6.6 12 0z" fill="currentColor"/></svg></span>
+          <span class="marquee__item">Desks<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 0c.6 6.6 5.4 11.4 12 12-6.6.6-11.4 5.4-12 12-.6-6.6-5.4-11.4-12-12C6.6 11.4 11.4 6.6 12 0z" fill="currentColor"/></svg></span>
+          <span class="marquee__item">Wardrobes<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 0c.6 6.6 5.4 11.4 12 12-6.6.6-11.4 5.4-12 12-.6-6.6-5.4-11.4-12-12C6.6 11.4 11.4 6.6 12 0z" fill="currentColor"/></svg></span>
+          <span class="marquee__item">Patio sets<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 0c.6 6.6 5.4 11.4 12 12-6.6.6-11.4 5.4-12 12-.6-6.6-5.4-11.4-12-12C6.6 11.4 11.4 6.6 12 0z" fill="currentColor"/></svg></span>
+          <span class="marquee__item">Playsets<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 0c.6 6.6 5.4 11.4 12 12-6.6.6-11.4 5.4-12 12-.6-6.6-5.4-11.4-12-12C6.6 11.4 11.4 6.6 12 0z" fill="currentColor"/></svg></span>
+          <span class="marquee__item">Bed frames<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 0c.6 6.6 5.4 11.4 12 12-6.6.6-11.4 5.4-12 12-.6-6.6-5.4-11.4-12-12C6.6 11.4 11.4 6.6 12 0z" fill="currentColor"/></svg></span>
+        </div>
+        <div class="marquee__group" aria-hidden="true">
+          <span class="marquee__item">Kitchen cabinets<svg viewBox="0 0 24 24"><path d="M12 0c.6 6.6 5.4 11.4 12 12-6.6.6-11.4 5.4-12 12-.6-6.6-5.4-11.4-12-12C6.6 11.4 11.4 6.6 12 0z" fill="currentColor"/></svg></span>
+          <span class="marquee__item">Vanities<svg viewBox="0 0 24 24"><path d="M12 0c.6 6.6 5.4 11.4 12 12-6.6.6-11.4 5.4-12 12-.6-6.6-5.4-11.4-12-12C6.6 11.4 11.4 6.6 12 0z" fill="currentColor"/></svg></span>
+          <span class="marquee__item">Dressers<svg viewBox="0 0 24 24"><path d="M12 0c.6 6.6 5.4 11.4 12 12-6.6.6-11.4 5.4-12 12-.6-6.6-5.4-11.4-12-12C6.6 11.4 11.4 6.6 12 0z" fill="currentColor"/></svg></span>
+          <span class="marquee__item">Desks<svg viewBox="0 0 24 24"><path d="M12 0c.6 6.6 5.4 11.4 12 12-6.6.6-11.4 5.4-12 12-.6-6.6-5.4-11.4-12-12C6.6 11.4 11.4 6.6 12 0z" fill="currentColor"/></svg></span>
+          <span class="marquee__item">Wardrobes<svg viewBox="0 0 24 24"><path d="M12 0c.6 6.6 5.4 11.4 12 12-6.6.6-11.4 5.4-12 12-.6-6.6-5.4-11.4-12-12C6.6 11.4 11.4 6.6 12 0z" fill="currentColor"/></svg></span>
+          <span class="marquee__item">Patio sets<svg viewBox="0 0 24 24"><path d="M12 0c.6 6.6 5.4 11.4 12 12-6.6.6-11.4 5.4-12 12-.6-6.6-5.4-11.4-12-12C6.6 11.4 11.4 6.6 12 0z" fill="currentColor"/></svg></span>
+          <span class="marquee__item">Playsets<svg viewBox="0 0 24 24"><path d="M12 0c.6 6.6 5.4 11.4 12 12-6.6.6-11.4 5.4-12 12-.6-6.6-5.4-11.4-12-12C6.6 11.4 11.4 6.6 12 0z" fill="currentColor"/></svg></span>
+          <span class="marquee__item">Bed frames<svg viewBox="0 0 24 24"><path d="M12 0c.6 6.6 5.4 11.4 12 12-6.6.6-11.4 5.4-12 12-.6-6.6-5.4-11.4-12-12C6.6 11.4 11.4 6.6 12 0z" fill="currentColor"/></svg></span>
+        </div>
+      </div>
+    </div>
+    <div class="marquee__band marquee__band--line" data-dir="-1" data-speed=".8" aria-hidden="true">
+      <div class="marquee__track">
+        <div class="marquee__group">
+          <span class="marquee__item">Assembly<svg viewBox="0 0 24 24"><path d="M12 0c.6 6.6 5.4 11.4 12 12-6.6.6-11.4 5.4-12 12-.6-6.6-5.4-11.4-12-12C6.6 11.4 11.4 6.6 12 0z" fill="currentColor"/></svg></span>
+          <span class="marquee__item">Installation<svg viewBox="0 0 24 24"><path d="M12 0c.6 6.6 5.4 11.4 12 12-6.6.6-11.4 5.4-12 12-.6-6.6-5.4-11.4-12-12C6.6 11.4 11.4 6.6 12 0z" fill="currentColor"/></svg></span>
+          <span class="marquee__item">Repair<svg viewBox="0 0 24 24"><path d="M12 0c.6 6.6 5.4 11.4 12 12-6.6.6-11.4 5.4-12 12-.6-6.6-5.4-11.4-12-12C6.6 11.4 11.4 6.6 12 0z" fill="currentColor"/></svg></span>
+          <span class="marquee__item">Finish carpentry<svg viewBox="0 0 24 24"><path d="M12 0c.6 6.6 5.4 11.4 12 12-6.6.6-11.4 5.4-12 12-.6-6.6-5.4-11.4-12-12C6.6 11.4 11.4 6.6 12 0z" fill="currentColor"/></svg></span>
+          <span class="marquee__item">Custom builds<svg viewBox="0 0 24 24"><path d="M12 0c.6 6.6 5.4 11.4 12 12-6.6.6-11.4 5.4-12 12-.6-6.6-5.4-11.4-12-12C6.6 11.4 11.4 6.6 12 0z" fill="currentColor"/></svg></span>
+        </div>
+        <div class="marquee__group">
+          <span class="marquee__item">Assembly<svg viewBox="0 0 24 24"><path d="M12 0c.6 6.6 5.4 11.4 12 12-6.6.6-11.4 5.4-12 12-.6-6.6-5.4-11.4-12-12C6.6 11.4 11.4 6.6 12 0z" fill="currentColor"/></svg></span>
+          <span class="marquee__item">Installation<svg viewBox="0 0 24 24"><path d="M12 0c.6 6.6 5.4 11.4 12 12-6.6.6-11.4 5.4-12 12-.6-6.6-5.4-11.4-12-12C6.6 11.4 11.4 6.6 12 0z" fill="currentColor"/></svg></span>
+          <span class="marquee__item">Repair<svg viewBox="0 0 24 24"><path d="M12 0c.6 6.6 5.4 11.4 12 12-6.6.6-11.4 5.4-12 12-.6-6.6-5.4-11.4-12-12C6.6 11.4 11.4 6.6 12 0z" fill="currentColor"/></svg></span>
+          <span class="marquee__item">Finish carpentry<svg viewBox="0 0 24 24"><path d="M12 0c.6 6.6 5.4 11.4 12 12-6.6.6-11.4 5.4-12 12-.6-6.6-5.4-11.4-12-12C6.6 11.4 11.4 6.6 12 0z" fill="currentColor"/></svg></span>
+          <span class="marquee__item">Custom builds<svg viewBox="0 0 24 24"><path d="M12 0c.6 6.6 5.4 11.4 12 12-6.6.6-11.4 5.4-12 12-.6-6.6-5.4-11.4-12-12C6.6 11.4 11.4 6.6 12 0z" fill="currentColor"/></svg></span>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============================== INTRO ============================== -->
+  <section class="intro section" id="about" data-theme="bone" data-bg="bone" aria-labelledby="intro-title">
+    <div class="grid">
+      <p class="label intro__label">(01) — The pro</p>
+      <h2 class="visually-hidden" id="intro-title">About EZ Cabinet Assembly &amp; Installation</h2>
+      <p class="intro__statement" data-words>Five years at the bench <span class="pill" aria-hidden="true"><img src="img/un-1540932239986-30128078f3c5.webp" alt="" loading="lazy" decoding="async" width="240" height="96"></span> taught me one rule: it isn’t finished until every door closes like it means it. Kitchens, vanities, the 300-piece wardrobe in your hallway — built right the first time, then cleaned up like I was <em>never there.</em></p>
+      <p class="intro__sign">— Elam, owner &amp; lead installer</p>
+    </div>
+
+    <div class="intro__media grid">
+      <figure class="intro__fig intro__fig--a" data-reveal="up">
+        <div class="frame">
+          <img src="img/tt-570487231547645957.webp"
+               alt="A matched pair of black arched glass-front display cabinets, assembled and filled with glassware"
+               loading="lazy" decoding="async" width="1600" height="1200">
+        </div>
+        <figcaption><span>Glass-front hutches</span><span>Columbus, OH</span></figcaption>
+      </figure>
+
+      <figure class="intro__fig intro__fig--b" data-reveal="right" data-speed="-.6">
+        <div class="frame">
+          <img src="img/un-1586864387967-d02ef85d93e8.webp"
+               alt="A claw hammer resting on weathered wooden boards" loading="lazy" decoding="async" width="800" height="1067">
+        </div>
+        <figcaption><span>Hand tools</span><span>Always on the truck</span></figcaption>
+      </figure>
+
+      <div class="intro__copy">
+        <p>EZ is a small, background-checked crew of three based in Reynoldsburg. We build and hang kitchen cabinets, bring tired ones back to life, assemble anything that ships in a box, and handle the finish carpentry that makes it all look intentional.</p>
+        <dl class="stats">
+          <div class="stat"><dt>Jobs booked on Thumbtack</dt><dd><span class="visually-hidden">46</span><span aria-hidden="true" data-count="46">46</span></dd></div>
+          <div class="stat"><dt>Average from 29 reviews</dt><dd><span class="visually-hidden">4.8 out of 5</span><span aria-hidden="true" data-count="4.8">4.8</span></dd></div>
+          <div class="stat"><dt>Five-star ratings</dt><dd><span class="visually-hidden">93 percent</span><span aria-hidden="true"><span data-count="93">93</span><sup>%</sup></span></dd></div>
+          <div class="stat"><dt>Days a week, on the tools</dt><dd><span class="visually-hidden">7</span><span aria-hidden="true" data-count="7">7</span></dd></div>
+        </dl>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============================== SERVICES ============================== -->
+  <section class="services section" id="services" data-theme="bone" aria-labelledby="services-title">
+    <div class="services__head grid">
+      <p class="label">(02) — Services</p>
+      <h2 class="services__title display" id="services-title" data-lines>What we<br>build</h2>
+      <p class="services__lede">One call covers the whole room, from the first cabinet box to the last drawer pull. Pick a service and I’ll quote it straight.</p>
+    </div>
+
+    <ol class="services__list">
+      <li class="service">
+        <span class="service__rule" aria-hidden="true"></span>
+        <a class="service__link" href="#contact" data-cursor="Book">
+          <span class="service__num">01</span>
+          <span class="service__name"><span class="service__name-inner">Cabinet installation</span></span>
+          <span class="service__desc">Wall, base and tall cabinets for kitchens, baths and laundry rooms. Shimmed, leveled and scribed tight to real-world walls.<span class="service__tags">Kitchen · Bath · Laundry · Garage</span></span>
+          <svg class="service__arrow" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 18L18 6M18 6H8.5M18 6v9.5" fill="none" stroke="currentColor" stroke-width="1.5"/></svg>
+          <span class="service__thumb frame" aria-hidden="true"><img src="img/un-1565183928294-7063f23ce0f8.webp" alt="" loading="lazy" decoding="async"></span>
+        </a>
+      </li>
+      <li class="service">
+        <span class="service__rule" aria-hidden="true"></span>
+        <a class="service__link" href="#contact" data-cursor="Book">
+          <span class="service__num">02</span>
+          <span class="service__name"><span class="service__name-inner">Cabinet assembly</span></span>
+          <span class="service__desc">RTA and flat-pack cabinets from IKEA, Home Depot, Lowe’s and Wayfair, built square and ready to hang.<span class="service__tags">RTA · Flat-pack · Any brand</span></span>
+          <svg class="service__arrow" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 18L18 6M18 6H8.5M18 6v9.5" fill="none" stroke="currentColor" stroke-width="1.5"/></svg>
+          <span class="service__thumb frame" aria-hidden="true"><img src="img/tt-570487230627758091.webp" alt="" loading="lazy" decoding="async"></span>
+        </a>
+      </li>
+      <li class="service">
+        <span class="service__rule" aria-hidden="true"></span>
+        <a class="service__link" href="#contact" data-cursor="Book">
+          <span class="service__num">03</span>
+          <span class="service__name"><span class="service__name-inner">Furniture assembly</span></span>
+          <span class="service__desc">Dressers, desks, beds, wardrobes and vanities. If it came in a box with a bag of mystery screws, it’s ours.<span class="service__tags">Bedroom · Office · Living</span></span>
+          <svg class="service__arrow" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 18L18 6M18 6H8.5M18 6v9.5" fill="none" stroke="currentColor" stroke-width="1.5"/></svg>
+          <span class="service__thumb frame" aria-hidden="true"><img src="img/tt-594572736190496772.webp" alt="" loading="lazy" decoding="async"></span>
+        </a>
+      </li>
+      <li class="service">
+        <span class="service__rule" aria-hidden="true"></span>
+        <a class="service__link" href="#contact" data-cursor="Book">
+          <span class="service__num">04</span>
+          <span class="service__name"><span class="service__name-inner">Cabinet repair</span></span>
+          <span class="service__desc">Sagging doors, stripped hinges, dead drawer slides, loose face frames — tuned until everything runs smooth again.<span class="service__tags">Hinges · Slides · Doors</span></span>
+          <svg class="service__arrow" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 18L18 6M18 6H8.5M18 6v9.5" fill="none" stroke="currentColor" stroke-width="1.5"/></svg>
+          <span class="service__thumb frame" aria-hidden="true"><img src="img/un-1530124566582-a618bc2615dc.webp" alt="" loading="lazy" decoding="async"></span>
+        </a>
+      </li>
+      <li class="service">
+        <span class="service__rule" aria-hidden="true"></span>
+        <a class="service__link" href="#contact" data-cursor="Book">
+          <span class="service__num">05</span>
+          <span class="service__name"><span class="service__name-inner">Custom &amp; finish carpentry</span></span>
+          <span class="service__desc">Built-ins, shelving, trim and the one-off piece the store doesn’t sell — measured, cut and fitted on site.<span class="service__tags">Built-ins · Shelving · Trim</span></span>
+          <svg class="service__arrow" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 18L18 6M18 6H8.5M18 6v9.5" fill="none" stroke="currentColor" stroke-width="1.5"/></svg>
+          <span class="service__thumb frame" aria-hidden="true"><img src="img/un-1505798577917-a65157d3320a.webp" alt="" loading="lazy" decoding="async"></span>
+        </a>
+      </li>
+      <li class="service">
+        <span class="service__rule" aria-hidden="true"></span>
+        <a class="service__link" href="#contact" data-cursor="Book">
+          <span class="service__num">06</span>
+          <span class="service__name"><span class="service__name-inner">Outdoor &amp; play</span></span>
+          <span class="service__desc">Patio sets, gazebos, swing sets and playsets, put together solid enough to ride out an Ohio winter.<span class="service__tags">Patio · Playsets · Gazebos</span></span>
+          <svg class="service__arrow" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 18L18 6M18 6H8.5M18 6v9.5" fill="none" stroke="currentColor" stroke-width="1.5"/></svg>
+          <span class="service__thumb frame" aria-hidden="true"><img src="img/tt-575564470452658184.webp" alt="" loading="lazy" decoding="async"></span>
+        </a>
+      </li>
+    </ol>
+  </section>
+
+  <!-- ============================== PROCESS (pinned) ============================== -->
+  <section class="process" id="process" data-theme="ink" data-bg="ink" aria-labelledby="process-title">
+    <div class="process__inner grid">
+      <div class="process__head">
+        <p class="label">(03) — Process</p>
+        <h2 class="process__title display" id="process-title" data-lines>How it goes</h2>
+      </div>
+
+      <div class="process__count" aria-hidden="true"><span>0</span><span class="digit-roll"><span class="digit-col"><span>1</span><span>2</span><span>3</span><span>4</span></span></span></div>
+
+      <ol class="process__steps">
+        <li class="step">
+          <figure class="step__fig" data-reveal="up"><div class="frame"><img src="img/un-1503387762-592deb58ef4e.webp" alt="A carpenter sketching a cabinet layout on paper" loading="lazy" decoding="async"></div></figure>
+          <div class="step__text">
+            <span class="step__num">01</span>
+            <h3 class="step__title">Send it over</h3>
+            <p class="step__body">Snap a photo of the box, the room or the broken drawer. Model numbers and instructions help — I review everything before we talk price.</p>
+          </div>
+        </li>
+        <li class="step">
+          <figure class="step__fig" data-reveal="up"><div class="frame"><img src="img/un-1567361808960-dec9cb578182.webp" alt="Hammer, pliers, tape measure and hex keys laid out on wooden boards" loading="lazy" decoding="async"></div></figure>
+          <div class="step__text">
+            <span class="step__num">02</span>
+            <h3 class="step__title">Straight price</h3>
+            <p class="step__body">A clear, upfront estimate based on the size and type of the job. No hidden fees, and a break when you bundle several pieces together.</p>
+          </div>
+        </li>
+        <li class="step">
+          <figure class="step__fig" data-reveal="up"><div class="frame"><img src="img/un-1504148455328-c376907d081c.webp" alt="A cordless drill resting on a sawdust-covered workbench" loading="lazy" decoding="async"></div></figure>
+          <div class="step__text">
+            <span class="step__num">03</span>
+            <h3 class="step__title">On time, tooled up</h3>
+            <p class="step__body">I show up when I said I would, with pro-grade tools and the patience to read the instructions so you never have to.</p>
+          </div>
+        </li>
+        <li class="step">
+          <figure class="step__fig" data-reveal="up"><div class="frame"><img src="img/tt-570487230627758091.webp" alt="Three black arched sideboards assembled and lined up in a dining room" loading="lazy" decoding="async"></div></figure>
+          <div class="step__text">
+            <span class="step__num">04</span>
+            <h3 class="step__title">Level. Tight. Clean.</h3>
+            <p class="step__body">Doors aligned, shelves level, every box broken down. We walk it together before I leave — then it’s all yours.</p>
+          </div>
+        </li>
+      </ol>
+
+      <div class="process__frame" aria-hidden="true">
+        <figure class="process__shot"><img src="img/un-1503387762-592deb58ef4e.webp" alt="" loading="lazy" decoding="async"><figcaption>01 — Plan</figcaption></figure>
+        <figure class="process__shot"><img src="img/un-1567361808960-dec9cb578182.webp" alt="" loading="lazy" decoding="async"><figcaption>02 — Quote</figcaption></figure>
+        <figure class="process__shot"><img src="img/un-1504148455328-c376907d081c.webp" alt="" loading="lazy" decoding="async"><figcaption>03 — Build</figcaption></figure>
+        <figure class="process__shot"><img src="img/tt-570487230627758091.webp" alt="" loading="lazy" decoding="async"><figcaption>04 — Done</figcaption></figure>
+      </div>
+
+      <div class="process__progress" aria-hidden="true">
+        <div class="process__bar"><span class="process__bar-fill"></span></div>
+        <div class="process__ticks"><span class="process__tick is-active">Send</span><span class="process__tick">Price</span><span class="process__tick">Build</span><span class="process__tick">Walkthrough</span></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============================== WORK (horizontal) ============================== -->
+  <section class="work" id="work" data-theme="walnut" data-bg="walnut" aria-labelledby="work-title">
+    <p class="work__ghost" aria-hidden="true">The work — The work —</p>
+    <div class="work__track" data-cursor="Scroll" tabindex="0" role="region" aria-label="Selected work gallery">
+      <div class="work__intro">
+        <p class="label">(04) — Selected work</p>
+        <h2 class="work__title display" id="work-title" data-lines>Real rooms.<br>Real jobs.</h2>
+        <p>Every photo here is a real EZ job from around Columbus, shot on site minutes before the owners moved their things back in.</p>
+        <span class="work__hint" aria-hidden="true"><span class="hint-pin">Keep scrolling</span><span class="hint-swipe">Swipe to browse</span> <svg class="arrow" viewBox="0 0 24 24" width="16" height="16"><path d="M4 12h16M14 6l6 6-6 6" fill="none" stroke="currentColor" stroke-width="1.8"/></svg></span>
+      </div>
+
+      <figure class="work-card work-card--wide work-card--up">
+        <div class="work-card__frame frame">
+          <img src="img/tt-570487230627758091.webp"
+               alt="Three black arched-door sideboards assembled and set side by side as one run in a dining room" loading="lazy" decoding="async" width="1600" height="1200">
+        </div>
+        <figcaption class="work-card__cap"><span class="work-card__num">01</span><span class="work-card__title">Arched credenza run</span><span class="work-card__meta">Dining room · 3 pieces set as one</span></figcaption>
+      </figure>
+
+      <figure class="work-card work-card--tall work-card--down">
+        <div class="work-card__frame frame">
+          <img src="img/tt-594572736190496772.webp"
+               alt="White fluted five-drawer dresser with brass pulls, assembled in a bedroom" loading="lazy" decoding="async" width="956" height="2048">
+        </div>
+        <figcaption class="work-card__cap"><span class="work-card__num">02</span><span class="work-card__title">Fluted dresser</span><span class="work-card__meta">Bedroom · 5 drawers, brass pulls</span></figcaption>
+      </figure>
+
+      <figure class="work-card work-card--wide">
+        <div class="work-card__frame frame">
+          <img src="img/tt-570487231547645957.webp"
+               alt="Pair of black arched glass-front hutches filled with glassware and dishes" loading="lazy" decoding="async" width="1600" height="1200">
+        </div>
+        <figcaption class="work-card__cap"><span class="work-card__num">03</span><span class="work-card__title">Glass-front hutches</span><span class="work-card__meta">Living room · Matched pair</span></figcaption>
+      </figure>
+
+      <figure class="work-card work-card--tall work-card--up">
+        <div class="work-card__frame frame">
+          <img src="img/tt-594572738206908417.webp"
+               alt="Red Adirondack chairs, a patio table and a red umbrella assembled in a fenced backyard" loading="lazy" decoding="async" width="956" height="2048">
+        </div>
+        <figcaption class="work-card__cap"><span class="work-card__num">04</span><span class="work-card__title">Backyard set</span><span class="work-card__meta">Patio · Chairs, table &amp; umbrella</span></figcaption>
+      </figure>
+
+      <figure class="work-card work-card--wide work-card--down">
+        <div class="work-card__frame frame">
+          <img src="img/tt-575564470452658184.webp"
+               alt="Grey outdoor sectional sofas around a fire table, assembled on a wooden deck" loading="lazy" decoding="async" width="1600" height="1200">
+        </div>
+        <figcaption class="work-card__cap"><span class="work-card__num">05</span><span class="work-card__title">Fire-table sectional</span><span class="work-card__meta">Deck · 5-piece outdoor set</span></figcaption>
+      </figure>
+
+      <div class="work__outro">
+        <p class="work__outro-title display">Your room’s<br>next.</p>
+        <a class="btn btn--brass magnetic" href="#contact" data-cursor="Book">Start a project<svg class="arrow" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 18L18 6M18 6H8.5M18 6v9.5" fill="none" stroke="currentColor" stroke-width="1.8"/></svg></a>
+      </div>
+    </div>
+    <div class="work__hud" aria-hidden="true">
+      <span><b class="work__index">01</b> / 05</span>
+      <span class="work__hud-bar"><span class="work__hud-fill"></span></span>
+      <span>Photographed on site</span>
+    </div>
+  </section>
+
+  <!-- ============================== REVIEWS ============================== -->
+  <section class="reviews section" id="reviews" data-theme="bone" data-bg="bone" aria-labelledby="reviews-title">
+    <div class="reviews__head grid">
+      <p class="label">(05) — Word of mouth</p>
+      <h2 class="reviews__score" id="reviews-title"><span class="visually-hidden">Rated 4.8 out of 5</span><span aria-hidden="true" data-count="4.8">4.8</span><span class="reviews__of" aria-hidden="true">/5</span></h2>
+      <div class="reviews__meta">
+        <div class="stars" aria-hidden="true">
+          <svg viewBox="0 0 24 24"><path d="M12 2.5l2.9 6.1 6.6.8-4.9 4.6 1.3 6.6L12 17.3l-5.9 3.3 1.3-6.6L2.5 9.4l6.6-.8z" fill="currentColor"/></svg><svg viewBox="0 0 24 24"><path d="M12 2.5l2.9 6.1 6.6.8-4.9 4.6 1.3 6.6L12 17.3l-5.9 3.3 1.3-6.6L2.5 9.4l6.6-.8z" fill="currentColor"/></svg><svg viewBox="0 0 24 24"><path d="M12 2.5l2.9 6.1 6.6.8-4.9 4.6 1.3 6.6L12 17.3l-5.9 3.3 1.3-6.6L2.5 9.4l6.6-.8z" fill="currentColor"/></svg><svg viewBox="0 0 24 24"><path d="M12 2.5l2.9 6.1 6.6.8-4.9 4.6 1.3 6.6L12 17.3l-5.9 3.3 1.3-6.6L2.5 9.4l6.6-.8z" fill="currentColor"/></svg><svg viewBox="0 0 24 24"><path d="M12 2.5l2.9 6.1 6.6.8-4.9 4.6 1.3 6.6L12 17.3l-5.9 3.3 1.3-6.6L2.5 9.4l6.6-.8z" fill="currentColor"/></svg>
+        </div>
+        <p>29 verified reviews on Thumbtack, 93% of them five stars. Customers rate EZ highest for professionalism, work quality and value.</p>
+        <a class="btn btn--line magnetic" href="https://www.thumbtack.com/oh/reynoldsburg/cabinet-installation/ez-cabinet-assembly-installation/service/564187683095027717" target="_blank" rel="noopener" data-cursor="Read">Read all 29<svg class="arrow" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 18L18 6M18 6H8.5M18 6v9.5" fill="none" stroke="currentColor" stroke-width="1.8"/></svg><span class="visually-hidden"> reviews on Thumbtack (opens in a new tab)</span></a>
+      </div>
+    </div>
+
+    <figure class="reviews__feature grid">
+      <blockquote data-lines><p>He could just look at the pieces and instinctively knew where each one fit… Made it look easy.</p></blockquote>
+      <figcaption><span>Judy C.</span><span>Furniture assembly</span><span>Oct 2026</span></figcaption>
+    </figure>
+
+    <div class="reviews__cols grid">
+      <div class="reviews__col" data-speed=".15">
+        <figure class="review">
+          <div class="stars" aria-label="5 out of 5 stars" role="img"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.5l2.9 6.1 6.6.8-4.9 4.6 1.3 6.6L12 17.3l-5.9 3.3 1.3-6.6L2.5 9.4l6.6-.8z" fill="currentColor"/></svg><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.5l2.9 6.1 6.6.8-4.9 4.6 1.3 6.6L12 17.3l-5.9 3.3 1.3-6.6L2.5 9.4l6.6-.8z" fill="currentColor"/></svg><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.5l2.9 6.1 6.6.8-4.9 4.6 1.3 6.6L12 17.3l-5.9 3.3 1.3-6.6L2.5 9.4l6.6-.8z" fill="currentColor"/></svg><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.5l2.9 6.1 6.6.8-4.9 4.6 1.3 6.6L12 17.3l-5.9 3.3 1.3-6.6L2.5 9.4l6.6-.8z" fill="currentColor"/></svg><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.5l2.9 6.1 6.6.8-4.9 4.6 1.3 6.6L12 17.3l-5.9 3.3 1.3-6.6L2.5 9.4l6.6-.8z" fill="currentColor"/></svg></div>
+          <blockquote><p>“He was punctual, caught parts that were damaged and always willing to answer questions. I’ve used him twice and will continue to use him and refer him to others.”</p></blockquote>
+          <figcaption><b>Stephanie H.</b><span>Sep 2026</span></figcaption>
+        </figure>
+        <figure class="review">
+          <div class="stars" aria-label="5 out of 5 stars" role="img"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.5l2.9 6.1 6.6.8-4.9 4.6 1.3 6.6L12 17.3l-5.9 3.3 1.3-6.6L2.5 9.4l6.6-.8z" fill="currentColor"/></svg><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.5l2.9 6.1 6.6.8-4.9 4.6 1.3 6.6L12 17.3l-5.9 3.3 1.3-6.6L2.5 9.4l6.6-.8z" fill="currentColor"/></svg><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.5l2.9 6.1 6.6.8-4.9 4.6 1.3 6.6L12 17.3l-5.9 3.3 1.3-6.6L2.5 9.4l6.6-.8z" fill="currentColor"/></svg><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.5l2.9 6.1 6.6.8-4.9 4.6 1.3 6.6L12 17.3l-5.9 3.3 1.3-6.6L2.5 9.4l6.6-.8z" fill="currentColor"/></svg><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.5l2.9 6.1 6.6.8-4.9 4.6 1.3 6.6L12 17.3l-5.9 3.3 1.3-6.6L2.5 9.4l6.6-.8z" fill="currentColor"/></svg></div>
+          <blockquote><p>“Wonderful young man who responded to my request and agreed to come the next morning. Worked diligently in the cold putting together a 5 piece outdoor furniture set.”</p></blockquote>
+          <figcaption><b>Lori R.</b><span>Mar 2026</span></figcaption>
+        </figure>
+      </div>
+
+      <div class="reviews__col" data-speed="-.25">
+        <figure class="review">
+          <div class="stars" aria-label="5 out of 5 stars" role="img"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.5l2.9 6.1 6.6.8-4.9 4.6 1.3 6.6L12 17.3l-5.9 3.3 1.3-6.6L2.5 9.4l6.6-.8z" fill="currentColor"/></svg><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.5l2.9 6.1 6.6.8-4.9 4.6 1.3 6.6L12 17.3l-5.9 3.3 1.3-6.6L2.5 9.4l6.6-.8z" fill="currentColor"/></svg><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.5l2.9 6.1 6.6.8-4.9 4.6 1.3 6.6L12 17.3l-5.9 3.3 1.3-6.6L2.5 9.4l6.6-.8z" fill="currentColor"/></svg><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.5l2.9 6.1 6.6.8-4.9 4.6 1.3 6.6L12 17.3l-5.9 3.3 1.3-6.6L2.5 9.4l6.6-.8z" fill="currentColor"/></svg><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.5l2.9 6.1 6.6.8-4.9 4.6 1.3 6.6L12 17.3l-5.9 3.3 1.3-6.6L2.5 9.4l6.6-.8z" fill="currentColor"/></svg></div>
+          <blockquote><p>“The gentleman that put together my desk was right on time. He did a wonderful job cleaned up the trash and was very personable. Price was extremely reasonable.”</p></blockquote>
+          <figcaption><b>Cynthia S.</b><span>Sep 2026</span></figcaption>
+        </figure>
+        <figure class="review">
+          <div class="stars" aria-label="5 out of 5 stars" role="img"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.5l2.9 6.1 6.6.8-4.9 4.6 1.3 6.6L12 17.3l-5.9 3.3 1.3-6.6L2.5 9.4l6.6-.8z" fill="currentColor"/></svg><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.5l2.9 6.1 6.6.8-4.9 4.6 1.3 6.6L12 17.3l-5.9 3.3 1.3-6.6L2.5 9.4l6.6-.8z" fill="currentColor"/></svg><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.5l2.9 6.1 6.6.8-4.9 4.6 1.3 6.6L12 17.3l-5.9 3.3 1.3-6.6L2.5 9.4l6.6-.8z" fill="currentColor"/></svg><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.5l2.9 6.1 6.6.8-4.9 4.6 1.3 6.6L12 17.3l-5.9 3.3 1.3-6.6L2.5 9.4l6.6-.8z" fill="currentColor"/></svg><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.5l2.9 6.1 6.6.8-4.9 4.6 1.3 6.6L12 17.3l-5.9 3.3 1.3-6.6L2.5 9.4l6.6-.8z" fill="currentColor"/></svg></div>
+          <blockquote><p>“Arrived on time prepared to work. Brought everything he needed to complete the assembly of 5 pieces of furniture. He worked consistently and never took a break!”</p></blockquote>
+          <figcaption><b>Constance C.</b><span>Jan 2026</span></figcaption>
+        </figure>
+      </div>
+
+      <div class="reviews__col" data-speed=".45">
+        <figure class="review">
+          <div class="stars" aria-label="5 out of 5 stars" role="img"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.5l2.9 6.1 6.6.8-4.9 4.6 1.3 6.6L12 17.3l-5.9 3.3 1.3-6.6L2.5 9.4l6.6-.8z" fill="currentColor"/></svg><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.5l2.9 6.1 6.6.8-4.9 4.6 1.3 6.6L12 17.3l-5.9 3.3 1.3-6.6L2.5 9.4l6.6-.8z" fill="currentColor"/></svg><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.5l2.9 6.1 6.6.8-4.9 4.6 1.3 6.6L12 17.3l-5.9 3.3 1.3-6.6L2.5 9.4l6.6-.8z" fill="currentColor"/></svg><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.5l2.9 6.1 6.6.8-4.9 4.6 1.3 6.6L12 17.3l-5.9 3.3 1.3-6.6L2.5 9.4l6.6-.8z" fill="currentColor"/></svg><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.5l2.9 6.1 6.6.8-4.9 4.6 1.3 6.6L12 17.3l-5.9 3.3 1.3-6.6L2.5 9.4l6.6-.8z" fill="currentColor"/></svg></div>
+          <blockquote><p>“Excellent work! He was professional, efficient, and did a great job assembling my furniture. Everything looks perfect.”</p></blockquote>
+          <figcaption><b>Callie B.</b><span>Sep 2026</span></figcaption>
+        </figure>
+        <figure class="review">
+          <div class="stars" aria-label="5 out of 5 stars" role="img"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.5l2.9 6.1 6.6.8-4.9 4.6 1.3 6.6L12 17.3l-5.9 3.3 1.3-6.6L2.5 9.4l6.6-.8z" fill="currentColor"/></svg><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.5l2.9 6.1 6.6.8-4.9 4.6 1.3 6.6L12 17.3l-5.9 3.3 1.3-6.6L2.5 9.4l6.6-.8z" fill="currentColor"/></svg><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.5l2.9 6.1 6.6.8-4.9 4.6 1.3 6.6L12 17.3l-5.9 3.3 1.3-6.6L2.5 9.4l6.6-.8z" fill="currentColor"/></svg><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.5l2.9 6.1 6.6.8-4.9 4.6 1.3 6.6L12 17.3l-5.9 3.3 1.3-6.6L2.5 9.4l6.6-.8z" fill="currentColor"/></svg><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.5l2.9 6.1 6.6.8-4.9 4.6 1.3 6.6L12 17.3l-5.9 3.3 1.3-6.6L2.5 9.4l6.6-.8z" fill="currentColor"/></svg></div>
+          <blockquote><p>“He did a good job with the furniture assembly. Was on time, worked quickly and cleaned up. Cost was reasonable. Will use again.”</p></blockquote>
+          <figcaption><b>Eric A.</b><span>Nov 2026</span></figcaption>
+        </figure>
+        <figure class="review">
+          <div class="stars" aria-label="5 out of 5 stars" role="img"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.5l2.9 6.1 6.6.8-4.9 4.6 1.3 6.6L12 17.3l-5.9 3.3 1.3-6.6L2.5 9.4l6.6-.8z" fill="currentColor"/></svg><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.5l2.9 6.1 6.6.8-4.9 4.6 1.3 6.6L12 17.3l-5.9 3.3 1.3-6.6L2.5 9.4l6.6-.8z" fill="currentColor"/></svg><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.5l2.9 6.1 6.6.8-4.9 4.6 1.3 6.6L12 17.3l-5.9 3.3 1.3-6.6L2.5 9.4l6.6-.8z" fill="currentColor"/></svg><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.5l2.9 6.1 6.6.8-4.9 4.6 1.3 6.6L12 17.3l-5.9 3.3 1.3-6.6L2.5 9.4l6.6-.8z" fill="currentColor"/></svg><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.5l2.9 6.1 6.6.8-4.9 4.6 1.3 6.6L12 17.3l-5.9 3.3 1.3-6.6L2.5 9.4l6.6-.8z" fill="currentColor"/></svg></div>
+          <blockquote><p>“He was easy to work with, good communicator and got the job done when he said he would.”</p></blockquote>
+          <figcaption><b>Ashley C.</b><span>May 2026</span></figcaption>
+        </figure>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============================== FAQ ============================== -->
+  <section class="faq section" id="faq" data-theme="bone" aria-labelledby="faq-title">
+    <div class="grid">
+      <div class="faq__aside">
+        <p class="label">(06) — FAQ</p>
+        <h2 class="faq__title display" id="faq-title" data-lines>Straight<br>answers</h2>
+        <p>Don’t see your question? Send it over on Thumbtack — I usually reply the same day.</p>
+      </div>
+      <div class="faq__list">
+        <details class="faq__item" open>
+          <summary><span class="faq__q">How do you price a job?</span><span class="faq__icon" aria-hidden="true"></span></summary>
+          <div class="faq__a"><p>My pricing is fair and based on the type and size of the project. I provide clear upfront estimates with no hidden fees. Discounts may be available for multiple items or larger jobs. Additional charges may apply for complex installations, same-day service, or long-distance travel.</p></div>
+        </details>
+        <details class="faq__item">
+          <summary><span class="faq__q">What happens after I reach out?</span><span class="faq__icon" aria-hidden="true"></span></summary>
+          <div class="faq__a"><p>First, I discuss the project details with you and review any photos or instructions. Then I provide an estimate and schedule a time. On the day, I arrive on time with the necessary tools, complete the work efficiently, and make sure everything is clean and properly installed before leaving.</p></div>
+        </details>
+        <details class="faq__item">
+          <summary><span class="faq__q">What experience do you have?</span><span class="faq__icon" aria-hidden="true"></span></summary>
+          <div class="faq__a"><p>Over five years of hands-on experience in cabinet making, installation and furniture assembly across a wide range of brands and designs — using professional-grade tools and following manufacturer guidelines for safe, precise, high-quality results every time.</p></div>
+        </details>
+        <details class="faq__item">
+          <summary><span class="faq__q">Do you take the boxes away?</span><span class="faq__icon" aria-hidden="true"></span></summary>
+          <div class="faq__a"><p>Yes. Cardboard gets broken down and packaging bagged or carried out to your bin before I go. Customers mention the clean-up in reviews almost as often as the work itself.</p></div>
+        </details>
+        <details class="faq__item">
+          <summary><span class="faq__q">What do I need to have ready?</span><span class="faq__icon" aria-hidden="true"></span></summary>
+          <div class="faq__a"><p>Just the pieces and a clear path to the room. Instructions or a model number help me quote accurately, but I bring every tool, bit and level the job needs.</p></div>
+        </details>
+        <details class="faq__item">
+          <summary><span class="faq__q">Where do you work, and how can I pay?</span><span class="faq__icon" aria-hidden="true"></span></summary>
+          <div class="faq__a"><p>Based in Reynoldsburg (43068) and serving the greater Columbus area — Whitehall, Gahanna, Pickerington, Blacklick, Pataskala, Canal Winchester and nearby. Payment by cash, PayPal, Venmo or Zelle.</p></div>
+        </details>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============================== CTA ============================== -->
+  <section class="cta" id="contact" data-theme="brass" aria-labelledby="cta-title">
+    <div class="cta__panel">
+      <div class="cta__inner grid">
+        <p class="label">(07) — Start a project</p>
+        <h2 class="cta__title display" id="cta-title" aria-label="Let’s get it built.">
+          <span class="cta__line" aria-hidden="true">Let’s get</span>
+          <span class="cta__line cta__line--2" aria-hidden="true">it built.</span>
+        </h2>
+        <p class="cta__lede">Tell me what you’ve got — boxes, blueprints, or a drawer that won’t close. Free estimate, usually back to you the same day.</p>
+        <div class="cta__actions">
+          <a class="btn btn--ink magnetic" href="https://www.thumbtack.com/oh/reynoldsburg/cabinet-installation/ez-cabinet-assembly-installation/service/564187683095027717" target="_blank" rel="noopener" data-cursor="Book">Get a free quote<svg class="arrow" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 18L18 6M18 6H8.5M18 6v9.5" fill="none" stroke="currentColor" stroke-width="1.8"/></svg><span class="visually-hidden"> (opens Thumbtack in a new tab)</span></a>
+          <a class="btn btn--line magnetic" href="https://www.thumbtack.com/oh/reynoldsburg/cabinet-installation/ez-cabinet-assembly-installation/service/564187683095027717" target="_blank" rel="noopener">Message on Thumbtack<span class="visually-hidden"> (opens in a new tab)</span></a>
+        </div>
+        <dl class="cta__info">
+          <div><dt>Service area</dt><dd>Reynoldsburg &amp; greater Columbus</dd></div>
+          <div><dt>Hours</dt><dd>7 days a week, by appointment</dd></div>
+          <div><dt>Payment</dt><dd>Cash · PayPal · Venmo · Zelle</dd></div>
+        </dl>
+      </div>
+    </div>
+  </section>
+</main>
+
+<!-- ============================== FOOTER ============================== -->
+<footer class="footer" data-theme="ink">
+  <div class="footer__inner">
+    <div class="footer__top grid">
+      <div class="footer__col">
+        <p class="label">Navigate</p>
+        <a class="u-link" href="#work">Work</a>
+        <a class="u-link" href="#services">Services</a>
+        <a class="u-link" href="#process">Process</a>
+        <a class="u-link" href="#reviews">Reviews</a>
+      </div>
+      <div class="footer__col">
+        <p class="label">Book</p>
+        <a class="u-link" href="https://www.thumbtack.com/oh/reynoldsburg/cabinet-installation/ez-cabinet-assembly-installation/service/564187683095027717" target="_blank" rel="noopener">Thumbtack profile ↗<span class="visually-hidden"> (opens in a new tab)</span></a>
+        <a class="u-link" href="#contact">Get a free quote</a>
+        <a class="u-link" href="#faq">FAQ</a>
+      </div>
+      <div class="footer__col">
+        <p class="label">Based in</p>
+        <address>Reynoldsburg, Ohio 43068<br>Serving greater Columbus</address>
+      </div>
+      <div class="footer__col">
+        <button class="footer__totop" type="button" data-scroll-top>Back to top<svg class="arrow" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h16M14 6l6 6-6 6" fill="none" stroke="currentColor" stroke-width="1.8"/></svg></button>
+      </div>
+    </div>
+    <p class="footer__mark" aria-hidden="true">EZ Cabinet<span class="b">.</span></p>
+    <div class="footer__base grid">
+      <span>© 2026 EZ Cabinet Assembly &amp; Installation</span>
+      <span>Precision · Quality · Craftsmanship</span>
+      <span>Reynoldsburg, OH</span>
+    </div>
+  </div>
+</footer>
+
+<script src="https://cdn.jsdelivr.net/npm/gsap@3.15.1/dist/gsap.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/gsap@3.15.1/dist/ScrollTrigger.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/gsap@3.15.1/dist/SplitText.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/gsap@3.15.1/dist/CustomEase.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/lenis@1.3.30/dist/lenis.min.js"></script>
+<script>
+(() => {
+  'use strict';
+  const html = document.documentElement;
+  const $ = (s, c = document) => c.querySelector(s);
+  const $$ = (s, c = document) => Array.from(c.querySelectorAll(s));
+  const loader = $('.loader');
+
+  // If the CDN fails, fall back to the static (fully readable) page.
+  if (!window.gsap || !window.ScrollTrigger || !window.SplitText) {
+    html.classList.remove('js');
+    return;
+  }
+
+  gsap.registerPlugin(ScrollTrigger, SplitText);
+  if (window.CustomEase) {
+    gsap.registerPlugin(CustomEase);
+    CustomEase.create('ez.out', '0.19,1,0.22,1');
+    CustomEase.create('ez.inOut', '0.77,0,0.18,1');
+    CustomEase.create('ez.in', '0.7,0,0.84,0');
+  }
+  const E = window.CustomEase
+    ? { out: 'ez.out', inOut: 'ez.inOut', in: 'ez.in' }
+    : { out: 'expo.out', inOut: 'expo.inOut', in: 'expo.in' };
+
+  const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const fine = matchMedia('(hover: hover) and (pointer: fine)').matches;
+  if (!reduce) html.classList.add('motion-ok');
+
+  if ('scrollRestoration' in history) history.scrollRestoration = 'manual';
+  window.scrollTo(0, 0);
+  ScrollTrigger.config({ ignoreMobileResize: true });
+
+  /* ---------------------------------------------------------------- Lenis */
+  let lenis = null;
+  if (!reduce && window.Lenis) {
+    lenis = new Lenis({
+      duration: 1.2,
+      easing: t => Math.min(1, 1.001 - Math.pow(2, -10 * t)),
+      smoothWheel: true,
+      touchMultiplier: 1.4
+    });
+    lenis.on('scroll', ScrollTrigger.update);
+    gsap.ticker.add(time => lenis.raf(time * 1000));
+    gsap.ticker.lagSmoothing(0);
+    lenis.stop();
+  }
+  const getScroll = () => (lenis ? lenis.scroll : window.scrollY);
+
+  // Cleanup helper for listeners registered inside matchMedia contexts
+  const listen = (bag, el, type, fn, opts) => { el.addEventListener(type, fn, opts); bag.push(() => el.removeEventListener(type, fn, opts)); };
+
+  /* ================================================================ HERO */
+  let heroSplit;
+  function prepHero() {
+    heroSplit = SplitText.create('.hero__line-inner', { type: 'chars', charsClass: 'char' });
+    if (reduce) return;
+    gsap.set(heroSplit.chars, { yPercent: 120 });
+    gsap.set('[data-hero-fade]', { autoAlpha: 0, y: 24 });
+    gsap.set('.hero__reveal', { clipPath: 'inset(50% 0% 50% 0%)' });
+    gsap.set('.hero__img', { scale: 1.5 });
+    gsap.set('.badge', { scale: 0, rotation: -120 });
+    gsap.set('.header', { autoAlpha: 0 });
+  }
+
+  function playHero() {
+    if (reduce) {
+      return gsap.from(['.hero__inner', '.header'], { autoAlpha: 0, duration: 1.2, ease: 'power2.out' }).then();
+    }
+    return gsap.timeline({ defaults: { ease: E.out } })
+      .to('.hero__reveal', { clipPath: 'inset(0% 0% 0% 0%)', duration: 1.7, ease: E.inOut }, 0)
+      .to('.hero__img', { scale: 1, duration: 2.8 }, 0.1)
+      .to(heroSplit.chars, { yPercent: 0, duration: 1.45, stagger: 0.04 }, 0.55)
+      .to('[data-hero-fade]', { autoAlpha: 1, y: 0, duration: 1.2, stagger: 0.07 }, 1.05)
+      .to('.header', { autoAlpha: 1, duration: 1 }, 1.1)
+      .to('.badge', { scale: 1, rotation: 0, duration: 1.8 }, 1.15)
+      .then();
+  }
+
+  function heroScroll(desktop) {
+    gsap.timeline({ scrollTrigger: { trigger: '.hero', start: 'top top', end: 'bottom top', scrub: 0.8 } })
+      .to('.hero__line--1', { xPercent: desktop ? -16 : -8, ease: 'power1.in' }, 0)
+      .to('.hero__line--2', { xPercent: desktop ? 10 : 6, ease: 'power1.in' }, 0)
+      .to('.hero__line--3', { scale: 1.32, yPercent: -24, transformOrigin: '100% 100%', ease: 'power2.in' }, 0)
+      .to('.hero__title', { autoAlpha: 0, ease: 'power3.in' }, 0)
+      .fromTo('.hero__media', { clipPath: 'inset(0% 0% 0% 0%)' }, { clipPath: desktop ? 'inset(14% 4% 14% 4%)' : 'inset(9% 0% 9% 0%)', ease: 'power2.inOut', immediateRender: false }, 0)
+      .to('.hero__parallax', { yPercent: 14, scale: 1.12, ease: 'power1.in' }, 0)
+      .to(['.hero__top', '.hero__aside', '.hero__foot'], { autoAlpha: 0, y: -48, ease: 'power2.in', stagger: 0.02 }, 0);
+  }
+
+  /* ======================================================= GENERIC REVEALS */
+  function lineReveals() {
+    $$('[data-lines]').forEach(el => {
+      SplitText.create(el, {
+        type: 'lines', mask: 'lines', linesClass: 'split-line', autoSplit: true,
+        onSplit: self => gsap.from(self.lines, {
+          yPercent: 112, stagger: 0.1, ease: E.out,
+          scrollTrigger: { trigger: el, start: 'top 90%', end: 'top 48%', scrub: 1 }
+        })
+      });
+    });
+  }
+
+  function wordScrub() {
+    $$('[data-words]').forEach(el => {
+      SplitText.create(el, {
+        type: 'words', autoSplit: true,
+        onSplit: self => gsap.fromTo(self.words, { opacity: 0.13 }, {
+          opacity: 1, stagger: 0.1, ease: 'power2.out',
+          scrollTrigger: { trigger: el, start: 'top 78%', end: 'bottom 52%', scrub: 1 }
+        })
+      });
+      const pill = $('.pill', el);
+      if (pill) gsap.fromTo(pill, { scaleX: 0 }, { scaleX: 1, ease: E.out, scrollTrigger: { trigger: el, start: 'top 75%', end: 'top 45%', scrub: 1 } });
+    });
+  }
+
+  const clipFrom = {
+    up: 'inset(100% 0% 0% 0%)', down: 'inset(0% 0% 100% 0%)',
+    left: 'inset(0% 100% 0% 0%)', right: 'inset(0% 0% 0% 100%)'
+  };
+  function imageReveals() {
+    $$('[data-reveal]').forEach(fig => {
+      const frame = $('.frame', fig) || fig;
+      const img = $('img', frame);
+      gsap.fromTo(frame, { clipPath: clipFrom[fig.dataset.reveal] || clipFrom.up }, {
+        clipPath: 'inset(0% 0% 0% 0%)', ease: 'power4.out',
+        scrollTrigger: { trigger: fig, start: 'top 92%', end: 'top 38%', scrub: 1 }
+      });
+      if (!img) return;
+      gsap.fromTo(img, { scale: 1.35 }, { scale: 1, ease: 'power2.out', scrollTrigger: { trigger: fig, start: 'top bottom', end: 'top 25%', scrub: 1 } });
+      gsap.fromTo(img, { yPercent: -7 }, { yPercent: 7, ease: 'sine.inOut', scrollTrigger: { trigger: fig, start: 'top bottom', end: 'bottom top', scrub: true } });
+    });
+    $$('.service__thumb').forEach(t => {
+      gsap.fromTo(t, { clipPath: 'inset(0% 0% 100% 0%)' }, { clipPath: 'inset(0% 0% 0% 0%)', ease: 'power4.out', scrollTrigger: { trigger: t, start: 'top 95%', end: 'top 55%', scrub: 1 } });
+    });
+  }
+
+  function parallax(desktop) {
+    $$('[data-speed]').forEach(el => {
+      const s = parseFloat(el.dataset.speed) * (desktop ? 1 : 0.35);
+      if (!s) return;
+      gsap.fromTo(el, { y: () => -s * innerHeight * 0.22 }, {
+        y: () => s * innerHeight * 0.22, ease: 'sine.inOut',
+        scrollTrigger: { trigger: el, start: 'top bottom', end: 'bottom top', scrub: true, invalidateOnRefresh: true }
+      });
+    });
+  }
+
+  function counters() {
+    $$('[data-count]').forEach(el => {
+      const raw = el.dataset.count, end = parseFloat(raw), dec = (raw.split('.')[1] || '').length, o = { v: 0 };
+      el.textContent = (0).toFixed(dec);
+      gsap.to(o, {
+        v: end, duration: 2.2, ease: E.out,
+        scrollTrigger: { trigger: el, start: 'top 88%', toggleActions: 'play none none none' },
+        onUpdate: () => { el.textContent = o.v.toFixed(dec); }
+      });
+    });
+  }
+
+  /* ============================================================ SERVICES */
+  function services(desktop, bag) {
+    $$('.service__rule').forEach(r => gsap.fromTo(r, { scaleX: 0 }, { scaleX: 1, ease: E.out, scrollTrigger: { trigger: r, start: 'top 96%', end: 'top 62%', scrub: 1 } }));
+    $$('.service__link').forEach(link => {
+      gsap.from(link.querySelectorAll('.service__num, .service__name-inner, .service__desc'), {
+        yPercent: 70, autoAlpha: 0, stagger: 0.06, ease: E.out,
+        scrollTrigger: { trigger: link, start: 'top 94%', end: 'top 64%', scrub: 1 }
+      });
+    });
+
+    if (!desktop || !fine) return;
+    const pv = $('.svc-preview'), imgs = $$('img', pv), list = $('.services__list'), links = $$('.service__link');
+    gsap.set(pv, { xPercent: -50, yPercent: -50, scale: 0.5, autoAlpha: 0 });
+    const xTo = gsap.quickTo(pv, 'x', { duration: 0.8, ease: 'power3.out' });
+    const yTo = gsap.quickTo(pv, 'y', { duration: 0.8, ease: 'power3.out' });
+    const rTo = gsap.quickTo(pv, 'rotation', { duration: 1, ease: 'power3.out' });
+    let lastX = 0, current = -1, z = 1, placed = false;
+    listen(bag, list, 'pointermove', e => {
+      if (!placed) { gsap.set(pv, { x: e.clientX, y: e.clientY }); placed = true; }
+      xTo(e.clientX); yTo(e.clientY);
+      rTo(gsap.utils.clamp(-9, 9, (e.clientX - lastX) * 0.5));
+      lastX = e.clientX;
+    });
+    listen(bag, list, 'pointerenter', e => {
+      // rows can slide under a still cursor while scrolling, so place the preview at the pointer first
+      if (!placed) { gsap.set(pv, { x: e.clientX, y: e.clientY }); xTo(e.clientX, e.clientX); yTo(e.clientY, e.clientY); placed = true; lastX = e.clientX; }
+      gsap.to(pv, { autoAlpha: 1, scale: 1, duration: 0.7, ease: E.out, overwrite: 'auto' });
+    });
+    listen(bag, list, 'pointerleave', () => { current = -1; placed = false; gsap.to(pv, { autoAlpha: 0, scale: 0.5, duration: 0.5, ease: 'power3.out', overwrite: 'auto' }); });
+    links.forEach((l, i) => listen(bag, l, 'pointerenter', () => {
+      if (i === current) return;
+      current = i;
+      const img = imgs[i];
+      img.style.zIndex = ++z;
+      gsap.fromTo(img, { clipPath: 'inset(100% 0% 0% 0%)', scale: 1.3 }, { clipPath: 'inset(0% 0% 0% 0%)', scale: 1, duration: 0.9, ease: E.out, overwrite: true });
+    }));
+  }
+
+  /* ============================================================= PROCESS */
+  function processPin() {
+    const sec = $('.process');
+    sec.classList.add('process--pin');
+    const steps = $$('.step', sec), shots = $$('.process__shot', sec), col = $('.digit-col', sec);
+    const fill = $('.process__bar-fill', sec), ticks = $$('.process__tick', sec), n = steps.length;
+    gsap.set(steps.slice(1), { autoAlpha: 0, yPercent: 35 });
+    gsap.set(shots.slice(1), { clipPath: 'inset(100% 0% 0% 0%)' });
+    gsap.set(shots.slice(1).map(s => $('img', s)), { scale: 1.35 });
+
+    const tl = gsap.timeline({
+      scrollTrigger: {
+        trigger: sec, start: 'top top', end: () => '+=' + Math.round(innerHeight * n * 0.85),
+        pin: true, scrub: 1, anticipatePin: 1, refreshPriority: 2, invalidateOnRefresh: true,
+        onUpdate: self => {
+          const idx = Math.min(n - 1, Math.floor(self.progress * n * 1.05));
+          ticks.forEach((t, k) => t.classList.toggle('is-active', k <= idx));
+        }
+      }
+    });
+    tl.fromTo('.process__frame', { scale: 0.86 }, { scale: 1, duration: 0.8, ease: 'power2.out' }, 0);
+    for (let i = 1; i < n; i++) {
+      tl.to(steps[i - 1], { autoAlpha: 0, yPercent: -30, duration: 0.4, ease: E.in }, i - 0.25)
+        .to(steps[i], { autoAlpha: 1, yPercent: 0, duration: 0.7, ease: E.out }, i + 0.1)
+        .to(shots[i], { clipPath: 'inset(0% 0% 0% 0%)', duration: 1, ease: E.inOut }, i - 0.4)
+        .to($('img', shots[i]), { scale: 1, duration: 1.2, ease: 'power3.out' }, i - 0.4)
+        .to($('img', shots[i - 1]), { yPercent: -10, duration: 1, ease: 'power2.in' }, i - 0.4)
+        .to(col, { yPercent: -100 * i / n, duration: 0.8, ease: E.inOut }, i - 0.3);
+    }
+    tl.to({}, { duration: 0.5 });
+    // progress readout maps 1:1 to the pin, so it stays linear on purpose
+    tl.fromTo(fill, { scaleX: 0 }, { scaleX: 1, duration: tl.duration(), ease: 'none' }, 0);
+    return () => sec.classList.remove('process--pin');
+  }
+
+  /* ================================================================ WORK */
+  function work(desktop) {
+    const sec = $('.work'), track = $('.work__track', sec), cards = $$('.work-card', sec);
+    // Images sit outside the clipped viewport until the track moves, so load them before we arrive.
+    ScrollTrigger.create({ trigger: sec, start: 'top 300%', once: true, onEnter: () => $$('img', sec).forEach(i => { i.loading = 'eager'; }) });
+
+    if (!desktop) {
+      gsap.from(cards.map(c => $('.work-card__frame', c)), {
+        clipPath: 'inset(100% 0% 0% 0%)', stagger: 0.12, ease: E.out,
+        scrollTrigger: { trigger: track, start: 'top 88%', end: 'top 40%', scrub: 1 }
+      });
+      return;
+    }
+
+    const dist = () => Math.max(0, track.scrollWidth - innerWidth);
+    const hud = $('.work__index', sec);
+    let centers = [];
+    const measure = () => { centers = cards.map(c => c.offsetLeft + c.offsetWidth / 2); };
+
+    // The container animation must be linear so ScrollTrigger can map positions inside it.
+    const tl = gsap.timeline({
+      defaults: { ease: 'none' },
+      scrollTrigger: {
+        trigger: sec, start: 'top top', end: () => '+=' + dist(), pin: true, scrub: 1,
+        anticipatePin: 1, refreshPriority: 1, invalidateOnRefresh: true, onRefresh: measure,
+        onUpdate: self => {
+          const mid = self.progress * dist() + innerWidth / 2;
+          let best = 0, bd = Infinity;
+          centers.forEach((c, i) => { const d = Math.abs(c - mid); if (d < bd) { bd = d; best = i; } });
+          const label = String(best + 1).padStart(2, '0');
+          if (hud.textContent !== label) hud.textContent = label;
+        }
+      }
+    });
+    tl.to(track, { x: () => -dist() }, 0)
+      .to('.work__ghost', { xPercent: -42 }, 0)
+      .fromTo('.work__hud-fill', { scaleX: 0 }, { scaleX: 1 }, 0);
+
+    cards.forEach(card => {
+      const frame = $('.work-card__frame', card), img = $('img', frame);
+      gsap.fromTo(frame, { clipPath: 'inset(0% 0% 0% 100%)' }, {
+        clipPath: 'inset(0% 0% 0% 0%)', ease: E.out,
+        scrollTrigger: { trigger: card, containerAnimation: tl, start: 'left 100%', end: 'left 50%', scrub: 1 }
+      });
+      gsap.fromTo(img, { xPercent: -7, scale: 1.25 }, {
+        xPercent: 7, scale: 1.04, ease: 'sine.inOut',
+        scrollTrigger: { trigger: card, containerAnimation: tl, start: 'left right', end: 'right left', scrub: true }
+      });
+      gsap.from(card.querySelectorAll('.work-card__cap > *'), {
+        yPercent: 120, autoAlpha: 0, stagger: 0.08, ease: E.out,
+        scrollTrigger: { trigger: card, containerAnimation: tl, start: 'left 78%', end: 'left 42%', scrub: 1 }
+      });
+    });
+    const outro = $('.work__outro', sec);
+    gsap.from(outro.children, {
+      y: 80, autoAlpha: 0, stagger: 0.12, ease: E.out,
+      scrollTrigger: { trigger: outro, containerAnimation: tl, start: 'left 85%', end: 'left 45%', scrub: 1 }
+    });
+  }
+
+  /* ============================================================= REVIEWS */
+  function reviews() {
+    $$('.review').forEach(r => gsap.from(r, {
+      y: 90, autoAlpha: 0, ease: E.out,
+      scrollTrigger: { trigger: r, start: 'top 98%', end: 'top 68%', scrub: 1 }
+    }));
+    gsap.from('.reviews__of', { yPercent: -60, autoAlpha: 0, ease: E.out, scrollTrigger: { trigger: '.reviews__score', start: 'top 85%', end: 'top 50%', scrub: 1 } });
+  }
+
+  /* ========================================================== CTA/FOOTER */
+  function cta() {
+    gsap.fromTo('.cta__panel', { clipPath: 'circle(0% at 50% 100%)' }, {
+      clipPath: 'circle(150% at 50% 100%)', ease: 'power2.inOut',
+      scrollTrigger: { trigger: '.cta', start: 'top 95%', end: 'top 5%', scrub: 1 }
+    });
+    const s = SplitText.create('.cta__line', { type: 'chars', charsClass: 'char' });
+    gsap.from(s.chars, {
+      yPercent: 120, stagger: 0.03, ease: E.out,
+      scrollTrigger: { trigger: '.cta__title', start: 'top 92%', end: 'top 42%', scrub: 1 }
+    });
+    gsap.from(['.cta__lede', '.cta__actions', '.cta__info > div'], {
+      y: 50, autoAlpha: 0, stagger: 0.07, ease: E.out,
+      scrollTrigger: { trigger: '.cta__lede', start: 'top 98%', end: 'top 72%', scrub: 1 }
+    });
+  }
+
+  function footer() {
+    const s = SplitText.create('.footer__mark', { type: 'chars', mask: 'chars', charsClass: 'char' });
+    gsap.from(s.chars, {
+      yPercent: 102, stagger: { each: 0.05, from: 'center' }, ease: E.out,
+      scrollTrigger: { trigger: '.footer__mark', start: 'top 100%', end: 'bottom 98%', scrub: 1 }
+    });
+    gsap.from('.footer__inner', {
+      yPercent: -18, ease: 'power1.out',
+      scrollTrigger: { trigger: '.footer', start: 'top bottom', end: 'bottom bottom', scrub: true }
+    });
+  }
+
+  /* ===================================================== REDUCED MOTION */
+  function calmReveals() {
+    $$('[data-lines], [data-words], [data-reveal], .review, .service, .work-card, .step, .cta__title').forEach(el => {
+      gsap.from(el, { autoAlpha: 0, duration: 1.2, ease: 'power2.out', scrollTrigger: { trigger: el, start: 'top 92%', once: true } });
+    });
+  }
+
+  /* =================================================== PER-FRAME SYSTEMS */
+  // Velocity marquee + badge spin + scroll-linked theme stage + header theme,
+  // all driven from one ticker that reads real DOM positions (pins included).
+  function frameSystems() {
+    const header = $('.header');
+    // pinned sections get wrapped in a .pin-spacer, so don't rely on direct children of <main>
+    const themeSecs = $$('main section[data-theme], footer[data-theme]');
+    const stage = $('.stage');
+    const bgSecs = $$('[data-bg]');
+    let prevBg = bgSecs[0].dataset.bg;
+    stage.style.backgroundColor = `var(--${prevBg})`;
+    const layers = [];
+    bgSecs.slice(1).forEach(sec => {
+      const bg = sec.dataset.bg;
+      if (bg === prevBg) return;
+      prevBg = bg;
+      const el = document.createElement('div');
+      el.className = 'stage__layer';
+      el.style.backgroundColor = `var(--${bg})`;
+      stage.appendChild(el);
+      layers.push({ sec, el, o: -1 });
+    });
+
+    const bands = reduce ? [] : $$('.marquee__band').map(band => {
+      const track = $('.marquee__track', band), group = $('.marquee__group', track);
+      const m = {
+        band, track, group, x: 0, last: 1, visible: true, w: group.offsetWidth,
+        base: parseFloat(band.dataset.speed || 1), dir: parseFloat(band.dataset.dir || 1),
+        setX: gsap.quickSetter(track, 'x', 'px'),
+        skew: gsap.quickTo(track, 'skewX', { duration: 0.6, ease: 'power3.out' })
+      };
+      ScrollTrigger.create({ trigger: band, start: 'top bottom', end: 'bottom top', onToggle: s => { m.visible = s.isActive; } });
+      return m;
+    });
+    const badgeSvg = $('.badge svg');
+    const setBadge = badgeSvg && !reduce ? gsap.quickSetter(badgeSvg, 'rotation', 'deg') : null;
+
+    let dirty = true, lastY = getScroll(), vel = 0, rot = 0;
+    ScrollTrigger.addEventListener('refresh', () => { dirty = true; bands.forEach(m => { m.w = m.group.offsetWidth; }); });
+    addEventListener('resize', () => { dirty = true; });
+
+    gsap.ticker.add((time, dt) => {
+      const y = getScroll();
+      const f = Math.min(dt, 64) / 16.667;
+      const moved = y !== lastY;
+      vel += ((y - lastY) / Math.max(f, 0.25) - vel) * 0.18;
+      lastY = y;
+      if (Math.abs(vel) < 0.01) vel = 0;
+      const dir = vel < -0.1 ? -1 : vel > 0.1 ? 1 : 0;
+
+      for (const m of bands) {
+        if (!m.visible) continue;
+        if (dir) m.last = dir;
+        const speed = (m.base + Math.min(Math.abs(vel) * 0.45, 32)) * m.dir * m.last;
+        m.x -= speed * f;
+        if (m.x <= -m.w) m.x += m.w;
+        else if (m.x > 0) m.x -= m.w;
+        m.setX(m.x);
+        m.skew(gsap.utils.clamp(-16, 16, -vel * 0.4));
+      }
+      if (setBadge) { rot += (0.2 + Math.min(Math.abs(vel) * 0.35, 18)) * (dir || 1) * f; setBadge(rot); }
+
+      if (!moved && !dirty) return;
+      dirty = false;
+      const vh = innerHeight;
+      for (const l of layers) {
+        const top = l.sec.getBoundingClientRect().top;
+        let p = (vh * 0.85 - top) / (vh * 0.55);
+        p = p < 0 ? 0 : p > 1 ? 1 : p;
+        p = p * p * (3 - 2 * p); // smoothstep: eases the colour shift in and out
+        if (Math.abs(p - l.o) > 0.002) { l.el.style.opacity = p.toFixed(3); l.o = p; }
+      }
+      for (const s of themeSecs) {
+        const r = s.getBoundingClientRect();
+        if (r.top <= 44 && r.bottom > 44) {
+          const t = s.dataset.theme || 'ink';
+          if (header.dataset.theme !== t) header.dataset.theme = t;
+          break;
+        }
+      }
+    });
+  }
+
+  /* =============================================================== UI */
+  function headerHide() {
+    const header = $('.header');
+    ScrollTrigger.create({
+      start: 0, end: 'max',
+      onUpdate: self => {
+        if (html.classList.contains('menu-open')) return;
+        const y = self.scroll();
+        header.classList.toggle('is-scrolled', y > innerHeight * 0.4);
+        header.classList.toggle('is-hidden', self.direction === 1 && y > innerHeight * 0.8);
+      }
+    });
+  }
+
+  function cursor() {
+    if (!fine || reduce) return;
+    html.classList.add('has-cursor');
+    const c = $('.cursor'), dot = $('.cursor__dot'), ring = $('.cursor__ring'), label = $('.cursor__label');
+    gsap.set(label, { xPercent: -50, yPercent: -50 });
+    const q = (el, p, d) => gsap.quickTo(el, p, { duration: d, ease: 'power3.out' });
+    const dx = q(dot, 'x', 0.12), dy = q(dot, 'y', 0.12);
+    const rx = q(ring, 'x', 0.5), ry = q(ring, 'y', 0.5);
+    const lx = q(label, 'x', 0.5), ly = q(label, 'y', 0.5);
+    let shown = false, state = '';
+    addEventListener('pointermove', e => {
+      if (e.pointerType !== 'mouse') return;
+      if (!shown) {
+        shown = true;
+        gsap.set([dot, ring, label], { x: e.clientX, y: e.clientY });
+        gsap.to(c, { autoAlpha: 1, duration: 0.4 });
+      }
+      dx(e.clientX); dy(e.clientY); rx(e.clientX); ry(e.clientY); lx(e.clientX); ly(e.clientY);
+    }, { passive: true });
+    document.documentElement.addEventListener('mouseleave', () => { shown = false; gsap.to(c, { autoAlpha: 0, duration: 0.3 }); });
+    const set = target => {
+      const labelled = target && target.closest && target.closest('[data-cursor]');
+      const interactive = target && target.closest && target.closest('a, button, summary, [role="button"]');
+      const next = labelled ? 'label:' + labelled.dataset.cursor : interactive ? 'link' : '';
+      if (next === state) return;
+      state = next;
+      if (labelled) {
+        label.textContent = labelled.dataset.cursor;
+        c.classList.add('is-label');
+        gsap.to(ring, { scale: 2.1, duration: 0.6, ease: E.out });
+        gsap.to(dot, { scale: 0, duration: 0.3 });
+      } else if (interactive) {
+        c.classList.remove('is-label');
+        gsap.to(ring, { scale: 1.6, duration: 0.6, ease: E.out });
+        gsap.to(dot, { scale: 0, duration: 0.3 });
+      } else {
+        c.classList.remove('is-label');
+        gsap.to(ring, { scale: 1, duration: 0.6, ease: E.out });
+        gsap.to(dot, { scale: 1, duration: 0.3 });
+      }
+    };
+    document.addEventListener('pointerover', e => set(e.target));
+    addEventListener('pointerdown', () => gsap.to(ring, { scale: '*=0.8', duration: 0.2, ease: 'power2.out' }));
+    addEventListener('pointerup', () => { const s = state; state = '__'; set(document.elementFromPoint(gsap.getProperty(ring, 'x'), gsap.getProperty(ring, 'y'))); if (state === '__') state = s; });
+  }
+
+  function magnetic() {
+    if (!fine || reduce) return;
+    $$('.magnetic').forEach(el => {
+      const xTo = gsap.quickTo(el, 'x', { duration: 1, ease: 'elastic.out(1, 0.35)' });
+      const yTo = gsap.quickTo(el, 'y', { duration: 1, ease: 'elastic.out(1, 0.35)' });
+      let r = null;
+      el.addEventListener('pointerenter', () => { r = el.getBoundingClientRect(); });
+      el.addEventListener('pointermove', e => {
+        if (!r) r = el.getBoundingClientRect();
+        xTo((e.clientX - r.left - r.width / 2) * 0.3);
+        yTo((e.clientY - r.top - r.height / 2) * 0.4);
+      });
+      el.addEventListener('pointerleave', () => { xTo(0); yTo(0); r = null; });
+    });
+  }
+
+  /* ------------------------------------------------------------ Menu */
+  const menuBtn = $('.menu-btn'), menu = $('#menu'), menuLabel = $('.menu-btn__label');
+  const inertTargets = [$('main'), $('.footer')];
+  let menuOpen = false;
+  function openMenu() {
+    menuOpen = true;
+    menu.hidden = false;
+    html.classList.add('menu-open');
+    menuBtn.setAttribute('aria-expanded', 'true');
+    menuLabel.textContent = 'Close';
+    inertTargets.forEach(t => { t.inert = true; });
+    if (lenis) lenis.stop();
+    if (!reduce) {
+      gsap.fromTo(menu, { clipPath: 'inset(0% 0% 100% 0%)' }, { clipPath: 'inset(0% 0% 0% 0%)', duration: 0.9, ease: E.inOut });
+      gsap.fromTo($$('.menu__list a', menu), { yPercent: 110 }, { yPercent: 0, duration: 1, stagger: 0.06, ease: E.out, delay: 0.3 });
+    }
+    setTimeout(() => $('.menu__list a', menu).focus({ preventScroll: true }), reduce ? 0 : 400);
+  }
+  function closeMenu(cb) {
+    if (!menuOpen) { if (cb) cb(); return; }
+    menuOpen = false;
+    menuBtn.setAttribute('aria-expanded', 'false');
+    menuLabel.textContent = 'Menu';
+    inertTargets.forEach(t => { t.inert = false; });
+    const done = () => { menu.hidden = true; html.classList.remove('menu-open'); if (lenis) lenis.start(); if (cb) cb(); };
+    if (reduce) { done(); return; }
+    gsap.to(menu, { clipPath: 'inset(0% 0% 100% 0%)', duration: 0.7, ease: E.inOut, onComplete: done });
+  }
+  menuBtn.addEventListener('click', () => (menuOpen ? closeMenu() : openMenu()));
+  document.addEventListener('keydown', e => { if (e.key === 'Escape' && menuOpen) { closeMenu(); menuBtn.focus(); } });
+
+  /* ---------------------------------------------------------- Anchors */
+  const easeInOutQuint = t => (t < 0.5 ? 16 * t ** 5 : 1 - Math.pow(-2 * t + 2, 5) / 2);
+  document.addEventListener('click', e => {
+    const a = e.target.closest('a[href^="#"]');
+    if (!a) return;
+    const id = a.getAttribute('href');
+    if (id.length < 2) return;
+    const target = document.querySelector(id);
+    if (!target) return;
+    e.preventDefault();
+    closeMenu(() => {
+      if (lenis) lenis.scrollTo(target, { duration: 1.6, easing: easeInOutQuint });
+      else target.scrollIntoView({ behavior: reduce ? 'auto' : 'smooth' });
+      if (!target.hasAttribute('tabindex')) target.setAttribute('tabindex', '-1');
+      target.focus({ preventScroll: true });
+    });
+  });
+  $('[data-scroll-top]').addEventListener('click', () => {
+    if (lenis) lenis.scrollTo(0, { duration: 2, easing: easeInOutQuint });
+    else window.scrollTo({ top: 0, behavior: reduce ? 'auto' : 'smooth' });
+    $('#main').focus({ preventScroll: true });
+  });
+
+  /* ============================================================== BUILD */
+  function build() {
+    const mm = gsap.matchMedia();
+    mm.add({ desktop: '(min-width: 900px)', mobile: '(max-width: 899px)', rm: '(prefers-reduced-motion: reduce)' }, ctx => {
+      const { desktop, rm } = ctx.conditions;
+      if (rm) { calmReveals(); return; }
+      const bag = [];
+      heroScroll(desktop);
+      lineReveals();
+      wordScrub();
+      imageReveals();
+      parallax(desktop);
+      counters();
+      services(desktop, bag);
+      const undoProcess = processPin();
+      work(desktop);
+      reviews();
+      cta();
+      footer();
+      return () => { bag.forEach(fn => fn()); undoProcess(); };
+    });
+    frameSystems();
+    headerHide();
+    cursor();
+    magnetic();
+    ScrollTrigger.sort();
+    ScrollTrigger.refresh();
+  }
+
+  /* ============================================================= LOADER */
+  const digits = $$('.loader__digit'), fill = $('.loader__fill'), counter = { v: 0 };
+  const renderCount = () => {
+    const s = String(Math.round(counter.v)).padStart(3, '0');
+    digits.forEach((d, i) => { if (d.textContent !== s[i]) d.textContent = s[i]; });
+    gsap.set(fill, { scaleX: counter.v / 100 });
+  };
+  const firstRun = gsap.to(counter, { v: 86, duration: reduce ? 0.3 : 1.6, ease: 'power2.out', onUpdate: renderCount });
+  const wait = ms => new Promise(r => setTimeout(r, ms));
+  const heroImg = $('.hero__img');
+  const imgReady = heroImg.complete ? Promise.resolve() : new Promise(r => { heroImg.addEventListener('load', r, { once: true }); heroImg.addEventListener('error', r, { once: true }); });
+  const fontsReady = document.fonts ? document.fonts.ready : Promise.resolve();
+
+  let finished = false;
+  const finish = () => {
+    if (finished) return;
+    finished = true;
+    if (loader && loader.isConnected) loader.remove();
+    if (lenis) lenis.start();
+  };
+  setTimeout(finish, 9000); // failsafe: never trap the visitor behind the loader
+
+  function exitLoader() {
+    if (reduce) {
+      gsap.to(loader, { autoAlpha: 0, duration: 0.5, ease: 'power2.out', onComplete: finish });
+      playHero();
+      return;
+    }
+    gsap.timeline({ onComplete: finish })
+      .to('.loader__content > *', { yPercent: -40, autoAlpha: 0, duration: 0.6, ease: E.in, stagger: 0.06 })
+      .to('.loader__panel--top', { yPercent: -100, duration: 1.25, ease: E.inOut }, '-=0.2')
+      .to('.loader__panel--bot', { yPercent: 100, duration: 1.25, ease: E.inOut }, '<')
+      .add(() => { playHero(); }, '<0.2');
+  }
+
+  Promise.race([Promise.all([fontsReady, imgReady, wait(reduce ? 300 : 1500)]), wait(5000)]).then(() => {
+    try {
+      prepHero();
+      build();
+    } catch (err) {
+      console.error(err);
+      html.classList.remove('js', 'motion-ok');
+      gsap.set(['.header', '[data-hero-fade]', '.hero__reveal', '.hero__img', '.badge'], { clearProps: 'all' });
+      if (heroSplit) heroSplit.revert();
+      finish();
+      return;
+    }
+    firstRun.kill();
+    gsap.to(counter, { v: 100, duration: reduce ? 0.2 : 0.6, ease: 'power3.inOut', onUpdate: renderCount, onComplete: exitLoader });
+  });
+})();
+</script>
+</body>
+</html>
