@@ -16,10 +16,9 @@ MAX_BYTES = 2_500_000
 
 PIXEL = "data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw=="
 COPY_SCRIPT = (
-    "<script>document.addEventListener('DOMContentLoaded',function(){"
-    "document.querySelectorAll('img[data-dup]').forEach(function(d){"
+    "<script>document.querySelectorAll('img[data-dup]').forEach(function(d){"
     "var s=document.querySelector('img[data-img=\"'+d.getAttribute('data-dup')+'\"]');"
-    "if(s)d.src=s.src;});});</script>\n"
+    "if(s)d.src=s.src;});</script>\n"
 )
 
 IMG_TAG = re.compile(r"<img\b[^>]*>", re.I | re.S)
@@ -71,6 +70,8 @@ def inline_images(html: str, base_dir: Path) -> str:
     if seen:
         if not script:
             raise BuildError("no <script> after <body> to insert the image copy script before")
+        if re.search(r"<img\b", out[script.start():], re.I):
+            raise BuildError("an <img> appears after the first body <script>; the synchronous copy would miss it")
         out = out[: script.start()] + COPY_SCRIPT + out[script.start():]
     return out
 

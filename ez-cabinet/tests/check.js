@@ -77,16 +77,39 @@ async function scrollThrough(page) {
   await sleep(250);
 }
 
-/** Messages for every pair of rendered, visible elements whose rects intersect by more than 2px. */
+/**
+ * Messages for every pair of rendered, visible elements whose rects intersect by more than 2px.
+ * Visible means: the product of opacity up the ancestor chain is > 0.05, no ancestor is
+ * display:none or visibility:hidden, and the rect still has area after clipping by every
+ * ancestor whose overflow is not visible. clip-path on ancestors is NOT considered.
+ */
 async function overlaps(page, selectors) {
   return page.evaluate(sels => {
+    const effectiveRect = el => {
+      let r = el.getBoundingClientRect();
+      if (r.width === 0 || r.height === 0) return null;
+      let opacity = 1;
+      for (let n = el; n && n.nodeType === 1; n = n.parentElement) {
+        const cs = getComputedStyle(n);
+        if (cs.display === 'none' || cs.visibility === 'hidden') return null;
+        opacity *= parseFloat(cs.opacity);
+        if (opacity <= 0.05) return null;
+        if (n !== el && (cs.overflowX !== 'visible' || cs.overflowY !== 'visible')) {
+          const c = n.getBoundingClientRect();
+          const left = cs.overflowX !== 'visible' ? Math.max(r.left, c.left) : r.left;
+          const right = cs.overflowX !== 'visible' ? Math.min(r.right, c.right) : r.right;
+          const top = cs.overflowY !== 'visible' ? Math.max(r.top, c.top) : r.top;
+          const bottom = cs.overflowY !== 'visible' ? Math.min(r.bottom, c.bottom) : r.bottom;
+          if (right <= left || bottom <= top) return null;
+          r = { left, right, top, bottom };
+        }
+      }
+      return r;
+    };
     const items = [];
     sels.forEach(sel => document.querySelectorAll(sel).forEach((el, i) => {
-      const cs = getComputedStyle(el);
-      const r = el.getBoundingClientRect();
-      if (parseFloat(cs.opacity) <= 0.05 || cs.visibility !== 'visible' || cs.display === 'none') return;
-      if (r.width === 0 || r.height === 0) return;
-      items.push({ el, r, name: `${sel}[${i}]` });
+      const r = effectiveRect(el);
+      if (r) items.push({ el, r, name: `${sel}[${i}]` });
     }));
     const out = [];
     for (let a = 0; a < items.length; a++) {
@@ -117,11 +140,25 @@ async function visibleAt(page, selector) {
 
 // Images with no layout box (display:none, e.g. the desktop-only pinned process shots on mobile) are
 // lazy and never fetched by the browser, so they are exempt; every rendered image must be loaded.
+// Dedupe (dist): a data-dup img must not still show the 1x1 placeholder gif and must carry the same
+// src as its data-img twin.
 async function imageFailures(page) {
-  return page.evaluate(() => Array.from(document.images)
-    .filter(i => i.getClientRects().length > 0)
-    .filter(i => !(i.complete && i.naturalWidth > 0))
-    .map(i => `image not loaded: ${(i.currentSrc || i.src).slice(0, 80)} (${i.getAttribute('data-img') || i.getAttribute('data-dup') || 'no data attr'})`));
+  return page.evaluate(() => {
+    const out = [];
+    const label = i => `${(i.currentSrc || i.src).slice(0, 60)} (${i.getAttribute('data-img') || i.getAttribute('data-dup') || 'no data attr'})`;
+    for (const i of document.images) {
+      const dup = i.getAttribute('data-dup');
+      if (dup) {
+        const twin = document.querySelector(`img[data-img="${dup}"]`);
+        if (!twin) out.push(`dedupe: no img[data-img="${dup}"] for a duplicate`);
+        else if (i.src !== twin.src) out.push(`dedupe: duplicate src differs from original: ${label(i)}`);
+        if (i.src.startsWith('data:image/gif')) out.push(`dedupe: still the placeholder gif: ${label(i)}`);
+      }
+      if (i.getClientRects().length === 0) continue;
+      if (!(i.complete && i.naturalWidth > 1)) out.push(`image not loaded: ${label(i)}`);
+    }
+    return out;
+  });
 }
 
 const CHECKS = {

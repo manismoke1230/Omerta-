@@ -39,7 +39,9 @@ class BuildTests(unittest.TestCase):
         self.assertEqual(out.count(b64), 1)
         self.assertIn('data-dup="a.webp"', out)
         self.assertIn('data-img="a.webp"', out)
-        self.assertIn("data-dup", out.split("<script>")[1])
+        script = out.split("<script>")[1]
+        self.assertIn("data-dup", script)
+        self.assertNotIn("DOMContentLoaded", script)
         self.assertLess(out.index("img[data-img"), out.index("<script>1</script>"))
 
     def test_rejects_external_image(self):
@@ -55,6 +57,12 @@ class BuildTests(unittest.TestCase):
                 src = make_site(sub, f'<img src="img/a.webp" {attr}="img/a.webp 1x">')
                 with self.assertRaises(build.BuildError):
                     build.inline_images(src.read_text(), sub)
+
+    def test_rejects_img_after_first_body_script(self):
+        src = make_site(self.tmp, '<img src="img/a.webp">')
+        html = src.read_text().replace("</body>", '<img src="img/a.webp"></body>')
+        with self.assertRaises(build.BuildError):
+            build.inline_images(html, src.parent)
 
     def test_rejects_external_css_url(self):
         with self.assertRaises(build.BuildError):
