@@ -207,8 +207,12 @@ const CHECKS = {
         labels: Array.from(document.querySelectorAll('.label')).map(e => e.textContent.trim()).filter(t => /^\(\d\d\)/.test(t)).map(t => t.slice(0, 4)),
         assembly: !!document.querySelector('#assembly'),
         figs: Array.from(document.querySelectorAll('.fig__no')).map(e => getComputedStyle(e, '::before').content),
-        incs: Array.from(document.querySelectorAll('.fig__no')).map(e => getComputedStyle(e.parentElement).counterIncrement),
-        reset: getComputedStyle(document.querySelector('main')).counterReset,
+        resets: Array.from(document.querySelectorAll('*')).filter(e => /\bfig\b/.test(getComputedStyle(e).counterReset)).map(e => `${e.tagName.toLowerCase()}:${getComputedStyle(e).counterReset}`),
+        incs: Array.from(document.querySelectorAll('*')).filter(e => /\bfig\b/.test(getComputedStyle(e).counterIncrement)).map(e => `${e.tagName.toLowerCase()}.${e.className}:${getComputedStyle(e).counterIncrement}`),
+        nos: document.querySelectorAll('.fig__no').length,
+        figs2: document.querySelectorAll('.fig').length,
+        misplaced: Array.from(document.querySelectorAll('.fig__no')).filter(e => e.closest('.fig') !== e.parentElement).length,
+        badInc: Array.from(document.querySelectorAll('.fig, .fig__no')).filter(e => getComputedStyle(e).counterIncrement !== (e.matches('.fig') ? 'fig 1' : 'none')).length,
         mono: getComputedStyle(document.querySelector('.label')).fontFamily,
       }));
       const want = d.assembly ? ['(01)', '(02)', '(03)', '(04)', '(05)', '(06)', '(07)', '(08)'] : ['(01)', '(03)', '(04)', '(05)', '(06)', '(07)', '(08)'];
@@ -220,7 +224,12 @@ const CHECKS = {
         if (/^"FIG\. \d\d"$/.test(c)) { if (Number(c.slice(6, 8)) !== i + 1) out.push(`fig__no[${i}] is ${c}, not consecutive from 01`); }
         else if (c !== '"FIG. " counter(fig, decimal-leading-zero)') out.push(`fig__no[${i}] content ${c}`);
       });
-      if (d.incs.some(v => v !== 'fig 1') || d.reset !== 'fig 0') out.push(`counter wiring: reset ${d.reset}, increments ${d.incs.join('|')}`);
+      const total = d.assembly ? 8 : 7;
+      if (d.resets.length !== 1 || d.resets[0] !== 'main:fig 0') out.push(`counter-reset on: ${d.resets.join(', ') || 'nothing'} (want only main:fig 0)`);
+      if (d.misplaced) out.push(`${d.misplaced} .fig__no not a direct child of .fig`);
+      if (d.badInc) out.push(`${d.badInc} elements with wrong counter-increment`);
+      if (d.incs.length !== d.nos || d.nos !== d.figs2) out.push(`counter-increment on ${d.incs.length}, .fig ${d.figs2}, .fig__no ${d.nos}: ${d.incs.join(' | ')}`);
+      if (d.nos !== total) out.push(`${d.nos} figures, expected ${total}`);
       if (!d.mono.includes('JetBrains Mono')) out.push(`.label font-family is ${d.mono}`);
       const src = fs.readFileSync(path.join(ROOT, 'src', 'index.html'), 'utf8');
       const eases = src.match(/ease:\s*['"](power|expo|sine|circ|back|elastic|bounce)[^'"]*['"]/g) || [];
