@@ -36,6 +36,7 @@
   - Rating 4.8 from 29 reviews.
   - Stats 46, 4.8, 93%, 7 (days a week).
   - All review text, FAQ answers and Thumbtack links.
+- **Owner's name:** Elab (the user's correction, replacing v1's "Elam"). The intro sign-off reads "— Elab, owner & lead installer".
 - **Copy:** no copying of madegood.space wording or assets, and no furniture-brand instruction-manual mimicry.
 - **Image files:** named `tt-<thumbtackId>.webp` and `un-<unsplashId>.webp`. Blueprint variants are `<name>.bp.webp`. One file per photo, used everywhere it appears. No `srcset`, no `data-src`, no `<link rel=preload as=image>`.
 - **Section order and labels:**

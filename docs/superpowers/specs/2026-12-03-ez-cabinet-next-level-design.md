@@ -4,7 +4,7 @@ Date: 2026-12-03 · Status: design calls made by Claude (the user asked for the 
 
 ## Intent
 
-v1 (`ez-cabinet/index.html`, commit 9332b05) is a bold, cinematic single-file site for EZ Cabinet Assembly & Installation (Reynoldsburg, OH; owner and lead installer Elam). The user opened it on their phone in the Claude app and reported two bugs:
+v1 (`ez-cabinet/index.html`, commit 9332b05) is a bold, cinematic single-file site for EZ Cabinet Assembly & Installation (Reynoldsburg, OH; owner and lead installer Elab). The user opened it on their phone in the Claude app and reported two bugs:
 
 1. **No photos loaded.** Confirmed root cause: the app's viewer enforces `img-src 'self' data: blob:` and `style-src 'self' 'unsafe-inline' https://fonts.googleapis.com`. Every Unsplash and Thumbtack image is blocked (23 of 23), and so is the Fontshare stylesheet (Satoshi). Scripts from `cdn.jsdelivr.net` and Google Fonts are allowed. `data:` and `blob:` image URLs load.
 2. **The process captions overlap on mobile.** Confirmed root cause: the four `.process__shot` figures are stacked absolutely and have no background. At step 04 all are revealed. With the images blocked they are transparent, so all four `figcaption`s show at once. Also, the outgoing image's `yPercent:-10` moves a broken-image border into view. Separately, at 1200×800 desktop the giant "01" counter collides with the step title "SEND IT OVER".
