@@ -686,13 +686,26 @@ const CHECKS = {
         if (r.start !== null && Math.abs(r.y - r.start) > 4) out.push(`${href}: landed at ${Math.round(r.y)}, its pin starts at ${Math.round(r.start)}`);
       }
       if (!viewport.mobile) {
-        // the longer nav must still fit on one line beside the brand and the CTA at 1024 wide
-        await page.setViewportSize({ width: 1024, height: 768 });
-        await page.evaluate(() => window.scrollTo(0, 0));
-        await sleep(1200);
-        (await overlaps(page, ['.brand', '.nav a', '.header__cta'])).forEach(m => out.push(`header @1024: ${m}`));
-        const wrap = await page.$$eval('.nav a', as => as.filter(a => a.getClientRects().length > 1 || a.getBoundingClientRect().height > parseFloat(getComputedStyle(a).fontSize) * 2).map(a => a.textContent));
-        if (wrap.length) out.push(`header @1024: nav links wrap: ${wrap.join(', ')}`);
+        // the longer nav must still fit on one line beside the brand and the CTA down to the 900 px breakpoint,
+        // with a clear gap before the quote button
+        for (const [w, h] of [[900, 700], [960, 700], [1024, 768]]) {
+          const at = `header @${w}x${h}`;
+          await page.setViewportSize({ width: w, height: h });
+          await page.evaluate(() => window.scrollTo(0, 0));
+          await sleep(1200);
+          (await overlaps(page, ['.brand', '.nav a', '.header__cta'])).forEach(m => out.push(`${at}: ${m}`));
+          const nav = await page.evaluate(() => {
+            const as = Array.from(document.querySelectorAll('.nav a'));
+            return {
+              wrap: as.filter(a => a.getClientRects().length > 1 || a.getBoundingClientRect().height > parseFloat(getComputedStyle(a).fontSize) * 2).map(a => a.textContent),
+              rows: new Set(as.map(a => Math.round(a.getBoundingClientRect().top))).size,
+              gap: document.querySelector('.header__cta').getBoundingClientRect().left - as[as.length - 1].getBoundingClientRect().right
+            };
+          });
+          if (nav.wrap.length) out.push(`${at}: nav links wrap: ${nav.wrap.join(', ')}`);
+          if (nav.rows > 1) out.push(`${at}: nav links on ${nav.rows} rows`);
+          if (!(nav.gap >= 16)) out.push(`${at}: last nav link ends ${nav.gap.toFixed(1)}px from the quote button, expected >= 16`);
+        }
       }
       return out;
     },

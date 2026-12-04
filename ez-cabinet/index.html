@@ -564,6 +564,11 @@ figcaption{display:flex;justify-content:space-between;gap:1rem;margin-top:.85rem
 /* ==========================================================================
    Responsive
    ========================================================================== */
+/* narrow desktops: tighter nav spacing, so all six links fit between the brand and the quote button */
+@media (max-width:1023px){
+  .nav{gap:1rem;letter-spacing:.1em}
+}
+
 @media (max-width:899px){
   .grid{grid-template-columns:repeat(6,minmax(0,1fr))}
   .nav,.header__cta{display:none}
