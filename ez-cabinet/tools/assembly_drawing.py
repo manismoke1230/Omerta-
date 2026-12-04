@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 """Generate the exploded sideboard line drawing for the "Scroll to build it" section.
 
-Run: python3 ez-cabinet/tools/assembly_drawing.py   (then rebuild with build.py)
+Run: python3 ez-cabinet/tools/assembly_drawing.py   (then rebuild with build.py; needs numpy)
 Rewrites, in ez-cabinet/src/index.html, the SVG between <!-- assembly-svg:start/end --> and the JS data
-between // assembly-data:start/end.
+between // assembly-data:start/end. With --print it prints both instead of writing.
 
 The sideboard (60" W x 32" H x 18" D, two arched doors, a shelf, a plinth, no drawer) is modelled as boxes and
 small prisms in inches and drawn in an elevation oblique: the front face is true shape, so the arches stay
