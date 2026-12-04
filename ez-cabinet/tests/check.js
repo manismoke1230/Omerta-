@@ -173,6 +173,43 @@ const hasPin = (page, sel) => page.evaluate(s => {
   return !!(window.ScrollTrigger && ScrollTrigger.getAll().some(t => t.pin && t.trigger === el));
 }, sel);
 
+const ASSEMBLY_PARTS = ['side-l', 'side-r', 'top', 'bottom', 'back', 'shelf', 'plinth', 'door-l', 'door-r', 'hinges', 'cams', 'pulls'];
+// only the visible step caption: hidden ones carry visibility:hidden (autoAlpha), as in the process pin
+const ASSEMBLY_SELS = ['.assembly .label', '#assembly-title', '.assembly__cue', '.assembly__count',
+  '.assembly__step:not([style*="visibility: hidden"])', '.assembly__stage'];
+
+/** Each .part's own translation in SVG units: its CTM against its parent's (getCTM includes GSAP's transform). */
+const partOffsets = page => page.evaluate(() => Array.from(document.querySelectorAll('#assembly .part')).map(p => {
+  const m = p.parentNode.getCTM().inverse().multiply(p.getCTM());
+  return { part: p.dataset.part, d: Math.hypot(m.e, m.f), skew: Math.abs(m.a - 1) + Math.abs(m.d - 1) + Math.abs(m.b) + Math.abs(m.c) };
+}));
+const notHome = offs => offs.filter(o => o.d > 0.5 || o.skew > 0.001).map(o => `${o.part} (${o.d.toFixed(1)} units)`);
+
+/** The assembled static drawing: no offsets, strokes drawn, callouts shown, photo visible below it. */
+async function assemblyStatic(page, tag) {
+  const out = [];
+  const off = notHome(await partOffsets(page));
+  if (off.length) out.push(`${tag}: parts not assembled: ${off.join(', ')}`);
+  const st = await page.evaluate(() => {
+    const svg = document.querySelector('.assembly__svg');
+    const op = el => { let o = 1; for (let n = el; n && n.nodeType === 1; n = n.parentElement) o *= parseFloat(getComputedStyle(n).opacity); return o; };
+    return {
+      undrawn: Array.from(svg.querySelectorAll('[pathLength]')).filter(s => parseFloat(getComputedStyle(s).strokeDashoffset) > 0.001).length,
+      faded: Array.from(svg.querySelectorAll('.callout')).filter(c => op(c) < 0.99).length,
+      svgOp: op(svg),
+    };
+  });
+  if (st.undrawn) out.push(`${tag}: ${st.undrawn} strokes not fully drawn`);
+  if (st.faded) out.push(`${tag}: ${st.faded} callouts not fully visible`);
+  if (st.svgOp < 0.99) out.push(`${tag}: drawing opacity ${st.svgOp.toFixed(2)}`);
+  await page.evaluate(() => document.querySelector('.assembly__photo img').scrollIntoView({ block: 'center' }));
+  await sleep(700);
+  if (!(await visibleAt(page, '.assembly__photo img'))) out.push(`${tag}: photo not visible below the drawing`);
+  const below = await page.evaluate(() => document.querySelector('.assembly__photo').getBoundingClientRect().top >= document.querySelector('.assembly__svg').getBoundingClientRect().bottom - 1);
+  if (!below) out.push(`${tag}: photo is not below the drawing`);
+  return out;
+}
+
 const CHECKS = {
   hosts: {
     viewports: ALL,
@@ -205,7 +242,6 @@ const CHECKS = {
       const out = [];
       const d = await ctx.page.evaluate(() => ({
         labels: Array.from(document.querySelectorAll('.label')).map(e => e.textContent.trim()).filter(t => /^\(\d\d\)/.test(t)).map(t => t.slice(0, 4)),
-        assembly: !!document.querySelector('#assembly'),
         figs: Array.from(document.querySelectorAll('.fig__no')).map(e => getComputedStyle(e, '::before').content),
         resets: Array.from(document.querySelectorAll('*')).filter(e => /\bfig\b/.test(getComputedStyle(e).counterReset)).map(e => `${e.tagName.toLowerCase()}:${getComputedStyle(e).counterReset}`),
         incs: Array.from(document.querySelectorAll('*')).filter(e => /\bfig\b/.test(getComputedStyle(e).counterIncrement)).map(e => `${e.tagName.toLowerCase()}.${e.className}:${getComputedStyle(e).counterIncrement}`),
@@ -215,7 +251,7 @@ const CHECKS = {
         badInc: Array.from(document.querySelectorAll('.fig, .fig__no')).filter(e => getComputedStyle(e).counterIncrement !== (e.matches('.fig') ? 'fig 1' : 'none')).length,
         mono: getComputedStyle(document.querySelector('.label')).fontFamily,
       }));
-      const want = d.assembly ? ['(01)', '(02)', '(03)', '(04)', '(05)', '(06)', '(07)', '(08)'] : ['(01)', '(03)', '(04)', '(05)', '(06)', '(07)', '(08)'];
+      const want = ['(01)', '(02)', '(03)', '(04)', '(05)', '(06)', '(07)', '(08)'];
       if (d.labels.join(',') !== want.join(',')) out.push(`section labels ${d.labels.join(',')} != ${want.join(',')}`);
       if (!d.figs.length) out.push('no .fig__no found');
       // Chromium reports a counter() content unresolved, so the digits cannot be read back from computed style;
@@ -224,7 +260,7 @@ const CHECKS = {
         if (/^"FIG\. \d\d"$/.test(c)) { if (Number(c.slice(6, 8)) !== i + 1) out.push(`fig__no[${i}] is ${c}, not consecutive from 01`); }
         else if (c !== '"FIG. " counter(fig, decimal-leading-zero)') out.push(`fig__no[${i}] content ${c}`);
       });
-      const total = d.assembly ? 8 : 7;
+      const total = 8; // 2 intro figures, the assembly photo, 5 work cards
       if (d.resets.length !== 1 || d.resets[0] !== 'main:fig 0') out.push(`counter-reset on: ${d.resets.join(', ') || 'nothing'} (want only main:fig 0)`);
       if (d.misplaced) out.push(`${d.misplaced} .fig__no not a direct child of .fig`);
       if (d.badInc) out.push(`${d.badInc} elements with wrong counter-increment`);
@@ -402,6 +438,145 @@ const CHECKS = {
           if (sh.gap > 1) out.push(`step ${k + 1}: shot ${sh.i} image leaves a ${sh.gap.toFixed(0)}px gap inside its frame`);
         }
         (await overlaps(page, PROCESS_SELS)).forEach(m => out.push(`step ${k + 1}: ${m}`));
+      }
+      return out;
+    },
+  },
+  assembly: {
+    viewports: ALL,
+    run: async ctx => {
+      const { page, viewport } = ctx;
+      const out = [];
+      const d = await page.evaluate(() => {
+        const svg = document.querySelector('#assembly .assembly__svg');
+        if (!svg) return null;
+        const t = svg.querySelector(':scope > title'), desc = svg.querySelector(':scope > desc');
+        const shapes = Array.from(svg.querySelectorAll('path, line, circle, rect, ellipse, polyline, polygon'));
+        return {
+          role: svg.getAttribute('role'), title: t ? t.textContent.trim() : '', desc: desc ? desc.textContent.trim() : '',
+          labelled: svg.getAttribute('aria-labelledby'),
+          shapes: shapes.length,
+          noLen: shapes.filter(s => s.getAttribute('pathLength') !== '1').length,
+          filled: shapes.filter(s => getComputedStyle(s).fill !== 'none').length,
+          parts: Array.from(svg.querySelectorAll('.part')).map(p => p.dataset.part),
+          callouts: Array.from(svg.querySelectorAll('.callout[data-for]')).map(c => c.dataset.for),
+          letters: Array.from(svg.querySelectorAll('.callout text')).map(t => t.textContent.trim()).sort().join(''),
+          dims: Array.from(svg.querySelectorAll('.dim text')).map(t => t.textContent.trim()),
+          steps: document.querySelectorAll('.assembly__step').length,
+        };
+      });
+      if (!d) return ['no #assembly .assembly__svg'];
+      if (d.role !== 'img') out.push(`svg role is ${d.role}`);
+      if (!d.title || !d.desc || d.labelled !== 'asm-t asm-d') out.push('svg needs a <title>, a <desc> and aria-labelledby="asm-t asm-d"');
+      if (!d.shapes || d.noLen) out.push(`${d.noLen} of ${d.shapes} stroked shapes lack pathLength="1"`);
+      if (d.filled) out.push(`${d.filled} shapes have a fill`);
+      const missing = ASSEMBLY_PARTS.filter(p => !d.parts.includes(p));
+      if (missing.length) out.push(`missing parts: ${missing.join(', ')}`);
+      if (d.letters !== 'ABCDEFGHIJKL') out.push(`callout letters ${d.letters}, expected A-L`);
+      const orphan = d.callouts.filter(f => !d.parts.includes(f));
+      if (orphan.length || d.callouts.length !== 12) out.push(`callouts: ${d.callouts.length}, orphans ${orphan.join(',')}`);
+      for (const v of ['60"', '32"', '18"']) if (!d.dims.includes(v)) out.push(`no ${v} dimension (have ${d.dims.join(' ')})`);
+      if (d.steps !== 4) out.push(`${d.steps} step captions`);
+
+      // R2: no pin below 500px tall -> the static assembled layout. Above that a missing pin is a failure.
+      if (viewport.height < 500) {
+        if (await hasPin(page, '.assembly')) out.push('pinned although innerHeight < 500');
+        await page.evaluate(() => document.querySelector('#assembly').scrollIntoView());
+        await sleep(600);
+        (await overlaps(page, ASSEMBLY_SELS)).forEach(m => out.push(`static layout: ${m}`));
+        out.push(...await assemblyStatic(page, 'static layout'));
+        return out;
+      }
+      if (!(await hasPin(page, '.assembly'))) { out.push('no pinned ScrollTrigger for .assembly'); return out; }
+
+      await scrollPin(page, '.assembly', 0.02);
+      const exploded = (await partOffsets(page)).filter(o => o.d >= 40);
+      if (exploded.length < 6) out.push(`p=0.02: only ${exploded.length} parts offset by >= 40 units`);
+      for (const p of [0.15, 0.5, 0.85]) {
+        await scrollPin(page, '.assembly', p);
+        (await overlaps(page, ASSEMBLY_SELS)).forEach(m => out.push(`p=${p}: ${m}`));
+        const vis = await page.evaluate(() => Array.from(document.querySelectorAll('.assembly__step')).filter(s => s.style.visibility !== 'hidden').length);
+        if (vis !== 1) out.push(`p=${p}: ${vis} step captions visible, expected 1`);
+      }
+      await scrollPin(page, '.assembly', 0.999);
+      const off = notHome(await partOffsets(page));
+      if (off.length) out.push(`p=0.999: parts not home: ${off.join(', ')}`);
+      if (!(await visibleAt(page, '.assembly__photo img'))) out.push('p=0.999: photo not visible');
+      const end = await page.evaluate(() => ({
+        count: document.querySelector('.assembly__count').textContent.replace(/\s+/g, ' ').trim(),
+        svgOp: parseFloat(getComputedStyle(document.querySelector('.assembly__svg')).opacity),
+      }));
+      if (end.count !== '04 / 04') out.push(`p=0.999: counter reads "${end.count}"`);
+      if (end.svgOp > 0.2) out.push(`p=0.999: drawing opacity ${end.svgOp}, expected ~0.12`);
+
+      // reduced motion and no-JS: assembled on load (once, at the largest desktop size)
+      if (viewport.name === '1440x900') {
+        const browser = page.context().browser();
+        for (const [tag, opts] of [['reduced motion', { reducedMotion: 'reduce' }], ['no JS', { javaScriptEnabled: false }]]) {
+          const c = await browser.newContext({ viewport: { width: 1440, height: 900 }, ...opts });
+          try {
+            const pg = await c.newPage();
+            await pg.goto(page.url(), { waitUntil: 'load' });
+            await pg.waitForFunction(() => !document.querySelector('.loader') || getComputedStyle(document.querySelector('.loader')).display === 'none', null, { timeout: 15000 }).catch(() => {});
+            await sleep(800);
+            const off2 = notHome(await partOffsets(pg));
+            if (off2.length) out.push(`${tag}: parts not at identity on load: ${off2.join(', ')}`);
+            out.push(...await assemblyStatic(pg, tag));
+          } finally { await c.close(); }
+        }
+      }
+      return out;
+    },
+  },
+  // Header/menu anchors land with the target's label inside the viewport (pinned targets at their pin start),
+  // clicked top to bottom and then back up, so pinned sections are also reached from below.
+  anchors: {
+    viewports: ['1440x900', '390x844'],
+    run: async ctx => {
+      const { page, viewport } = ctx;
+      const out = [];
+      const list = viewport.mobile ? '.menu__list' : '.nav';
+      const hrefs = await page.$$eval(`${list} a[href^="#"]`, as => as.map(a => a.getAttribute('href')));
+      if (!hrefs.includes('#assembly')) out.push(`${list} has no #assembly link`);
+      if (viewport.mobile) {
+        const nums = await page.$$eval('.menu__list a small', s => s.map(e => e.textContent.trim()).join(','));
+        if (nums !== '01,02,03,04,05,06') out.push(`menu numbers ${nums}`);
+      }
+      const order = await page.evaluate(hs => hs.slice().sort((a, b) =>
+        document.querySelector(a).compareDocumentPosition(document.querySelector(b)) & Node.DOCUMENT_POSITION_FOLLOWING ? -1 : 1), hrefs);
+      if (order.join() !== hrefs.join()) out.push(`${list} links not in page order: ${hrefs.join(' ')}`);
+      for (const href of [...hrefs, ...hrefs.slice(0, -1).reverse()]) {
+        // a hidden header (scrolled down) comes back on a small scroll up, as for a visitor
+        await page.evaluate(() => window.scrollBy(0, -2));
+        await sleep(400);
+        try {
+          if (viewport.mobile) {
+            await page.click('.menu-btn', { timeout: 5000 });
+            await sleep(900);
+          }
+          await page.click(`${list} a[href="${href}"]`, { timeout: 5000 });
+        } catch (e) { out.push(`${href}: could not click: ${e.message.split('\n')[0]}`); continue; }
+        await sleep(1500);
+        const r = await page.evaluate(h => {
+          const t = document.querySelector(h);
+          const el = t.querySelector('.label') || t.querySelector('h1, h2');
+          const b = el.getBoundingClientRect();
+          const st = window.ScrollTrigger && ScrollTrigger.getAll().find(s => s.pin && s.trigger === t);
+          return { top: b.top, bottom: b.bottom, left: b.left, right: b.right, vw: innerWidth, vh: innerHeight, y: scrollY, start: st ? st.start : null };
+        }, href);
+        if (!(r.top >= 0 && r.bottom <= r.vh && r.left >= 0 && r.right <= r.vw)) {
+          out.push(`${href}: label at ${r.left.toFixed(0)},${r.top.toFixed(0)}-${r.right.toFixed(0)},${r.bottom.toFixed(0)} is outside the ${r.vw}x${r.vh} viewport`);
+        }
+        if (r.start !== null && Math.abs(r.y - r.start) > 4) out.push(`${href}: landed at ${Math.round(r.y)}, its pin starts at ${Math.round(r.start)}`);
+      }
+      if (!viewport.mobile) {
+        // the longer nav must still fit on one line beside the brand and the CTA at 1024 wide
+        await page.setViewportSize({ width: 1024, height: 768 });
+        await page.evaluate(() => window.scrollTo(0, 0));
+        await sleep(1200);
+        (await overlaps(page, ['.brand', '.nav a', '.header__cta'])).forEach(m => out.push(`header @1024: ${m}`));
+        const wrap = await page.$$eval('.nav a', as => as.filter(a => a.getClientRects().length > 1 || a.getBoundingClientRect().height > parseFloat(getComputedStyle(a).fontSize) * 2).map(a => a.textContent));
+        if (wrap.length) out.push(`header @1024: nav links wrap: ${wrap.join(', ')}`);
       }
       return out;
     },
