@@ -1,0 +1,905 @@
+#!/usr/bin/env node
+/* Playwright check harness for ez-cabinet.
+ *   node ez-cabinet/tests/check.js --target src|dist [--only a,b] [--viewport WxH]
+ * Serves ez-cabinet/ on a random localhost port and runs every check in CHECKS at
+ * each of its viewports. Exits 0 only when everything passes.
+ */
+const http = require('http');
+const fs = require('fs');
+const path = require('path');
+const { chromium } = require('playwright');
+
+const ROOT = path.resolve(__dirname, '..');
+const ALLOWED_HOSTS = ['fonts.googleapis.com', 'fonts.gstatic.com', 'cdn.jsdelivr.net'];
+
+const VIEWPORTS = {
+  '1440x900': { width: 1440, height: 900 },
+  '1200x800': { width: 1200, height: 800 },
+  '1024x768': { width: 1024, height: 768 },
+  '1280x620': { width: 1280, height: 620 },
+  '1200x609': { width: 1200, height: 609 }, // the Claude app viewer's frame
+  '390x844': { width: 390, height: 844, isMobile: true, hasTouch: true },
+  '375x667': { width: 375, height: 667, isMobile: true, hasTouch: true },
+  '844x390': { width: 844, height: 390, isMobile: true, hasTouch: true },
+};
+const ALL = Object.keys(VIEWPORTS);
+
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+
+/* ------------------------------------------------------------- helpers */
+
+/** Scroll to `progress` (0-1) of the pinned ScrollTrigger whose trigger is `sectionSelector`. */
+async function scrollPin(page, sectionSelector, progress) {
+  const ok = await page.evaluate(([sel, p]) => {
+    const el = document.querySelector(sel);
+    const st = window.ScrollTrigger && ScrollTrigger.getAll().find(t => t.pin && t.trigger === el);
+    if (!st) return false;
+    window.scrollTo(0, st.start + (st.end - st.start) * p);
+    return true;
+  }, [sectionSelector, progress]);
+  if (!ok) throw new Error(`no pinned ScrollTrigger for ${sectionSelector}`);
+  await sleep(900);
+}
+
+/** Step down the whole page, then step every horizontal scroller through its scrollLeft. */
+async function scrollThrough(page) {
+  const vh = await page.evaluate(() => innerHeight);
+  const step = Math.round(vh * 0.6);
+  for (let y = 0; ; y += step) {
+    await page.evaluate(v => window.scrollTo(0, v), y);
+    await sleep(250);
+    const done = await page.evaluate(() => scrollY + innerHeight >= document.documentElement.scrollHeight - 2);
+    if (done) break;
+  }
+  const scrollers = await page.evaluate(() => {
+    const found = [];
+    document.querySelectorAll('*').forEach((el, i) => {
+      const ox = getComputedStyle(el).overflowX;
+      if ((ox === 'auto' || ox === 'scroll') && el.scrollWidth > el.clientWidth + 10) {
+        el.setAttribute('data-hscroll', String(i));
+        found.push(i);
+      }
+    });
+    return found;
+  });
+  for (const id of scrollers) {
+    const sel = `[data-hscroll="${id}"]`;
+    const w = await page.evaluate(s => {
+      const el = document.querySelector(s);
+      el.scrollIntoView({ block: 'center' });
+      return [el.clientWidth, el.scrollWidth];
+    }, sel);
+    await sleep(250);
+    for (let x = 0; x < w[1]; x += Math.max(50, Math.round(w[0] * 0.6))) {
+      await page.evaluate(([s, v]) => { document.querySelector(s).scrollLeft = v; }, [sel, x]);
+      await sleep(250);
+    }
+    await page.evaluate(s => { document.querySelector(s).scrollLeft = 0; }, sel);
+  }
+  await sleep(250);
+}
+
+/**
+ * Messages for every pair of rendered, visible elements whose rects intersect by more than 2px.
+ * Visible means: the product of opacity up the ancestor chain is > 0.05, no ancestor is
+ * display:none or visibility:hidden, and the rect still has area after clipping by every
+ * ancestor whose overflow is not visible. clip-path on ancestors is NOT considered.
+ */
+async function overlaps(page, selectors) {
+  return page.evaluate(sels => {
+    const effectiveRect = el => {
+      let r = el.getBoundingClientRect();
+      if (r.width === 0 || r.height === 0) return null;
+      let opacity = 1;
+      for (let n = el; n && n.nodeType === 1; n = n.parentElement) {
+        const cs = getComputedStyle(n);
+        if (cs.display === 'none' || cs.visibility === 'hidden') return null;
+        opacity *= parseFloat(cs.opacity);
+        if (opacity <= 0.05) return null;
+        if (n !== el && (cs.overflowX !== 'visible' || cs.overflowY !== 'visible')) {
+          const c = n.getBoundingClientRect();
+          const left = cs.overflowX !== 'visible' ? Math.max(r.left, c.left) : r.left;
+          const right = cs.overflowX !== 'visible' ? Math.min(r.right, c.right) : r.right;
+          const top = cs.overflowY !== 'visible' ? Math.max(r.top, c.top) : r.top;
+          const bottom = cs.overflowY !== 'visible' ? Math.min(r.bottom, c.bottom) : r.bottom;
+          if (right <= left || bottom <= top) return null;
+          r = { left, right, top, bottom };
+        }
+      }
+      return r;
+    };
+    const items = [];
+    sels.forEach(sel => document.querySelectorAll(sel).forEach((el, i) => {
+      const r = effectiveRect(el);
+      if (r) items.push({ el, r, name: `${sel}[${i}]` });
+    }));
+    const out = [];
+    for (let a = 0; a < items.length; a++) {
+      for (let b = a + 1; b < items.length; b++) {
+        if (items[a].el.contains(items[b].el) || items[b].el.contains(items[a].el)) continue;
+        const A = items[a].r, B = items[b].r;
+        const w = Math.min(A.right, B.right) - Math.max(A.left, B.left);
+        const h = Math.min(A.bottom, B.bottom) - Math.max(A.top, B.top);
+        if (w > 2 && h > 2) out.push(`${items[a].name} overlaps ${items[b].name} by ${w.toFixed(0)}x${h.toFixed(0)}px`);
+      }
+    }
+    return out;
+  }, selectors);
+}
+
+/** True if elementFromPoint at the element's centre is the element or a descendant. */
+async function visibleAt(page, selector) {
+  return page.evaluate(sel => {
+    const el = document.querySelector(sel);
+    if (!el) return false;
+    const r = el.getBoundingClientRect();
+    const hit = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
+    return !!hit && (hit === el || el.contains(hit));
+  }, selector);
+}
+
+/**
+ * Failures of the static fallback page (CDN failed or too slow): the loader gone; nothing the intro or a reveal hides
+ * left hidden; every text legible against the background behind it (with the js class, section backgrounds come
+ * from the page script's fixed stage); no scroll lock on html or body, and a wheel scrolls the page.
+ */
+async function fallbackFailures(page) {
+  const out = await page.evaluate(() => {
+    const o = [];
+    const shown = el => {
+      let a = 1;
+      for (let n = el; n && n.nodeType === 1; n = n.parentElement) {
+        const cs = getComputedStyle(n);
+        if (cs.display === 'none' || cs.visibility === 'hidden') return 0;
+        a *= parseFloat(cs.opacity);
+      }
+      return a;
+    };
+    const loader = document.querySelector('.loader');
+    if (loader && shown(loader) > 0.05) o.push('loader still visible');
+    document.querySelectorAll('.header, .hero__title, [data-hero-fade], .badge, [data-reveal], [data-lines], [data-words], .step, .work-card, .review, .fig')
+      .forEach(el => { if (el.getClientRects().length && shown(el) < 0.99) o.push(`hidden: ${el.tagName.toLowerCase()}.${el.className}`); });
+    const rgba = c => (c.match(/[\d.]+/g) || []).map(Number);
+    const lum = c => c.slice(0, 3).map(v => (v /= 255) <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4)
+      .reduce((s, v, i) => s + v * [0.2126, 0.7152, 0.0722][i], 0);
+    const behind = el => {
+      for (let n = el; n; n = n.parentElement) {
+        const c = rgba(getComputedStyle(n).backgroundColor);
+        if (c.length >= 3 && (c.length < 4 || c[3] > 0.5)) return c;
+      }
+      return [255, 255, 255];
+    };
+    const bad = [];
+    document.querySelectorAll('main :is(.label, h1, h2, h3, p, blockquote, dt, dd, summary), footer :is(.label, address, a)').forEach(el => {
+      const r = el.getBoundingClientRect(), fg = rgba(getComputedStyle(el).color);
+      if (r.width < 2 || r.height < 2 || shown(el) < 0.5 || (fg.length > 3 && fg[3] === 0)) return;
+      const bg = behind(el), l1 = lum(fg), l2 = lum(bg), ratio = (Math.max(l1, l2) + 0.05) / (Math.min(l1, l2) + 0.05);
+      if (ratio < 3) bad.push(`${el.tagName.toLowerCase()}.${el.className} rgb(${fg.slice(0, 3)}) on rgb(${bg.slice(0, 3)}) ${ratio.toFixed(1)}:1`);
+    });
+    if (bad.length) o.push(`illegible text, ${bad.length} elements: ${bad.slice(0, 4).join('; ')}`);
+    const locked = [document.documentElement, document.body].filter(e => /hidden|clip/.test(getComputedStyle(e).overflowY));
+    if (locked.length) o.push(`scroll locked: ${locked.map(e => e.tagName.toLowerCase()).join(', ')} overflow-y hidden`);
+    return o;
+  });
+  const y0 = await page.evaluate(() => scrollY);
+  await page.mouse.move(200, 300);
+  await page.mouse.wheel(0, 600);
+  await sleep(600);
+  const y1 = await page.evaluate(() => scrollY);
+  if (y1 <= y0) out.push(`a wheel did not scroll the page (scrollY ${y0} -> ${y1})`);
+  return out;
+}
+
+/* -------------------------------------------------------------- checks */
+
+// Images with no layout box (display:none, e.g. the desktop-only pinned process shots on mobile) are
+// lazy and never fetched by the browser, so they are exempt; every rendered image must be loaded.
+// Dedupe (dist): a data-dup img must not still show the 1x1 placeholder gif and must carry the same
+// src as its data-img twin.
+async function imageFailures(page) {
+  return page.evaluate(() => {
+    const out = [];
+    const label = i => `${(i.currentSrc || i.src).slice(0, 60)} (${i.getAttribute('data-img') || i.getAttribute('data-dup') || 'no data attr'})`;
+    for (const i of document.images) {
+      const dup = i.getAttribute('data-dup');
+      if (dup) {
+        const twin = document.querySelector(`img[data-img="${dup}"]`);
+        if (!twin) out.push(`dedupe: no img[data-img="${dup}"] for a duplicate`);
+        else if (i.src !== twin.src) out.push(`dedupe: duplicate src differs from original: ${label(i)}`);
+        if (i.src.startsWith('data:image/gif')) out.push(`dedupe: still the placeholder gif: ${label(i)}`);
+      }
+      if (i.getClientRects().length === 0) continue;
+      if (!(i.complete && i.naturalWidth > 1)) out.push(`image not loaded: ${label(i)}`);
+    }
+    return out;
+  });
+}
+
+
+const PROCESS_SELS = ['.process__head', '.process__count',
+  '.step:not([style*="visibility: hidden"]) .step__title', '.step:not([style*="visibility: hidden"]) .step__body',
+  '.process__progress', '.process__frame'];
+const processSteps = 4;
+
+const hasPin = (page, sel) => page.evaluate(s => {
+  const el = document.querySelector(s);
+  return !!(window.ScrollTrigger && ScrollTrigger.getAll().some(t => t.pin && t.trigger === el));
+}, sel);
+
+const ASSEMBLY_PARTS = ['side-l', 'side-r', 'top', 'bottom', 'back', 'shelf', 'plinth', 'door-l', 'door-r', 'hinges', 'cams', 'pulls'];
+// only the visible step caption: hidden ones carry visibility:hidden (autoAlpha), as in the process pin
+const ASSEMBLY_SELS = ['.assembly .label', '#assembly-title', '.assembly__cue', '.assembly__count',
+  '.assembly__step:not([style*="visibility: hidden"])', '.assembly__stage'];
+
+/** Each .part's own translation in SVG units: its CTM against its parent's (getCTM includes GSAP's transform). */
+const partOffsets = page => page.evaluate(() => Array.from(document.querySelectorAll('#assembly .part')).map(p => {
+  const m = p.parentNode.getCTM().inverse().multiply(p.getCTM());
+  return { part: p.dataset.part, d: Math.hypot(m.e, m.f), skew: Math.abs(m.a - 1) + Math.abs(m.d - 1) + Math.abs(m.b) + Math.abs(m.c) };
+}));
+const notHome = offs => offs.filter(o => o.d > 0.5 || o.skew > 0.001).map(o => `${o.part} (${o.d.toFixed(1)} units)`);
+
+/** The assembled static drawing: no offsets, strokes drawn, callouts shown, photo visible below it. */
+async function assemblyStatic(page, tag) {
+  const out = [];
+  const off = notHome(await partOffsets(page));
+  if (off.length) out.push(`${tag}: parts not assembled: ${off.join(', ')}`);
+  const st = await page.evaluate(() => {
+    const svg = document.querySelector('.assembly__svg');
+    const op = el => { let o = 1; for (let n = el; n && n.nodeType === 1; n = n.parentElement) o *= parseFloat(getComputedStyle(n).opacity); return o; };
+    return {
+      undrawn: Array.from(svg.querySelectorAll('[pathLength]')).filter(s => parseFloat(getComputedStyle(s).strokeDashoffset) > 0.001).length,
+      faded: Array.from(svg.querySelectorAll('.callout')).filter(c => op(c) < 0.99).length,
+      svgOp: op(svg),
+    };
+  });
+  if (st.undrawn) out.push(`${tag}: ${st.undrawn} strokes not fully drawn`);
+  if (st.faded) out.push(`${tag}: ${st.faded} callouts not fully visible`);
+  if (st.svgOp < 0.99) out.push(`${tag}: drawing opacity ${st.svgOp.toFixed(2)}`);
+  await page.evaluate(() => document.querySelector('.assembly__photo img').scrollIntoView({ block: 'center' }));
+  await sleep(700);
+  if (!(await visibleAt(page, '.assembly__photo img'))) out.push(`${tag}: photo not visible below the drawing`);
+  // visibleAt also hits a 1x1 placeholder (dist: a deduplicated copy without the script that fills it)
+  const nw = await page.evaluate(() => { const i = document.querySelector('.assembly__photo img'); return i.complete ? i.naturalWidth : 0; });
+  if (!(nw > 1)) out.push(`${tag}: photo not loaded (naturalWidth ${nw})`);
+  const below =await page.evaluate(() => document.querySelector('.assembly__photo').getBoundingClientRect().top >= document.querySelector('.assembly__svg').getBoundingClientRect().bottom - 1);
+  if (!below) out.push(`${tag}: photo is not below the drawing`);
+  return out;
+}
+
+/** Each callout letter's box inside its ring (r=1em of the group); with minPx, callout letters and dimension labels
+ *  at least that many px tall on screen (font-size times the drawing's scale). */
+async function assemblyLabels(page, tag, minPx) {
+  const r = await page.evaluate(() => {
+    const px = t => parseFloat(getComputedStyle(t).fontSize) * t.getScreenCTM().a;
+    return {
+      callouts: Array.from(document.querySelectorAll('.assembly__svg .callout')).map(c => {
+        const t = c.querySelector('text'), rb = c.querySelector(':scope > circle:not(.callout__dot)').getBBox(), b = t.getBBox();
+        const rad = rb.width / 2, cx = rb.x + rad, cy = rb.y + rad;
+        const far = Math.max(...[[b.x, b.y], [b.x + b.width, b.y], [b.x, b.y + b.height], [b.x + b.width, b.y + b.height]]
+          .map(([x, y]) => Math.hypot(x - cx, y - cy)));
+        return { id: t.textContent.trim(), fill: far / rad, px: px(t) };
+      }),
+      dims: Array.from(document.querySelectorAll('.assembly__svg .dim text')).map(t => ({ id: t.textContent.trim(), px: px(t) })),
+    };
+  });
+  const out = [];
+  const outside = r.callouts.filter(c => c.fill > 1);
+  if (outside.length) out.push(`${tag}: callout letters reach outside their rings (up to ${Math.max(...outside.map(c => c.fill)).toFixed(2)}x the radius): ${outside.map(c => c.id).join('')}`);
+  if (minPx) {
+    for (const [what, list, sep] of [['callout letters', r.callouts, ''], ['dimension labels', r.dims, ' ']]) {
+      const small = list.filter(l => !(l.px >= minPx));
+      if (small.length) out.push(`${tag}: ${what} ${Math.min(...small.map(l => l.px)).toFixed(1)}px on screen, expected >= ${minPx}: ${small.map(l => l.id).join(sep)}`);
+    }
+  }
+  return out;
+}
+
+/** The pinned 4:3 drawing/photo frame fits its stage: width ~ min(stage width, stage height x 4/3), inside the stage
+ *  and the viewport. Returns a failure string or null. */
+async function assemblyFrameFit(page, tag) {
+  const r = await page.evaluate(() => {
+    const st = document.querySelector('.assembly__stage'), fr = document.querySelector('.assembly__frame');
+    const s = st.getBoundingClientRect(), f = fr.getBoundingClientRect();
+    return { sw: s.width, sh: s.height, sl: s.left, sr: s.right, stp: s.top, sb: s.bottom,
+      fw: f.width, fh: f.height, fl: f.left, fr: f.right, ft: f.top, fb: f.bottom, vw: innerWidth };
+  });
+  const want = Math.min(r.sw, r.sh * 4 / 3);
+  const inside = r.fl >= r.sl - 1 && r.fr <= r.sr + 1 && r.ft >= r.stp - 1 && r.fb <= r.sb + 1 && r.fr <= r.vw + 1;
+  if (Math.abs(r.fw - want) > 2 || !inside) {
+    return `${tag}: frame ${r.fw.toFixed(0)}x${r.fh.toFixed(0)} at x ${r.fl.toFixed(0)}-${r.fr.toFixed(0)}, ` +
+      `stage ${r.sw.toFixed(0)}x${r.sh.toFixed(0)} at x ${r.sl.toFixed(0)}-${r.sr.toFixed(0)} (viewport ${r.vw}), expected width ${want.toFixed(0)}`;
+  }
+  return null;
+}
+
+/** Viewport resizes: at the top of the page then into the pin, while pinned and back, across the mobile breakpoint
+ *  (matchMedia teardown) and below 500px tall (no pin, static frame). */
+async function assemblyResize(browser, url) {
+  const out = [];
+  const c = await browser.newContext({ viewport: { width: 1440, height: 900 } });
+  try {
+    const pg = await c.newPage();
+    await pg.goto(url, { waitUntil: 'load' });
+    await pg.waitForFunction(() => !document.querySelector('.loader'), null, { timeout: 15000 }).catch(() => {});
+    await sleep(500);
+    const resize = async (w, h) => { await pg.setViewportSize({ width: w, height: h }); await sleep(1500); };
+    const fit = async tag => { await scrollPin(pg, '.assembly', 0.5); const m = await assemblyFrameFit(pg, tag); if (m) out.push(m); };
+    await resize(1024, 768);
+    await fit('resized 1440x900 -> 1024x768 at the top, then pinned');
+    await resize(1280, 620);
+    await fit('resized to 1280x620 while pinned');
+    await resize(1440, 900);
+    await fit('resized back to 1440x900 while pinned');
+    await resize(820, 900);
+    await fit('resized to 820x900 (mobile layout) while pinned');
+    await resize(1000, 450);
+    const short = await pg.evaluate(() => ({
+      pin: !!(window.ScrollTrigger && ScrollTrigger.getAll().find(t => t.pin && t.trigger === document.querySelector('.assembly'))),
+      width: document.querySelector('.assembly__frame').style.width,
+    }));
+    if (short.pin || short.width) out.push(`resized to 1000x450: pin ${short.pin}, frame inline width "${short.width}" (expected static)`);
+    await resize(1440, 900);
+    await fit('resized from 1000x450 back to 1440x900');
+  } finally { await c.close(); }
+  return out;
+}
+
+const CHECKS = {
+  hosts: {
+    viewports: ALL,
+    run: async ctx => {
+      const bad = [];
+      for (const url of ctx.requests) {
+        if (url.startsWith('data:') || url.startsWith('blob:')) continue;
+        const u = new URL(url);
+        const local = u.hostname === '127.0.0.1' || u.hostname === 'localhost';
+        if (local) {
+          if (u.pathname === '/favicon.ico') continue;
+          if (ctx.target === 'dist' && u.pathname !== '/index.html') bad.push(`dist made a localhost request: ${u.pathname}`);
+        } else if (!ALLOWED_HOSTS.includes(u.hostname)) {
+          bad.push(`disallowed host: ${url}`);
+        }
+      }
+      return bad;
+    },
+  },
+  images: {
+    viewports: ALL,
+    run: async ctx => {
+      await scrollThrough(ctx.page);
+      return imageFailures(ctx.page);
+    },
+  },
+  labels: {
+    viewports: ['1440x900'],
+    run: async ctx => {
+      const out = [];
+      const d = await ctx.page.evaluate(() => ({
+        labels: Array.from(document.querySelectorAll('.label')).map(e => e.textContent.trim()).filter(t => /^\(\d\d\)/.test(t)).map(t => t.slice(0, 4)),
+        figs: Array.from(document.querySelectorAll('.fig__no')).map(e => getComputedStyle(e, '::before').content),
+        resets: Array.from(document.querySelectorAll('*')).filter(e => /\bfig\b/.test(getComputedStyle(e).counterReset)).map(e => `${e.tagName.toLowerCase()}:${getComputedStyle(e).counterReset}`),
+        incs: Array.from(document.querySelectorAll('*')).filter(e => /\bfig\b/.test(getComputedStyle(e).counterIncrement)).map(e => `${e.tagName.toLowerCase()}.${e.className}:${getComputedStyle(e).counterIncrement}`),
+        nos: document.querySelectorAll('.fig__no').length,
+        figs2: document.querySelectorAll('.fig').length,
+        misplaced: Array.from(document.querySelectorAll('.fig__no')).filter(e => e.closest('.fig') !== e.parentElement).length,
+        badInc: Array.from(document.querySelectorAll('.fig, .fig__no')).filter(e => getComputedStyle(e).counterIncrement !== (e.matches('.fig') ? 'fig 1' : 'none')).length,
+        mono: getComputedStyle(document.querySelector('.label')).fontFamily,
+      }));
+      const want = ['(01)', '(02)', '(03)', '(04)', '(05)', '(06)', '(07)', '(08)'];
+      if (d.labels.join(',') !== want.join(',')) out.push(`section labels ${d.labels.join(',')} != ${want.join(',')}`);
+      if (!d.figs.length) out.push('no .fig__no found');
+      // Chromium reports a counter() content unresolved, so the digits cannot be read back from computed style;
+      // accept the resolved form, or the counter form with the counter incremented once per caption.
+      d.figs.forEach((c, i) => {
+        if (/^"FIG\. \d\d"$/.test(c)) { if (Number(c.slice(6, 8)) !== i + 1) out.push(`fig__no[${i}] is ${c}, not consecutive from 01`); }
+        else if (c !== '"FIG. " counter(fig, decimal-leading-zero)') out.push(`fig__no[${i}] content ${c}`);
+      });
+      const total = 8; // 2 intro figures, the assembly photo, 5 work cards
+      if (d.resets.length !== 1 || d.resets[0] !== 'main:fig 0') out.push(`counter-reset on: ${d.resets.join(', ') || 'nothing'} (want only main:fig 0)`);
+      if (d.misplaced) out.push(`${d.misplaced} .fig__no not a direct child of .fig`);
+      if (d.badInc) out.push(`${d.badInc} elements with wrong counter-increment`);
+      if (d.incs.length !== d.nos || d.nos !== d.figs2) out.push(`counter-increment on ${d.incs.length}, .fig ${d.figs2}, .fig__no ${d.nos}: ${d.incs.join(' | ')}`);
+      if (d.nos !== total) out.push(`${d.nos} figures, expected ${total}`);
+      if (!d.mono.includes('JetBrains Mono')) out.push(`.label font-family is ${d.mono}`);
+      const src = fs.readFileSync(path.join(ROOT, 'src', 'index.html'), 'utf8');
+      const eases = src.match(/ease:\s*['"](power|expo|sine|circ|back|elastic|bounce)[^'"]*['"]/g) || [];
+      if (eases.length) out.push(`non-trio eases in src: ${eases.length} (first: ${eases[0]})`);
+      return out;
+    },
+  },
+  console: {
+    viewports: ALL,
+    run: async ctx => ctx.consoleErrors.map(e => `console: ${e}`),
+  },
+  reduced: {
+    viewports: ['1440x900', '390x844'],
+    reducedMotion: true,
+    run: async ctx => {
+      await scrollThrough(ctx.page);
+      const faded = await ctx.page.evaluate(() => Array.from(document.querySelectorAll(
+        '[data-reveal],[data-lines],[data-words],.step,.work-card,.review'))
+        .filter(el => parseFloat(getComputedStyle(el).opacity) < 0.99)
+        .map(el => `faded under reduced motion: ${el.tagName.toLowerCase()}.${el.className}`));
+      return faded.concat(await imageFailures(ctx.page));
+    },
+  },
+  // The hero blueprint must be a distinct phase: sampled every frame from page start, the drawing is fully
+  // visible, the photo still clipped away and the loader gone for a continuous stretch (>= 800 ms).
+  blueprinthero: {
+    viewports: ['1440x900', '390x844'],
+    initScript: () => {
+      window.__hold = { ms: 0, best: 0, last: 0, seen: false };
+      const tick = t => {
+        const h = window.__hold, bp = document.querySelector('.hero__bp'), ph = document.querySelector('.hero__img');
+        if (bp && ph) {
+          const clip = getComputedStyle(ph).clipPath, m = /inset\(([\d.]+)%? ([\d.]+)%? ([\d.]+)%?/.exec(clip);
+          const hidden = !!m && parseFloat(m[3]) >= 99;
+          const on = parseFloat(getComputedStyle(bp).opacity) >= 0.9 && hidden && !document.querySelector('.loader');
+          if (on) { h.ms += h.last ? t - h.last : 0; h.best = Math.max(h.best, h.ms); } else if (h.ms) h.ms = 0;
+          h.last = t;
+        }
+        requestAnimationFrame(tick);
+      };
+      requestAnimationFrame(tick);
+    },
+    run: async ctx => {
+      await ctx.page.waitForFunction(() => window.__hold.best >= 800, null, { timeout: 5000 }).catch(() => {});
+      const best = await ctx.page.evaluate(() => window.__hold.best);
+      return best >= 800 ? [] : [`hero blueprint is clearly visible alone for only ${Math.round(best)} ms, expected >= 800`];
+    },
+  },
+  blueprint: {
+    viewports: ['1440x900', '390x844'],
+    run: async ctx => {
+      const { page, viewport } = ctx;
+      const out = [];
+      const n = await page.evaluate(() => document.querySelectorAll('.has-bp').length);
+      if (n !== 8) out.push(`${n} .has-bp wrappers, expected 8`);
+      // before any scrolling the below-the-fold blueprints must still be showing and their photos clipped away
+      const pre = await page.evaluate(mobile => Array.from(document.querySelectorAll('.has-bp')).slice(1)
+        .filter(w => !mobile || !w.closest('.work-card'))
+        .map(w => {
+          const bp = w.querySelector(':scope > .bp'), ph = w.querySelector(':scope > img:not(.bp)');
+          return { l: w.closest('figure').className.split(' ')[0], op: parseFloat(getComputedStyle(bp).opacity), clip: getComputedStyle(ph).clipPath };
+        }), viewport.mobile);
+      pre.forEach(r => {
+        if (r.op < 0.95) out.push(`${r.l}: .bp opacity ${r.op} before its reveal, expected ~1`);
+        if (r.clip === 'none' || /^inset\(0(%|px)?( 0(%|px)?){0,3}\)$/.test(r.clip)) out.push(`${r.l}: photo already unclipped (${r.clip}) before its reveal`);
+      });
+      if (!viewport.mobile) {
+        // G4: a desktop work card with a blueprint reveals by the blueprint wipe alone, without a frame clip on top
+        const clipped = await page.evaluate(() => Array.from(document.querySelectorAll('.work-card__frame.has-bp'))
+          .map(f => getComputedStyle(f).clipPath).filter(c => c !== 'none'));
+        if (clipped.length) out.push(`${clipped.length} work-card frames with a blueprint also carry a frame clip (${clipped[0]})`);
+      }
+      await scrollThrough(page);
+      const bad = await page.evaluate(() => Array.from(document.querySelectorAll('.bp'))
+        .filter(i => !(i.complete && i.naturalWidth > 1)).map(i => `bp not loaded: ${i.getAttribute('src')}`));
+      out.push(...bad);
+      for (let k = 0; k < n; k++) {
+        const info = await page.evaluate(i => {
+          const w = document.querySelectorAll('.has-bp')[i];
+          const card = w.closest('.work-card');
+          if (!card) {
+            window.scrollTo(0, 0);
+            const y = w.getBoundingClientRect().top + scrollY + w.getBoundingClientRect().height / 2 - innerHeight / 2;
+            window.scrollTo(0, Math.max(0, y));
+            return { work: false };
+          }
+          const track = card.parentElement;
+          const dist = Math.max(1, track.scrollWidth - innerWidth);
+          return { work: true, p: Math.min(1, Math.max(0, (card.offsetLeft + card.offsetWidth / 2 - innerWidth / 2) / dist)), name: card.querySelector('.work-card__title').textContent };
+        }, k);
+        if (info.work) {
+          if (viewport.mobile) {
+            await page.evaluate(i => {
+              const w = document.querySelectorAll('.has-bp')[i], card = w.closest('.work-card');
+              card.closest('.work').scrollIntoView({ block: 'center' });
+              card.parentElement.scrollLeft = card.offsetLeft + card.offsetWidth / 2 - innerWidth / 2;
+            }, k);
+            await sleep(900);
+          } else {
+            await scrollPin(page, '.work', info.p);
+          }
+        } else {
+          await sleep(900);
+        }
+        // the hero blueprint hands over on a timeline, so give every wrapper a few seconds to settle
+        const settled = await page.waitForFunction(i => {
+          const w = document.querySelectorAll('.has-bp')[i], bp = w.querySelector(':scope > .bp');
+          const photo = w.querySelector(':scope > img:not(.bp)'), c = getComputedStyle(photo).clipPath;
+          return parseFloat(getComputedStyle(bp).opacity) <= 0.05 && (c === 'none' || /^inset\(0(%|px)?( 0(%|px)?){0,3}\)$/.test(c));
+        }, k, { timeout: 4000 }).then(() => true, () => false);
+        const st = await page.evaluate(i => {
+          const w = document.querySelectorAll('.has-bp')[i];
+          const bp = w.querySelector(':scope > .bp'), photo = w.querySelector(':scope > img:not(.bp)');
+          return {
+            label: `${w.className.split(' ')[0]}#${i}`,
+            op: parseFloat(getComputedStyle(bp).opacity), clip: getComputedStyle(photo).clipPath,
+            pe: getComputedStyle(bp).pointerEvents, hasPhoto: !!photo,
+          };
+        }, k);
+        if (!st.hasPhoto) out.push(`${st.label}: no photo img`);
+        if (!settled || st.op > 0.05) out.push(`${st.label}: .bp opacity ${st.op} after reveal`);
+        if (!(st.clip === 'none' || /^inset\(0(%|px)?( 0(%|px)?){0,3}\)$/.test(st.clip))) out.push(`${st.label}: photo clip-path ${st.clip}`);
+        if (st.pe !== 'none') out.push(`${st.label}: .bp pointer-events ${st.pe}`);
+      }
+      return out;
+    },
+  },
+  blueprintrm: {
+    viewports: ['1440x900', '390x844'],
+    reducedMotion: true,
+    run: async ctx => {
+      const { page } = ctx;
+      await scrollThrough(page);
+      const out = await page.evaluate(() => {
+        const o = [];
+        const ws = Array.from(document.querySelectorAll('.has-bp'));
+        if (ws.length !== 8) o.push(`${ws.length} .has-bp wrappers, expected 8`);
+        ws.forEach((w, i) => {
+          const bp = w.querySelector(':scope > .bp'), photo = w.querySelector(':scope > img:not(.bp)');
+          if (!bp || getComputedStyle(bp).display !== 'none') o.push(`wrapper ${i}: .bp not display:none under reduced motion`);
+          if (!photo || getComputedStyle(photo).clipPath !== 'none') o.push(`wrapper ${i}: photo clipped under reduced motion`);
+          if (photo && getComputedStyle(photo).opacity !== '1') o.push(`wrapper ${i}: photo not fully opaque`);
+        });
+        return o;
+      });
+      return out.concat(await imageFailures(page));
+    },
+  },
+  process: {
+    viewports: ALL,
+    run: async ctx => {
+      const { page, viewport } = ctx;
+      const out = [];
+      if (!(await hasPin(page, '.process'))) {
+        // R2: no pin (short landscape phone / reduced motion) -> static list layout. At 500px tall or more with
+        // motion allowed the pin is expected, so its absence is a failure rather than a pass on the list layout.
+        const motion = await page.evaluate(() => !matchMedia('(prefers-reduced-motion: reduce)').matches);
+        if (viewport.height >= 500 && motion) return ['no pinned ScrollTrigger for .process'];
+        await page.evaluate(() => document.querySelector('.process').scrollIntoView());
+        await sleep(600);
+        const o = await overlaps(page, ['.process__head', '.step__title', '.step__body', '.step__fig', '.step__num']);
+        return o.map(m => `list layout: ${m}`);
+      }
+      for (let k = 0; k < processSteps; k++) {
+        await scrollPin(page, '.process', (k + 0.5) / processSteps);
+        const caps = await page.evaluate(() => document.querySelectorAll('.process__frame figcaption').length);
+        let visible = 0;
+        for (let c = 1; c <= caps; c++) if (await visibleAt(page, `.process__shot:nth-child(${c}) figcaption`)) visible++;
+        if (visible !== 1) out.push(`step ${k + 1}: ${visible} captions visible, expected 1`);
+        const shots = await page.evaluate(() => Array.from(document.querySelectorAll('.process__shot')).map((sh, i) => {
+          const bg = getComputedStyle(sh).backgroundColor.match(/[\d.]+/g).map(Number);
+          const a = bg.length > 3 ? bg[3] : 1;
+          const s = sh.getBoundingClientRect(), im = sh.querySelector('img').getBoundingClientRect();
+          const gap = Math.max(im.top - s.top, s.bottom - im.bottom, im.left - s.left, s.right - im.right);
+          return { i: i + 1, a, gap };
+        }));
+        for (const sh of shots) {
+          if (sh.a < 1) out.push(`step ${k + 1}: shot ${sh.i} background is not opaque (alpha ${sh.a})`);
+          if (sh.gap > 1) out.push(`step ${k + 1}: shot ${sh.i} image leaves a ${sh.gap.toFixed(0)}px gap inside its frame`);
+        }
+        (await overlaps(page, PROCESS_SELS)).forEach(m => out.push(`step ${k + 1}: ${m}`));
+      }
+      return out;
+    },
+  },
+  assembly: {
+    viewports: ALL,
+    run: async ctx => {
+      const { page, viewport } = ctx;
+      const out = [];
+      const d = await page.evaluate(() => {
+        const svg = document.querySelector('#assembly .assembly__svg');
+        if (!svg) return null;
+        const t = svg.querySelector(':scope > title'), desc = svg.querySelector(':scope > desc');
+        const shapes = Array.from(svg.querySelectorAll('path, line, circle, rect, ellipse, polyline, polygon'));
+        return {
+          role: svg.getAttribute('role'), title: t ? t.textContent.trim() : '', desc: desc ? desc.textContent.trim() : '',
+          labelled: svg.getAttribute('aria-labelledby'),
+          shapes: shapes.length,
+          noLen: shapes.filter(s => s.getAttribute('pathLength') !== '1').length,
+          filled: shapes.filter(s => getComputedStyle(s).fill !== 'none').length,
+          parts: Array.from(svg.querySelectorAll('.part')).map(p => p.dataset.part),
+          callouts: Array.from(svg.querySelectorAll('.callout[data-for]')).map(c => c.dataset.for),
+          letters: Array.from(svg.querySelectorAll('.callout text')).map(t => t.textContent.trim()).sort().join(''),
+          dims: Array.from(svg.querySelectorAll('.dim text')).map(t => t.textContent.trim()),
+          steps: document.querySelectorAll('.assembly__step').length,
+        };
+      });
+      if (!d) return ['no #assembly .assembly__svg'];
+      if (d.role !== 'img') out.push(`svg role is ${d.role}`);
+      if (!d.title || !d.desc || d.labelled !== 'asm-t asm-d') out.push('svg needs a <title>, a <desc> and aria-labelledby="asm-t asm-d"');
+      if (!d.shapes || d.noLen) out.push(`${d.noLen} of ${d.shapes} stroked shapes lack pathLength="1"`);
+      if (d.filled) out.push(`${d.filled} shapes have a fill`);
+      const missing = ASSEMBLY_PARTS.filter(p => !d.parts.includes(p));
+      if (missing.length) out.push(`missing parts: ${missing.join(', ')}`);
+      if (d.letters !== 'ABCDEFGHIJKL') out.push(`callout letters ${d.letters}, expected A-L`);
+      const orphan = d.callouts.filter(f => !d.parts.includes(f));
+      if (orphan.length || d.callouts.length !== 12) out.push(`callouts: ${d.callouts.length}, orphans ${orphan.join(',')}`);
+      for (const v of ['60"', '32"', '18"']) if (!d.dims.includes(v)) out.push(`no ${v} dimension (have ${d.dims.join(' ')})`);
+      if (d.steps !== 4) out.push(`${d.steps} step captions`);
+
+      // R2: no pin below 500px tall -> the static assembled layout. Above that a missing pin is a failure.
+      if (viewport.height < 500) {
+        if (await hasPin(page, '.assembly')) out.push('pinned although innerHeight < 500');
+        await page.evaluate(() => document.querySelector('#assembly').scrollIntoView());
+        await sleep(600);
+        (await overlaps(page, ASSEMBLY_SELS)).forEach(m => out.push(`static layout: ${m}`));
+        out.push(...await assemblyStatic(page, 'static layout'));
+        out.push(...await assemblyLabels(page, 'static layout'));
+        return out;
+      }
+      if (!(await hasPin(page, '.assembly'))) { out.push('no pinned ScrollTrigger for .assembly'); return out; }
+
+      await scrollPin(page, '.assembly', 0.02);
+      const exploded = (await partOffsets(page)).filter(o => o.d >= 40);
+      if (exploded.length < 6) out.push(`p=0.02: only ${exploded.length} parts offset by >= 40 units`);
+      // G1: legible tags in the Claude app viewer frame, at least 11px as on a 1440x900 screen
+      out.push(...await assemblyLabels(page, 'p=0.02', viewport.name === '1200x609' ? 11 : 0));
+      for (const p of [0.15, 0.5, 0.85]) {
+        await scrollPin(page, '.assembly', p);
+        (await overlaps(page, ASSEMBLY_SELS)).forEach(m => out.push(`p=${p}: ${m}`));
+        const vis = await page.evaluate(() => Array.from(document.querySelectorAll('.assembly__step')).filter(s => s.style.visibility !== 'hidden').length);
+        if (vis !== 1) out.push(`p=${p}: ${vis} step captions visible, expected 1`);
+      }
+      await scrollPin(page, '.assembly', 0.999);
+      const off = notHome(await partOffsets(page));
+      if (off.length) out.push(`p=0.999: parts not home: ${off.join(', ')}`);
+      if (!(await visibleAt(page, '.assembly__photo img'))) out.push('p=0.999: photo not visible');
+      const end = await page.evaluate(() => ({
+        count: document.querySelector('.assembly__count').textContent.replace(/\s+/g, ' ').trim(),
+        svgOp: parseFloat(getComputedStyle(document.querySelector('.assembly__svg')).opacity),
+      }));
+      if (end.count !== '04 / 04') out.push(`p=0.999: counter reads "${end.count}"`);
+      if (end.svgOp > 0.2) out.push(`p=0.999: drawing opacity ${end.svgOp}, expected ~0.12`);
+
+      // reduced motion and no-JS: assembled on load (once, at the largest desktop size)
+      if (viewport.name === '1440x900') {
+        const browser = page.context().browser();
+        for (const [tag, opts] of [['reduced motion', { reducedMotion: 'reduce' }], ['no JS', { javaScriptEnabled: false }]]) {
+          const c = await browser.newContext({ viewport: { width: 1440, height: 900 }, ...opts });
+          try {
+            const pg = await c.newPage();
+            await pg.goto(page.url(), { waitUntil: 'load' });
+            await pg.waitForFunction(() => !document.querySelector('.loader') || getComputedStyle(document.querySelector('.loader')).display === 'none', null, { timeout: 15000 }).catch(() => {});
+            await sleep(800);
+            const off2 = notHome(await partOffsets(pg));
+            if (off2.length) out.push(`${tag}: parts not at identity on load: ${off2.join(', ')}`);
+            out.push(...await assemblyStatic(pg, tag));
+          } finally { await c.close(); }
+        }
+        out.push(...await assemblyResize(browser, page.url()));
+      }
+      return out;
+    },
+  },
+  // Header/menu anchors land with the target's label inside the viewport (pinned targets at their pin start),
+  // clicked top to bottom and then back up, so pinned sections are also reached from below.
+  anchors: {
+    viewports: ['1440x900', '390x844'],
+    run: async ctx => {
+      const { page, viewport } = ctx;
+      const out = [];
+      const list = viewport.mobile ? '.menu__list' : '.nav';
+      const hrefs = await page.$$eval(`${list} a[href^="#"]`, as => as.map(a => a.getAttribute('href')));
+      if (!hrefs.includes('#assembly')) out.push(`${list} has no #assembly link`);
+      if (viewport.mobile) {
+        const nums = await page.$$eval('.menu__list a small', s => s.map(e => e.textContent.trim()).join(','));
+        if (nums !== '01,02,03,04,05,06') out.push(`menu numbers ${nums}`);
+      }
+      const order = await page.evaluate(hs => hs.slice().sort((a, b) =>
+        document.querySelector(a).compareDocumentPosition(document.querySelector(b)) & Node.DOCUMENT_POSITION_FOLLOWING ? -1 : 1), hrefs);
+      if (order.join() !== hrefs.join()) out.push(`${list} links not in page order: ${hrefs.join(' ')}`);
+      for (const href of [...hrefs, ...hrefs.slice(0, -1).reverse()]) {
+        // a hidden header (scrolled down) comes back on a small scroll up, as for a visitor
+        await page.evaluate(() => window.scrollBy(0, -2));
+        await sleep(400);
+        try {
+          if (viewport.mobile) {
+            await page.click('.menu-btn', { timeout: 5000 });
+            await sleep(900);
+          }
+          await page.click(`${list} a[href="${href}"]`, { timeout: 5000 });
+        } catch (e) { out.push(`${href}: could not click: ${e.message.split('\n')[0]}`); continue; }
+        await sleep(1500);
+        const r = await page.evaluate(h => {
+          const t = document.querySelector(h);
+          const el = t.querySelector('.label') || t.querySelector('h1, h2');
+          const b = el.getBoundingClientRect();
+          const st = window.ScrollTrigger && ScrollTrigger.getAll().find(s => s.pin && s.trigger === t);
+          return { top: b.top, bottom: b.bottom, left: b.left, right: b.right, vw: innerWidth, vh: innerHeight, y: scrollY, start: st ? st.start : null };
+        }, href);
+        if (!(r.top >= 0 && r.bottom <= r.vh && r.left >= 0 && r.right <= r.vw)) {
+          out.push(`${href}: label at ${r.left.toFixed(0)},${r.top.toFixed(0)}-${r.right.toFixed(0)},${r.bottom.toFixed(0)} is outside the ${r.vw}x${r.vh} viewport`);
+        }
+        if (r.start !== null && Math.abs(r.y - r.start) > 4) out.push(`${href}: landed at ${Math.round(r.y)}, its pin starts at ${Math.round(r.start)}`);
+      }
+      if (!viewport.mobile) {
+        // the longer nav must still fit on one line beside the brand and the CTA down to the 900 px breakpoint,
+        // with a clear gap before the quote button
+        for (const [w, h] of [[900, 700], [960, 700], [1024, 768]]) {
+          const at = `header @${w}x${h}`;
+          await page.setViewportSize({ width: w, height: h });
+          await page.evaluate(() => window.scrollTo(0, 0));
+          await sleep(1200);
+          (await overlaps(page, ['.brand', '.nav a', '.header__cta'])).forEach(m => out.push(`${at}: ${m}`));
+          const nav = await page.evaluate(() => {
+            const as = Array.from(document.querySelectorAll('.nav a'));
+            return {
+              wrap: as.filter(a => a.getClientRects().length > 1 || a.getBoundingClientRect().height > parseFloat(getComputedStyle(a).fontSize) * 2).map(a => a.textContent),
+              rows: new Set(as.map(a => Math.round(a.getBoundingClientRect().top))).size,
+              gap: document.querySelector('.header__cta').getBoundingClientRect().left - as[as.length - 1].getBoundingClientRect().right
+            };
+          });
+          if (nav.wrap.length) out.push(`${at}: nav links wrap: ${nav.wrap.join(', ')}`);
+          if (nav.rows > 1) out.push(`${at}: nav links on ${nav.rows} rows`);
+          if (!(nav.gap >= 16)) out.push(`${at}: last nav link ends ${nav.gap.toFixed(1)}px from the quote button, expected >= 16`);
+        }
+      }
+      return out;
+    },
+  },
+  reload: {
+    viewports: ['1440x900', '1280x620', '390x844'],
+    run: async ctx => {
+      const { page } = ctx;
+      await scrollPin(page, '.process', 0.6);
+      await page.reload({ waitUntil: 'load' });
+      await page.waitForFunction(() => !document.querySelector('.loader'), null, { timeout: 15000 }).catch(() => {});
+      await sleep(1500);
+      const out = ctx.consoleErrors.map(e => `console: ${e}`);
+      (await overlaps(page, PROCESS_SELS)).forEach(m => out.push(`after reload: ${m}`));
+      return out;
+    },
+  },
+  nocdn: {
+    viewports: ['1440x900'],
+    blockCdn: true,
+    run: async ctx => {
+      const { page } = ctx;
+      const gone = await page.waitForFunction(() => {
+        const l = document.querySelector('.loader');
+        return !l || getComputedStyle(l).display === 'none' || getComputedStyle(l).visibility === 'hidden';
+      }, null, { timeout: 10000 }).then(() => true, () => false);
+      const out = [];
+      if (!gone) out.push('loader still visible 10s after the CDN was blocked');
+      if (!(await page.locator('h1').first().isVisible())) out.push('h1 not visible with the CDN blocked');
+      out.push(...await fallbackFailures(page));
+      return out.concat(ctx.consoleErrors.filter(e => !/cdn\.jsdelivr\.net|ERR_FAILED/.test(e)).map(e => `console: ${e}`));
+    },
+  },
+  // A slow CDN (its scripts held for 20s): 11s in, the page must look as it does with the CDN blocked. When the
+  // scripts arrive it enhances where the visitor is reading: no jump back to the top, no scroll lock, no errors.
+  slowcdn: {
+    viewports: ['1440x900', '390x844'],
+    slowCdn: 20000,
+    run: async ctx => {
+      const { page } = ctx;
+      const out = [];
+      await page.waitForFunction(() => performance.now() >= 11000, null, { timeout: 30000, polling: 250 });
+      if (await page.evaluate(() => !!window.gsap)) return ['the CDN scripts arrived within 11s: the delay did not hold'];
+      out.push(...(await fallbackFailures(page)).map(m => `11s in: ${m}`));
+      out.push(...ctx.consoleErrors.map(e => `11s in: console: ${e}`));
+      // the visitor reads on: the services section is at the top of the viewport when the scripts arrive
+      await page.evaluate(() => document.querySelector('#services').scrollIntoView());
+      const enhanced = await page.waitForFunction(() => !!window.ScrollTrigger && ScrollTrigger.getAll().some(t => t.pin), null, { timeout: 30000, polling: 250 })
+        .then(() => true, () => false);
+      if (!enhanced) return out.concat('the page did not enhance (no pinned ScrollTrigger) after the scripts arrived');
+      await sleep(2500);
+      const r = await page.evaluate(() => {
+        const b = document.querySelector('.services__head .label').getBoundingClientRect(), l = document.querySelector('.loader');
+        return { y: scrollY, vh: innerHeight, top: b.top, bottom: b.bottom, loader: !!l && getComputedStyle(l).display !== 'none',
+          stopped: document.documentElement.classList.contains('lenis-stopped') };
+      });
+      if (r.y < r.vh) out.push(`after the scripts arrived: back near the top (scrollY ${Math.round(r.y)})`);
+      if (!(r.top >= 0 && r.bottom <= r.vh)) out.push(`after the scripts arrived: the services label is at ${Math.round(r.top)}-${Math.round(r.bottom)}, outside the ${r.vh}px viewport`);
+      if (r.loader) out.push('after the scripts arrived: the loader is showing');
+      if (r.stopped) out.push('after the scripts arrived: scrolling is stopped (lenis-stopped)');
+      await page.mouse.move(200, 300);
+      await page.mouse.wheel(0, 600);
+      await sleep(1200);
+      if ((await page.evaluate(() => scrollY)) <= r.y) out.push('after the scripts arrived: a wheel did not scroll the page');
+      return out.concat(ctx.consoleErrors.map(e => `console: ${e}`));
+    },
+  },
+  size: {
+    viewports: ['1440x900'],
+    distOnly: true,
+    run: async ctx => {
+      const n = fs.statSync(path.join(ROOT, 'index.html')).size;
+      return n > 2500000 ? [`index.html is ${n} bytes, over 2500000`] : [];
+    },
+  },
+};
+
+/* ------------------------------------------------------------- server */
+
+function serve() {
+  const types = { '.html': 'text/html', '.webp': 'image/webp', '.js': 'text/javascript', '.css': 'text/css' };
+  const server = http.createServer((req, res) => {
+    const p = decodeURIComponent(req.url.split('?')[0]);
+    const file = path.join(ROOT, p === '/' ? 'index.html' : p);
+    if (!file.startsWith(ROOT) || !fs.existsSync(file) || fs.statSync(file).isDirectory()) {
+      res.writeHead(404); res.end('not found'); return;
+    }
+    res.writeHead(200, { 'content-type': types[path.extname(file)] || 'application/octet-stream' });
+    fs.createReadStream(file).pipe(res);
+  });
+  return new Promise(r => server.listen(0, '127.0.0.1', () => r(server)));
+}
+
+/* --------------------------------------------------------------- main */
+
+async function runCheck(browser, base, target, name, check, vpName) {
+  const vp = VIEWPORTS[vpName];
+  const context = await browser.newContext({
+    viewport: { width: vp.width, height: vp.height },
+    isMobile: !!vp.isMobile,
+    hasTouch: !!vp.hasTouch,
+    reducedMotion: check.reducedMotion ? 'reduce' : 'no-preference',
+  });
+  const page = await context.newPage();
+  const requests = [], consoleErrors = [];
+  page.on('request', r => requests.push(r.url()));
+  page.on('console', m => { if (m.type() === 'error') consoleErrors.push(m.text()); });
+  page.on('pageerror', e => consoleErrors.push(`pageerror: ${e.message}`));
+  if (check.initScript) await page.addInitScript(check.initScript);
+  if (check.blockCdn) await page.route('**/cdn.jsdelivr.net/**', route => route.abort());
+  // a slow CDN: hold each request to it, then let it through (the load event waits for the scripts, so only commit)
+  if (check.slowCdn) await page.route('**/cdn.jsdelivr.net/**', route => setTimeout(() => route.continue().catch(() => {}), check.slowCdn));
+  try {
+    await page.goto(base + (target === 'src' ? '/src/index.html' : '/index.html'), { waitUntil: check.slowCdn ? 'commit' : 'load' });
+    if (!check.blockCdn && !check.slowCdn) {
+      // wait for the intro loader to clear (page failsafe is 9s) before measuring anything
+      await page.waitForFunction(() => !document.querySelector('.loader'), null, { timeout: 15000 }).catch(() => {});
+      await sleep(500);
+    }
+    return await check.run({ page, viewport: { name: vpName, ...vp, mobile: !!vp.isMobile, landscape: vp.width > vp.height }, target, requests, consoleErrors });
+  } catch (e) {
+    return [`threw: ${e.message.split('\n')[0]}`];
+  } finally {
+    await context.close();
+  }
+}
+
+async function main() {
+  const argv = process.argv.slice(2);
+  const arg = k => { const i = argv.indexOf(k); return i >= 0 ? argv[i + 1] : null; };
+  const target = arg('--target');
+  if (target !== 'src' && target !== 'dist') { console.error('usage: check.js --target src|dist [--only a,b] [--viewport WxH]'); process.exit(2); }
+  const only = arg('--only') ? arg('--only').split(',') : null;
+  const onlyVp = arg('--viewport');
+  if (only) for (const n of only) if (!CHECKS[n]) { console.error(`unknown check: ${n}`); process.exit(2); }
+  if (onlyVp && !VIEWPORTS[onlyVp]) { console.error(`unknown viewport: ${onlyVp}`); process.exit(2); }
+
+  const server = await serve();
+  const base = `http://127.0.0.1:${server.address().port}`;
+  const opts = process.env.HTTPS_PROXY ? { proxy: { server: process.env.HTTPS_PROXY, bypass: '127.0.0.1,localhost' } } : {};
+  const browser = await chromium.launch(opts);
+  let pass = 0, fail = 0;
+  for (const [name, check] of Object.entries(CHECKS)) {
+    if (only && !only.includes(name)) continue;
+    if (check.distOnly && target !== 'dist') continue;
+    for (const vpName of check.viewports) {
+      if (onlyVp && vpName !== onlyVp) continue;
+      const failures = await runCheck(browser, base, target, name, check, vpName);
+      if (failures.length) {
+        fail++;
+        for (const f of failures) console.log(`  FAIL ${name} @ ${vpName}: ${f}`);
+      } else {
+        pass++;
+        console.log(`  ok   ${name} @ ${vpName}`);
+      }
+    }
+  }
+  await browser.close();
+  server.close();
+  console.log(`PASS ${pass}`);
+  console.log(`FAIL ${fail}`);
+  process.exit(fail ? 1 : 0);
+}
+
+module.exports = { processSteps, CHECKS, VIEWPORTS, scrollPin, scrollThrough, overlaps, visibleAt };
+if (require.main === module) main().catch(e => { console.error(e); process.exit(1); });
