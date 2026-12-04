@@ -1775,9 +1775,13 @@ figcaption{display:flex;justify-content:space-between;gap:1rem;margin-top:.85rem
     const steps = $$('.assembly__step', sec), no = $('.assembly__count b', sec), cue = $('.assembly__cue-line', sec);
     const shot = $('.assembly__shot', sec), cap = $('.assembly__photo figcaption', sec);
     const stage = $('.assembly__stage', sec), frame = $('.assembly__frame', sec);
+    // 'refreshInit' fires before ScrollTrigger reverts the pin's inline size from the last refresh, so the stage is
+    // measured on 'refresh', once the pin is re-measured; in between the frame falls back to the stage width
     const fit = () => { frame.style.width = Math.floor(Math.min(stage.clientWidth, stage.clientHeight * 4 / 3)) + 'px'; };
+    const unfit = () => { frame.style.width = ''; };
     fit();
-    ScrollTrigger.addEventListener('refreshInit', fit);
+    ScrollTrigger.addEventListener('refreshInit', unfit);
+    ScrollTrigger.addEventListener('refresh', fit);
 
     // callouts move to their exploded layout (data-x: tag position and its offset from the anchor)
     const geom = c => [c.getAttribute('transform'), ...['cx', 'cy'].map(a => c.querySelector('.callout__dot').getAttribute(a)),
@@ -1866,7 +1870,8 @@ figcaption{display:flex;justify-content:space-between;gap:1rem;margin-top:.85rem
       .to({}, { duration: 0.6 });
 
     return () => {
-      ScrollTrigger.removeEventListener('refreshInit', fit);
+      ScrollTrigger.removeEventListener('refreshInit', unfit);
+      ScrollTrigger.removeEventListener('refresh', fit);
       frame.style.width = '';
       sec.classList.remove('assembly--pin');
       [...lines, ...strokes].forEach(l => { l.style.visibility = ''; });
