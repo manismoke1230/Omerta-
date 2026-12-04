@@ -345,6 +345,19 @@ def path_d(runs):
     return "".join(d)
 
 
+# Safari draws a dashed path of more than 256 segments as parallel fragments (WebKit bug 258897) and the page dashes
+# these paths to draw them in, so no emitted path may have more drawing segments (L commands) than this.
+MAX_SEGMENTS = 250
+
+
+def check_segments(svg):
+    for d in re.findall(r'\sd="([^"]*)"', svg):
+        n = d.count("L")
+        if n > MAX_SEGMENTS:
+            raise ValueError(f"a path has {n} drawing segments, over {MAX_SEGMENTS} (WebKit bug 258897); "
+                             f"split it: {d[:60]}...")
+
+
 MINRUN = 6      # runs shorter than this many samples (0.3 inch) take a neighbour's visibility
 
 
@@ -485,9 +498,11 @@ def render():
     desc = ("A line drawing of a low two-door sideboard with arched door panels, its parts drawn apart and lettered: "
             + ", ".join(f"{LETTER[p]} {NAMES[p]}" for p in PARTS)
             + '. On scroll the parts slide together into the finished cabinet, 60 inches wide, 32 high and 18 deep.')
-    return (f'<svg class="assembly__svg" viewBox="{vb}" preserveAspectRatio="xMidYMid slice" role="img" aria-labelledby="asm-t asm-d">\n'
-            f'<title id="asm-t">Exploded drawing of a sideboard being assembled</title>\n<desc id="asm-d">{desc}</desc>\n'
-            f'<g class="assembly__model">\n{build_svg()}\n</g>\n<g class="assembly__dims">\n{dims()}\n</g>\n</svg>')
+    svg = (f'<svg class="assembly__svg" viewBox="{vb}" preserveAspectRatio="xMidYMid slice" role="img" aria-labelledby="asm-t asm-d">\n'
+           f'<title id="asm-t">Exploded drawing of a sideboard being assembled</title>\n<desc id="asm-d">{desc}</desc>\n'
+           f'<g class="assembly__model">\n{build_svg()}\n</g>\n<g class="assembly__dims">\n{dims()}\n</g>\n</svg>')
+    check_segments(svg)
+    return svg
 
 
 def js_data():
