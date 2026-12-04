@@ -673,16 +673,6 @@ figcaption{display:flex;justify-content:space-between;gap:1rem;margin-top:.85rem
 <div class="grain" aria-hidden="true"></div>
 <div class="cursor" aria-hidden="true"><span class="cursor__ring"></span><span class="cursor__dot"></span><span class="cursor__label"></span></div>
 
-<!-- Floating preview for the services list (desktop, fine pointer only) -->
-<div class="svc-preview" aria-hidden="true">
-  <img alt="" src="img/un-1565183928294-7063f23ce0f8.webp">
-  <img alt="" src="img/tt-570487230627758091.webp">
-  <img alt="" src="img/tt-594572736190496772.webp">
-  <img alt="" src="img/un-1530124566582-a618bc2615dc.webp">
-  <img alt="" src="img/un-1505798577917-a65157d3320a.webp">
-  <img alt="" src="img/tt-575564470452658184.webp">
-</div>
-
 <!-- Intro loader: a tape measure that runs to 100 -->
 <div class="loader" aria-hidden="true">
   <div class="loader__panel loader__panel--top"></div>
@@ -1539,6 +1529,17 @@ figcaption{display:flex;justify-content:space-between;gap:1rem;margin-top:.85rem
     </div>
   </div>
 </footer>
+
+<!-- Floating preview for the services list (desktop, fine pointer only). Fixed and hidden until used, it sits last
+     so that the first use of each photo in page order, the copy the build embeds, is one that shows without JS. -->
+<div class="svc-preview" aria-hidden="true">
+  <img alt="" src="img/un-1565183928294-7063f23ce0f8.webp">
+  <img alt="" src="img/tt-570487230627758091.webp">
+  <img alt="" src="img/tt-594572736190496772.webp">
+  <img alt="" src="img/un-1530124566582-a618bc2615dc.webp">
+  <img alt="" src="img/un-1505798577917-a65157d3320a.webp">
+  <img alt="" src="img/tt-575564470452658184.webp">
+</div>
 
 <script src="https://cdn.jsdelivr.net/npm/gsap@3.15.1/dist/gsap.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/gsap@3.15.1/dist/ScrollTrigger.min.js"></script>

@@ -206,7 +206,10 @@ async function assemblyStatic(page, tag) {
   await page.evaluate(() => document.querySelector('.assembly__photo img').scrollIntoView({ block: 'center' }));
   await sleep(700);
   if (!(await visibleAt(page, '.assembly__photo img'))) out.push(`${tag}: photo not visible below the drawing`);
-  const below = await page.evaluate(() => document.querySelector('.assembly__photo').getBoundingClientRect().top >= document.querySelector('.assembly__svg').getBoundingClientRect().bottom - 1);
+  // visibleAt also hits a 1x1 placeholder (dist: a deduplicated copy without the script that fills it)
+  const nw = await page.evaluate(() => { const i = document.querySelector('.assembly__photo img'); return i.complete ? i.naturalWidth : 0; });
+  if (!(nw > 1)) out.push(`${tag}: photo not loaded (naturalWidth ${nw})`);
+  const below =await page.evaluate(() => document.querySelector('.assembly__photo').getBoundingClientRect().top >= document.querySelector('.assembly__svg').getBoundingClientRect().bottom - 1);
   if (!below) out.push(`${tag}: photo is not below the drawing`);
   return out;
 }
