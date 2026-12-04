@@ -1,16 +1,19 @@
 #!/usr/bin/env python3
 """Generate the exploded sideboard line drawing for the "Scroll to build it" section.
 
-Run: python3 ez-cabinet/tools/assembly_drawing.py
+Run: python3 ez-cabinet/tools/assembly_drawing.py   (then rebuild with build.py)
 Rewrites, in ez-cabinet/src/index.html, the SVG between <!-- assembly-svg:start/end --> and the JS data
-between // assembly-data:start/end. Then rebuild with build.py.
+between // assembly-data:start/end.
 
-The sideboard (60" W x 32" H x 18" D, two arched doors, a shelf, a plinth) is modelled as boxes and
+The sideboard (60" W x 32" H x 18" D, two arched doors, a shelf, a plinth, no drawer) is modelled as boxes and
 small prisms in inches and drawn in an elevation oblique: the front face is true shape, so the arches stay
-circular, and depth recedes up and to the left. Parts fly home one at a time (ORDER). Hidden lines are
-computed for every build stage (all exploded, then one more part home at each stage), and each piece of
-line carries data-v, one character per stage: "1" visible, "0" hidden. Pieces never visible are dropped.
-The page shows the last character (assembled) without JS; the script steps through the rest.
+circular, and depth recedes up and to the left. Each part slides home along one axis (x, y or z).
+
+Parts fly home one flight at a time (FLIGHTS). Hidden lines are computed for every state of the build: each
+flight is sampled at SUB positions, so a moving part hides what is behind it while it travels, not only once it
+lands. Each piece of line carries data-v, one character per state ("1" visible, "0" hidden); pieces never visible
+are dropped. Without JS the page shows the last character (assembled); the page script picks the state from the
+parts' live positions.
 """
 import math
 import re
@@ -25,8 +28,9 @@ SRC = Path(__file__).resolve().parent.parent / "src" / "index.html"
 THETA = math.radians(36)
 K = 0.62
 A, B = K * math.cos(THETA), K * math.sin(THETA)   # screen offset per inch of depth: left A, up B
-S = 9.0                                            # SVG units per inch
-OX, OY = 330.0, 640.0                              # SVG position of the floor-front-left corner (0, 0, 0)
+S = 9.6                                            # SVG units per inch
+OX, OY = 0.0, 0.0                                  # SVG position of the floor-front-left corner; set by centre()
+CENTRE = (600.0, 452.0)                            # where the fully exploded drawing is centred
 VIEW = np.array([A, -B, 1.0])                      # direction of sight, into the drawing
 VIEWBOX = (1200, 900)
 
@@ -159,13 +163,13 @@ for yc in (8.0, 27.0):
     add(box("hinges", W - T - 0.45, W - T, yc - 1.1, yc + 1.1, 1.6, 4.4), box("hinges", W - 2.7, W - T - 0.45, yc - 0.35, yc + 0.35, 0.9, 2.3),
         cylinder("hinges", "z", (W - 2.7, yc), 0.7, 0.3, T, 18))
 
-# cam locks and dowels at the right-hand bottom joint
+# cam locks and dowels at the left-hand bottom joint: dowels and cam bolts along x, cam discs in the bottom
 YB = 4 + T / 2
 for zc in (4.0, 13.5):
-    add(cylinder("cams", "x", (YB, zc), 0.2, W - T - 1.0, W - T + 0.6, 12))          # dowel
+    add(cylinder("cams", "x", (YB, zc), 0.2, T - 0.6, T + 1.0, 12))          # dowel
 for zc in (7.0, 10.5):
-    add(cylinder("cams", "x", (YB, zc), 0.13, W - T - 1.6, W - T + 0.5, 10))         # cam bolt
-    add(cylinder("cams", "y", (W - T - 1.6, zc), 0.5, 4.2, 4 + T + 0.08, 16))        # cam disc
+    add(cylinder("cams", "x", (YB, zc), 0.13, T - 0.5, T + 1.6, 10))         # cam bolt
+    add(cylinder("cams", "y", (T + 1.6, zc), 0.5, 4.2, 4 + T + 0.08, 16))    # cam disc
 
 # drilled holes, shown on faces that face us
 for zc in (4.0, 13.5):
@@ -180,36 +184,76 @@ for zc in (3.2, 15.6):
 
 # ------------------------------------------------------------------ explode + build order
 INCH_EXPLODE = {
-    "side-l": (-19, 0, 0), "side-r": (19, 0, 0), "cams": (9.5, 0, 0),
-    "bottom": (0, -7, 0), "back": (0, 0, 21), "top": (0, 15, 0), "plinth": (0, -15.5, 0),
-    "shelf": (0, 8.5, 0), "hinges": (0, 0, -11), "door-l": (0, 0, -24), "door-r": (0, 0, -24), "pulls": (0, 0, -34),
+    "side-l": (-19, 0, 0), "side-r": (19, 0, 0), "cams": (-9.5, 0, 0),
+    "bottom": (0, -8, 0), "back": (0, 0, 21), "top": (0, 17, 0), "plinth": (0, -17, 0),
+    "shelf": (0, 9, 0), "hinges": (0, 0, -12), "door-l": (0, 0, -26), "door-r": (0, 0, -26), "pulls": (0, 0, -37),
 }
-ORDER = ["side-l", "bottom", "cams", "side-r", "back", "top", "plinth", "shelf", "hinges", "door-l", "door-r", "pulls"]
+# build order, one flight at a time: carcass (bottom, its cam locks and dowels, sides, back, top), plinth, shelf,
+# then hinges, doors, pulls
+FLIGHTS = [["bottom"], ["cams"], ["side-l"], ["side-r"], ["back"], ["top"], ["plinth"], ["shelf"],
+           ["hinges"], ["door-l", "door-r"], ["pulls"]]
+ORDER = [p for f in FLIGHTS for p in f]
+SUB = 6         # sampled positions per flight for the hidden-line states
+NSTATES = len(FLIGHTS) * SUB + 1
 PARTS = ["side-l", "side-r", "top", "bottom", "back", "shelf", "plinth", "door-l", "door-r", "hinges", "cams", "pulls"]
 LETTER = {p: "ABCDEFGHIJKL"[i] for i, p in enumerate(PARTS)}
 NAMES = {"side-l": "left side", "side-r": "right side", "top": "top", "bottom": "bottom", "back": "back panel", "shelf": "shelf",
          "plinth": "plinth", "door-l": "left door", "door-r": "right door", "hinges": "hinges", "cams": "cam locks and dowels", "pulls": "pulls"}
 
-# callouts: anchor on the part (inches, assembled) and the tag's offset from it (SVG units)
-CALLOUT = {
+# Callouts. Exploded layout (shown with the script, while the part is still out): an anchor on the part (inches,
+# assembled position; it travels with the part) and the tag's offset from it (SVG units).
+CALLOUT_X = {
     "side-l": ((0, 24, 12), (-46, -30)),
-    "side-r": ((W - T, 24, 16), (40, -40)),
+    "side-r": ((W, 13, T), (40, 24)),
     "top": ((10, H, 9), (-40, -40)),
-    "bottom": ((8, 4 + T, 9), (-62, 20)),
+    "bottom": ((8, 4 + T, 9), (-70, 28)),
     "back": ((8, 29, D), (-40, -36)),
-    "shelf": ((50, 17.5 + T, 12), (44, -30)),
+    "shelf": ((50, 17.5 + T, 12), (44, -44)),
     "plinth": ((10, 0, 2.5), (-44, 26)),
-    "door-l": ((4, 9, 0), (-44, 26)),
-    "door-r": ((56, 9, 0), (40, 34)),
-    "hinges": ((W - 2.7, 8.0, 0.3), (44, 24)),
-    "cams": ((W - T + 0.5, YB, 10.5), (40, 30)),
+    "door-l": ((4.3, 13, 0), (50, 12)),
+    "door-r": ((55.7, 13, 0), (-50, 12)),
+    "hinges": ((T, 27.0, 3.0), (-95, -6)),
+    "cams": ((T - 0.5, YB, 7.0), (-40, 30)),
     "pulls": ((32.0, 21.0, -1.05), (40, -34)),
+}
+# Static layout (no JS, reduced motion, short screens: the assembled drawing, hidden lines ghosted): an anchor
+# and either the tag's absolute position in the viewBox (tags ring the cabinet, clear of the dimensions) or,
+# with a third item True, an offset from the anchor.
+CALLOUT_S = {
+    "back": ((T, 27, D), (240, 300)),
+    "hinges": ((2.7, 27.0, 0.3), (240, 365)),
+    "side-l": ((0, 20, 9), (240, 430)),
+    "bottom": ((10, 4 + T, 6), (240, 560)),
+    "cams": ((T - 0.5, YB, 7.0), (240, 625)),
+    "top": ((14, H, 9), (430, 160)),
+    "side-r": ((W, 22, 0), (1090, 400)),
+    "shelf": ((52, 17.5 + T, 4), (1090, 480)),
+    "plinth": ((14, 0, 2.5), (430, 715)),
+    "door-l": ((4.3, 12, 0), (50, 10), True),
+    "door-r": ((55.7, 12, 0), (-50, 10), True),
+    "pulls": ((32.3, 21.0, -1.05), (50, -26), True),
 }
 
 
-def stage_offsets(stage):
-    home = set(ORDER[:stage])
-    return {p: (np.zeros(3) if p in home else np.array(INCH_EXPLODE[p], float)) for p in INCH_EXPLODE}
+def centre():
+    """Place the drawing so the fully exploded state is centred on CENTRE."""
+    global OX, OY
+    off = state_offsets(0)
+    pts = np.array([q + off[so.part] for so in SOLIDS for e in so.edges for q in e])
+    sx, sy = S * (pts[:, 0] - A * pts[:, 2]), -S * (pts[:, 1] + B * pts[:, 2])
+    OX = CENTRE[0] - (sx.min() + sx.max()) / 2
+    OY = CENTRE[1] - (sy.min() + sy.max()) / 2
+
+
+def state_offsets(i):
+    """Offsets (inches) at state i: flights before i // SUB are home, flight i // SUB is (i % SUB) / SUB of the way."""
+    f, j = divmod(i, SUB)
+    out = {}
+    for k, fl in enumerate(FLIGHTS):
+        left = 0.0 if k < f else (1 - j / SUB if k == f else 1.0)
+        for part in fl:
+            out[part] = np.array(INCH_EXPLODE[part], float) * left
+    return out
 
 
 # ------------------------------------------------------------------ hidden lines
@@ -248,8 +292,8 @@ def visibility(items, mids, owners):
         for n, poly in s.faces:
             if n @ VIEW < 0:   # only faces turned towards us can hide anything
                 faces.append((PARTS.index(s.part), n, poly))
-    for stage in range(len(ORDER) + 1):
-        off = stage_offsets(stage)
+    for stage in range(NSTATES):
+        off = state_offsets(stage)
         offs = np.array([off[p] for p in PARTS])
         Q = mids + offs[part_of]
         q = (proj(Q) - (OX, OY)) / S    # screen, inches
@@ -300,6 +344,45 @@ def path_d(runs):
     return "".join(d)
 
 
+MINRUN = 6      # runs shorter than this many samples (0.3 inch) take a neighbour's visibility
+
+
+def runs_of(sigs):
+    """Split one line's per-sample signatures into [start, end, sig] runs, folding short runs into a neighbour
+    (so occlusion boundaries that move a little between states do not shred the line into specks)."""
+    runs = []
+    for k, sg in enumerate(sigs):
+        if runs and runs[-1][2] == sg:
+            runs[-1][1] = k + 1
+        else:
+            runs.append([k, k + 1, sg])
+    while len(runs) > 1:
+        lens = [r[1] - r[0] for r in runs]
+        i = min(range(len(runs)), key=lambda q: lens[q])
+        if lens[i] >= MINRUN:
+            break
+        nb = [q for q in (i - 1, i + 1) if 0 <= q < len(runs)]
+        j = max(nb, key=lambda q: lens[q])
+        lo, hi = min(i, j), max(i, j)
+        runs[lo:hi + 1] = [[runs[lo][0], runs[hi][1], runs[j][2]]]
+        # merge equal neighbours created by the fold
+        q = 1
+        while q < len(runs):
+            if runs[q][2] == runs[q - 1][2]:
+                runs[q - 1][1] = runs[q][1]
+                del runs[q]
+            else:
+                q += 1
+    return runs
+
+
+def callout_geom(tx, ty):
+    """Dot at the anchor, leader to the edge of the 1em ring, both relative to the tag centre."""
+    L = math.hypot(tx, ty)
+    return (f'<circle class="callout__dot" pathLength="1" cx="{fmt(-tx)}" cy="{fmt(-ty)}" r="0.16em"/>'
+            f'<line pathLength="1" x1="{fmt(-tx)}" y1="{fmt(-ty)}" x2="{-tx / L:.3f}em" y2="{-ty / L:.3f}em"/>')
+
+
 def build_svg():
     items, mids, owners, bounds = samples()
     vis = visibility(items, mids, owners)
@@ -308,38 +391,29 @@ def build_svg():
     start = 0
     for idx, b in enumerate(bounds):
         n = len(b) - 1
-        s = sig[start:start + n]
-        k = 0
-        while k < n:
-            j = k
-            while j + 1 < n and s[j + 1] == s[k]:
-                j += 1
-            if "1" in s[k]:
+        for k, j, sg in runs_of(list(sig[start:start + n])):
+            if "1" in sg:
                 part, cls, _ = items[idx]
-                groups.setdefault((part, cls, s[k]), []).append(b[k:j + 2])
-            k = j + 1
+                groups.setdefault((part, cls, sg), []).append(b[k:j + 1])
         start += n
 
     out = []
-    ox, oy = OX, OY
     for part in PARTS:
         out.append(f'<g class="part" data-part="{part}">')
         for cls in ("e", "d", "h"):
-            for (p, c, s), runs in sorted(groups.items()):
+            for (p, c, sg), runs in sorted(groups.items()):
                 if p == part and c == cls:
-                    # drop specks: runs shorter than 0.1 inch
-                    runs = [r for r in runs if np.linalg.norm(r[-1] - r[0]) > 0.1 or len(r) > 3]
-                    if runs:
-                        out.append(f'<path class="{c}" data-v="{s}" pathLength="1" d="{path_d(runs)}"/>')
-        anchor, (tx, ty) = CALLOUT[part]
-        ax, ay = proj(anchor)
-        cx, cy = ax + tx, ay + ty
-        L = math.hypot(tx, ty)
-        ux, uy = tx / L, ty / L
-        out.append(f'<g class="callout" data-for="{part}" transform="translate({fmt(cx)} {fmt(cy)})">'
-                   f'<circle class="callout__dot" pathLength="1" cx="{fmt(-tx)}" cy="{fmt(-ty)}" r="0.16em"/>'
-                   f'<line pathLength="1" x1="{fmt(-tx)}" y1="{fmt(-ty)}" x2="{-ux:.3f}em" y2="{-uy:.3f}em"/>'
-                   f'<circle pathLength="1" r="1em"/><text dy="0.36em">{LETTER[part]}</text></g>')
+                    out.append(f'<path class="{c}" data-v="{sg}" pathLength="1" d="{path_d(runs)}"/>')
+        # the markup carries the assembled (static) layout; data-x holds the exploded layout the script switches to
+        (ea, (etx, ety)), (sa, (stx, sty), *rel) = CALLOUT_X[part], CALLOUT_S[part]
+        ax, ay = proj(sa)
+        if rel:
+            stx, sty = ax + stx, ay + sty
+        sx, sy = stx - ax, sty - ay
+        ex, ey = proj(ea)
+        out.append(f'<g class="callout" data-for="{part}" transform="translate({fmt(stx)} {fmt(sty)})" '
+                   f'data-x="{fmt(ex + etx)} {fmt(ey + ety)} {fmt(etx)} {fmt(ety)}">'
+                   f'{callout_geom(sx, sy)}<circle pathLength="1" r="1em"/><text dy="0.36em">{LETTER[part]}</text></g>')
         out.append("</g>")
     return "\n".join(out)
 
@@ -372,6 +446,7 @@ def dims():
 
 
 def render():
+    centre()
     vb = f"0 0 {VIEWBOX[0]} {VIEWBOX[1]}"
     desc = ("A line drawing of a low two-door sideboard with arched door panels, its parts drawn apart and lettered: "
             + ", ".join(f"{LETTER[p]} {NAMES[p]}" for p in PARTS)
@@ -384,19 +459,23 @@ def render():
 def js_data():
     ex = {p: svg_vec(v) for p, v in INCH_EXPLODE.items()}
     body = ", ".join(f"'{p}': [{fmt(ex[p][0])}, {fmt(ex[p][1])}]" for p in ORDER)
-    return (f"  // generated by tools/assembly_drawing.py: offsets in SVG units, keys in build order\n"
-            f"  const ASSEMBLY_EXPLODE = {{ {body} }};\n")
+    flights = ", ".join("[" + ", ".join(f"'{p}'" for p in f) + "]" for f in FLIGHTS)
+    return ("  // generated by tools/assembly_drawing.py: exploded offsets in SVG units, keys in build order;\n"
+            "  // parts fly home a flight at a time, and each flight has ASSEMBLY_SUB hidden-line states (data-v)\n"
+            f"  const ASSEMBLY_EXPLODE = {{ {body} }};\n"
+            f"  const ASSEMBLY_FLIGHTS = [{flights}];\n"
+            f"  const ASSEMBLY_SUB = {SUB};\n")
 
 
 def main():
     svg = render()
     html = SRC.read_text(encoding="utf-8")
-    a = re.compile(r"(<!-- assembly-svg:start -->\n).*?(\n\s*<!-- assembly-svg:end -->)", re.S)
-    j = re.compile(r"(// assembly-data:start\n).*?(\s*// assembly-data:end)", re.S)
+    a = re.compile(r"(<!-- assembly-svg:start -->).*?([ \t]*<!-- assembly-svg:end -->)", re.S)
+    j = re.compile(r"(// assembly-data:start).*?([ \t]*// assembly-data:end)", re.S)
     if not a.search(html) or not j.search(html):
         sys.exit("markers not found in src/index.html")
-    html = a.sub(lambda m: m.group(1) + svg + m.group(2), html)
-    html = j.sub(lambda m: m.group(1) + js_data().rstrip("\n") + m.group(2), html)
+    html = a.sub(lambda m: m.group(1) + "\n" + svg + "\n" + m.group(2), html, count=1)
+    html = j.sub(lambda m: m.group(1) + "\n" + js_data() + m.group(2), html, count=1)
     SRC.write_text(html, encoding="utf-8")
     print(f"assembly drawing: {len(svg):,} bytes of SVG")
 
