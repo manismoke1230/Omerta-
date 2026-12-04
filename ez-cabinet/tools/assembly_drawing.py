@@ -13,7 +13,8 @@ Parts fly home one flight at a time (FLIGHTS). Hidden lines are computed for eve
 flight is sampled at SUB positions, so a moving part hides what is behind it while it travels, not only once it
 lands. Each piece of line carries data-v, one character per state ("1" visible, "0" hidden); pieces never visible
 are dropped. Without JS the page shows the last character (assembled); the page script picks the state from the
-parts' live positions.
+parts' live positions. Each part also carries a draw-in set (class "w"): the lines visible in the fully exploded
+state, unsplit and ordered as a pen tour, shown only while the strokes draw in, so lines draw continuously.
 """
 import math
 import re
@@ -376,6 +377,25 @@ def runs_of(sigs):
     return runs
 
 
+def pen_tour(runs):
+    """Order (and flip) runs so a pen drawing them in sequence travels little: greedy nearest neighbour on screen,
+    starting top left. The draw-in animates one path per part and class, so this is the order lines appear in."""
+    left = [proj(r) for r in runs]
+    keep = list(runs)
+    out, pos = [], np.array([-1e9, -1e9])
+    while keep:
+        best, bi, flip = None, 0, False
+        for i, q in enumerate(left):
+            for f, end in ((False, q[0]), (True, q[-1])):
+                d = np.hypot(*(end - pos)) if pos[0] > -1e8 else end[0] + end[1]
+                if best is None or d < best:
+                    best, bi, flip = d, i, f
+        r, q = keep.pop(bi), left.pop(bi)
+        out.append(r[::-1] if flip else r)
+        pos = q[0] if flip else q[-1]
+    return out
+
+
 def callout_geom(tx, ty):
     """Dot at the anchor, leader to the edge of the 1em ring, both relative to the tag centre."""
     L = math.hypot(tx, ty)
@@ -388,18 +408,30 @@ def build_svg():
     vis = visibility(items, mids, owners)
     sig = np.array(["".join("1" if v else "0" for v in col) for col in vis.T])
     groups = {}   # (part, cls, sig) -> list of runs (point arrays)
+    draw = {}     # (part, cls) -> runs visible in the fully exploded state, unsplit: the draw-in set
     start = 0
     for idx, b in enumerate(bounds):
         n = len(b) - 1
-        for k, j, sg in runs_of(list(sig[start:start + n])):
+        part, cls, _ = items[idx]
+        rs = runs_of(list(sig[start:start + n]))
+        for k, j, sg in rs:
             if "1" in sg:
-                part, cls, _ = items[idx]
                 groups.setdefault((part, cls, sg), []).append(b[k:j + 1])
+        k0 = None
+        for k, j, sg in rs + [[n, n, "0"]]:
+            if sg[0] == "1" and k0 is None:
+                k0 = k
+            elif sg[0] != "1" and k0 is not None:
+                draw.setdefault((part, cls), []).append(b[k0:k + 1])
+                k0 = None
         start += n
 
     out = []
     for part in PARTS:
         out.append(f'<g class="part" data-part="{part}">')
+        for cls in ("e", "d", "h"):
+            if (part, cls) in draw:
+                out.append(f'<path class="{cls} w" pathLength="1" d="{path_d(pen_tour(draw[(part, cls)]))}"/>')
         for cls in ("e", "d", "h"):
             for (p, c, sg), runs in sorted(groups.items()):
                 if p == part and c == cls:
