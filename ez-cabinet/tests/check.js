@@ -17,6 +17,7 @@ const VIEWPORTS = {
   '1200x800': { width: 1200, height: 800 },
   '1024x768': { width: 1024, height: 768 },
   '1280x620': { width: 1280, height: 620 },
+  '1200x609': { width: 1200, height: 609 }, // the Claude app viewer's frame
   '390x844': { width: 390, height: 844, isMobile: true, hasTouch: true },
   '375x667': { width: 375, height: 667, isMobile: true, hasTouch: true },
   '844x390': { width: 844, height: 390, isMobile: true, hasTouch: true },
