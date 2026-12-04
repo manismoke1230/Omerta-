@@ -227,8 +227,8 @@ CALLOUT_S = {
     "bottom": ((10, 4 + T, 6), (240, 560)),
     "cams": ((T - 0.5, YB, 7.0), (240, 625)),
     "top": ((14, H, 9), (430, 160)),
-    "side-r": ((W, 22, 0), (1090, 400)),
-    "shelf": ((52, 17.5 + T, 4), (1090, 480)),
+    "side-r": ((W, 22, 0), (1090, 392)),          # B and F cross the 32" line clear of its label
+    "shelf": ((52, 17.5 + T, 4), (1090, 590)),
     "plinth": ((14, 0, 2.5), (430, 715)),
     "door-l": ((4.3, 12, 0), (50, 10), True),
     "door-r": ((55.7, 12, 0), (-50, 10), True),
@@ -480,10 +480,12 @@ def dims():
 def render():
     centre()
     vb = f"0 0 {VIEWBOX[0]} {VIEWBOX[1]}"
+    # slice: the pinned frame is exactly 4:3, so nothing is cut there; the static layout gives the svg a shorter
+    # box (CSS aspect-ratio) to trim the empty bands above and below the assembled drawing
     desc = ("A line drawing of a low two-door sideboard with arched door panels, its parts drawn apart and lettered: "
             + ", ".join(f"{LETTER[p]} {NAMES[p]}" for p in PARTS)
             + '. On scroll the parts slide together into the finished cabinet, 60 inches wide, 32 high and 18 deep.')
-    return (f'<svg class="assembly__svg" viewBox="{vb}" role="img" aria-labelledby="asm-t asm-d">\n'
+    return (f'<svg class="assembly__svg" viewBox="{vb}" preserveAspectRatio="xMidYMid slice" role="img" aria-labelledby="asm-t asm-d">\n'
             f'<title id="asm-t">Exploded drawing of a sideboard being assembled</title>\n<desc id="asm-d">{desc}</desc>\n'
             f'<g class="assembly__model">\n{build_svg()}\n</g>\n<g class="assembly__dims">\n{dims()}\n</g>\n</svg>')
 

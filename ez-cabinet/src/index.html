@@ -394,21 +394,23 @@ figcaption{display:flex;justify-content:space-between;gap:1rem;margin-top:.85rem
 /* assembled drawing without the build: the hidden interior is ghosted so every callout points at something */
 .assembly:not(.assembly--pin) .assembly__svg [data-v$="0"]{opacity:.24}
 .assembly:not(.assembly--pin) .assembly__svg .w{display:none}
+/* the 1200x900 viewBox is sized for the exploded state: the static box is shorter (the svg slices) and nudged left to centre the assembled drawing */
+.assembly:not(.assembly--pin) .assembly__svg{aspect-ratio:1200/660;margin-left:-5%}
 .assembly__photo{margin-top:clamp(2rem,4vw,3.5rem)}
 .assembly__shot{position:relative;overflow:hidden;aspect-ratio:4/3;background:var(--walnut)}
 .assembly__shot img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
 
-.assembly--pin .assembly__inner{height:100vh;height:100svh;padding-block:clamp(5.5rem,12vh,8rem) clamp(1.5rem,4vh,2.75rem);grid-template-rows:auto minmax(0,1fr) auto auto;row-gap:1rem;align-items:stretch}
+.assembly--pin .assembly__inner{height:100vh;height:100svh;padding-block:clamp(5.5rem,12vh,8rem) clamp(1.5rem,4vh,2.75rem);grid-template-rows:auto minmax(0,1fr) auto;row-gap:1rem;align-items:stretch}
 .assembly--pin .assembly__head{grid-row:1;gap:1rem}
 .assembly--pin .assembly__cue{display:inline-flex;align-items:center;gap:.8rem;font:500 .68rem/1 var(--f-mono);letter-spacing:.14em;text-transform:uppercase;color:var(--fg-muted)}
 .assembly__cue-line{position:relative;width:2.6rem;height:1px;overflow:hidden;background:var(--line)}
 .assembly__cue-line::after{content:"";position:absolute;inset:0;background:var(--brass);transform:scaleX(var(--cue,0));transform-origin:left}
-.assembly--pin .assembly__count{display:flex;align-items:baseline;gap:.6rem;grid-column:1/span 4;grid-row:3;font:500 .7rem/1 var(--f-mono);letter-spacing:.14em;color:var(--fg-muted)}
-.assembly__count b{font:900 min(9vw,15vh,9.5rem)/.8 var(--f-display);letter-spacing:-.03em;color:var(--brass)}
-.assembly--pin .assembly__steps{grid-row:4;position:relative;display:block;min-height:8.5rem}
+.assembly--pin .assembly__count{display:flex;align-items:baseline;gap:.6rem;grid-column:1/span 4;grid-row:2;align-self:center;font:500 .7rem/1 var(--f-mono);letter-spacing:.14em;color:var(--fg-muted)}
+.assembly__count b{font:900 min(11vw,17vh,12rem)/.8 var(--f-display);letter-spacing:-.03em;color:var(--brass)}
+.assembly--pin .assembly__steps{grid-row:3;position:relative;display:block;min-height:8.5rem}
 .assembly--pin .assembly__step{position:absolute;left:0;right:0;bottom:0}
 /* the script sizes the 4:3 frame to fit the stage (container queries would scope the FIG. counter) */
-.assembly--pin .assembly__stage{grid-row:1/span 4;min-height:0;display:grid;place-items:center}
+.assembly--pin .assembly__stage{grid-row:1/span 3;min-height:0;display:grid;place-items:center}
 .assembly--pin .assembly__frame{width:100%;aspect-ratio:4/3;
   background-image:linear-gradient(rgba(201,162,77,.06) 1px,transparent 1px),linear-gradient(90deg,rgba(201,162,77,.06) 1px,transparent 1px);background-size:32px 32px;background-position:-1px -1px}
 .assembly--pin .assembly__svg{position:absolute;inset:0;width:100%;height:100%}
@@ -889,7 +891,7 @@ figcaption{display:flex;justify-content:space-between;gap:1rem;margin-top:.85rem
       <div class="assembly__stage">
         <div class="assembly__frame">
           <!-- assembly-svg:start -->
-<svg class="assembly__svg" viewBox="0 0 1200 900" role="img" aria-labelledby="asm-t asm-d">
+<svg class="assembly__svg" viewBox="0 0 1200 900" preserveAspectRatio="xMidYMid slice" role="img" aria-labelledby="asm-t asm-d">
 <title id="asm-t">Exploded drawing of a sideboard being assembled</title>
 <desc id="asm-d">A line drawing of a low two-door sideboard with arched door panels, its parts drawn apart and lettered: A left side, B right side, C top, D bottom, E back panel, F shelf, G plinth, H left door, I right door, J hinges, K cam locks and dowels, L pulls. On scroll the parts slide together into the finished cabinet, 60 inches wide, 32 high and 18 deep.</desc>
 <g class="assembly__model">
@@ -946,7 +948,7 @@ figcaption{display:flex;justify-content:space-between;gap:1rem;margin-top:.85rem
 <path class="h" data-v="1111111111111111111111111111111111111111111100001111111100000000000" pathLength="1" d="M850 403.9L850.1 403L850.6 402.6L851.1 403L851.5 404L851.7 405.1L851.5 406L851.4 406.1"/>
 <path class="h" data-v="1111111111111111111111111111111111111111111101111111111100000000000" pathLength="1" d="M909.7 408.8L909.8 407.9L910.3 407.6L910.8 408L911.1 408.6"/>
 <path class="h" data-v="1111111111111111111111111111111111111111111111011111111000000000000" pathLength="1" d="M911.3 428.9L911.4 429.3L911.2 430.2L910.8 430.5L910.3 430.1L909.8 429.2L909.7 428"/>
-<g class="callout" data-for="side-r" transform="translate(1090 400)" data-x="969.5 538 40 24"><circle class="callout__dot" pathLength="1" cx="-156.9" cy="30.3" r="0.16em"/><line pathLength="1" x1="-156.9" y1="30.3" x2="-0.982em" y2="0.189em"/><circle pathLength="1" r="1em"/><text dy="0.36em">B</text></g>
+<g class="callout" data-for="side-r" transform="translate(1090 392)" data-x="969.5 538 40 24"><circle class="callout__dot" pathLength="1" cx="-156.9" cy="38.3" r="0.16em"/><line pathLength="1" x1="-156.9" y1="38.3" x2="-0.972em" y2="0.237em"/><circle pathLength="1" r="1em"/><text dy="0.36em">B</text></g>
 </g>
 <g class="part" data-part="top">
 <path class="e w" pathLength="1" d="M270.5 271.3L270.5 278.5M270.5 278.5L357.1 341.5M357.1 341.5L933.1 341.5M933.1 341.5L933.1 334.3M933.1 334.3L357.1 334.3M357.1 334.3L357.1 341.5M357.1 334.3L270.5 271.3M270.5 271.3L846.5 271.3M846.5 271.3L933.1 334.3"/>
@@ -1079,7 +1081,7 @@ figcaption{display:flex;justify-content:space-between;gap:1rem;margin-top:.85rem
 <path class="e" data-v="1111111111111111111111111111111111111111111111111111111111000000000" pathLength="1" d="M395.3 467.3L401 467.3M395.3 460.1L401 460.1"/>
 <path class="e" data-v="1111111111111111111111111111111111111111111111111111111111100000000" pathLength="1" d="M374.6 467.3L395.3 467.3M374.6 460.1L395.3 460.1"/>
 <path class="e" data-v="1111111111111111111111111111111111111111111111111111111111110000000" pathLength="1" d="M360.7 467.3L374.6 467.3M360.7 460.1L374.6 460.1"/>
-<g class="callout" data-for="shelf" transform="translate(1090 480)" data-x="823.4 380.3 44 -44"><circle class="callout__dot" pathLength="1" cx="-252.9" cy="-27.7" r="0.16em"/><line pathLength="1" x1="-252.9" y1="-27.7" x2="-0.994em" y2="-0.109em"/><circle pathLength="1" r="1em"/><text dy="0.36em">F</text></g>
+<g class="callout" data-for="shelf" transform="translate(1090 590)" data-x="823.4 380.3 44 -44"><circle class="callout__dot" pathLength="1" cx="-252.9" cy="-137.7" r="0.16em"/><line pathLength="1" x1="-252.9" y1="-137.7" x2="-0.878em" y2="-0.478em"/><circle pathLength="1" r="1em"/><text dy="0.36em">F</text></g>
 </g>
 <g class="part" data-part="plinth">
 <path class="e w" pathLength="1" d="M299.3 547.1L299.3 585.5M299.3 585.5L302.9 588.1M302.9 588.1L302.9 549.7M302.9 549.7L299.3 547.1M299.3 547.1L836.9 547.1M836.9 547.1L840.5 549.7M840.5 549.7L302.9 549.7M302.9 549.7L302.9 588.1M302.9 588.1L360.7 630.1M360.7 630.1L364.3 632.7M364.3 632.7L901.9 632.7M901.9 632.7L901.9 594.3M901.9 594.3L364.3 594.3M364.3 594.3L364.3 632.7M360.7 630.1L360.7 591.7M360.7 591.7L364.3 594.3M367.9 591.7L360.7 591.7M360.7 591.7L898.3 591.7M898.3 591.7L901.9 594.3M898.3 591.7L891.1 591.7M891.1 591.7L833.3 549.7M833.3 549.7L833.3 588.1M833.3 588.1L838.4 591.8M833.8 588.1L362.9 588.1M360.7 591.7L360.7 630.1M360.7 591.7L302.9 549.7M302.9 549.7L310.1 549.7M310.1 549.7L367.9 591.7M833.3 549.7L840.5 549.7M840.5 549.7L898.3 591.7"/>
