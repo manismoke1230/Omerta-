@@ -394,7 +394,9 @@ figcaption{display:flex;justify-content:space-between;gap:1rem;margin-top:.85rem
 .assembly__svg .h{stroke-width:.9}
 .assembly__svg .callout,.assembly__svg .dim{color:var(--muted-ink)}
 .assembly__svg :is(.callout,.dim) :is(path,line,circle){stroke-width:1}
-.assembly__svg :is(.callout,.dim) text{font:500 15px var(--f-mono);letter-spacing:.04em;fill:currentColor;stroke:none}
+/* sized on the group: the letter is 1em and the callout ring (r="1em") follows it */
+.assembly__svg :is(.callout,.dim){font:500 16px var(--f-mono);letter-spacing:.04em}
+.assembly__svg :is(.callout,.dim) text{fill:currentColor;stroke:none}
 .assembly__svg .callout text{text-anchor:middle}
 /* assembled drawing without the build: the hidden interior is ghosted so every callout points at something */
 .assembly:not(.assembly--pin) .assembly__svg [data-v$="0"]{opacity:.24}
@@ -569,6 +571,11 @@ figcaption{display:flex;justify-content:space-between;gap:1rem;margin-top:.85rem
   .nav{gap:1rem;letter-spacing:.1em}
 }
 
+/* short desktops, such as the 1200x609 Claude app viewer: the drawing renders at ~0.55x, so enlarge the tags */
+@media (min-width:900px) and (max-height:760px){
+  .assembly__svg :is(.callout,.dim){font-size:21px}
+}
+
 @media (max-width:899px){
   .grid{grid-template-columns:repeat(6,minmax(0,1fr))}
   .nav,.header__cta{display:none}
@@ -659,7 +666,7 @@ figcaption{display:flex;justify-content:space-between;gap:1rem;margin-top:.85rem
   .assembly__svg .d{stroke-width:2.3}
   .assembly__svg .h{stroke-width:1.8}
   .assembly__svg :is(.callout,.dim) :is(path,line,circle){stroke-width:2}
-  .assembly__svg :is(.callout,.dim) text{font-size:30px}
+  .assembly__svg :is(.callout,.dim){font-size:30px}
 }
 
 @media (max-width:520px){

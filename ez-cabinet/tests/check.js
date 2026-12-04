@@ -266,6 +266,34 @@ async function assemblyStatic(page, tag) {
   return out;
 }
 
+/** Each callout letter's box inside its ring (r=1em of the group); with minPx, callout letters and dimension labels
+ *  at least that many px tall on screen (font-size times the drawing's scale). */
+async function assemblyLabels(page, tag, minPx) {
+  const r = await page.evaluate(() => {
+    const px = t => parseFloat(getComputedStyle(t).fontSize) * t.getScreenCTM().a;
+    return {
+      callouts: Array.from(document.querySelectorAll('.assembly__svg .callout')).map(c => {
+        const t = c.querySelector('text'), rb = c.querySelector(':scope > circle:not(.callout__dot)').getBBox(), b = t.getBBox();
+        const rad = rb.width / 2, cx = rb.x + rad, cy = rb.y + rad;
+        const far = Math.max(...[[b.x, b.y], [b.x + b.width, b.y], [b.x, b.y + b.height], [b.x + b.width, b.y + b.height]]
+          .map(([x, y]) => Math.hypot(x - cx, y - cy)));
+        return { id: t.textContent.trim(), fill: far / rad, px: px(t) };
+      }),
+      dims: Array.from(document.querySelectorAll('.assembly__svg .dim text')).map(t => ({ id: t.textContent.trim(), px: px(t) })),
+    };
+  });
+  const out = [];
+  const outside = r.callouts.filter(c => c.fill > 1);
+  if (outside.length) out.push(`${tag}: callout letters reach outside their rings (up to ${Math.max(...outside.map(c => c.fill)).toFixed(2)}x the radius): ${outside.map(c => c.id).join('')}`);
+  if (minPx) {
+    for (const [what, list, sep] of [['callout letters', r.callouts, ''], ['dimension labels', r.dims, ' ']]) {
+      const small = list.filter(l => !(l.px >= minPx));
+      if (small.length) out.push(`${tag}: ${what} ${Math.min(...small.map(l => l.px)).toFixed(1)}px on screen, expected >= ${minPx}: ${small.map(l => l.id).join(sep)}`);
+    }
+  }
+  return out;
+}
+
 /** The pinned 4:3 drawing/photo frame fits its stage: width ~ min(stage width, stage height x 4/3), inside the stage
  *  and the viewport. Returns a failure string or null. */
 async function assemblyFrameFit(page, tag) {
@@ -600,6 +628,7 @@ const CHECKS = {
         await sleep(600);
         (await overlaps(page, ASSEMBLY_SELS)).forEach(m => out.push(`static layout: ${m}`));
         out.push(...await assemblyStatic(page, 'static layout'));
+        out.push(...await assemblyLabels(page, 'static layout'));
         return out;
       }
       if (!(await hasPin(page, '.assembly'))) { out.push('no pinned ScrollTrigger for .assembly'); return out; }
@@ -607,6 +636,8 @@ const CHECKS = {
       await scrollPin(page, '.assembly', 0.02);
       const exploded = (await partOffsets(page)).filter(o => o.d >= 40);
       if (exploded.length < 6) out.push(`p=0.02: only ${exploded.length} parts offset by >= 40 units`);
+      // G1: legible tags in the Claude app viewer frame, at least 11px as on a 1440x900 screen
+      out.push(...await assemblyLabels(page, 'p=0.02', viewport.name === '1200x609' ? 11 : 0));
       for (const p of [0.15, 0.5, 0.85]) {
         await scrollPin(page, '.assembly', p);
         (await overlaps(page, ASSEMBLY_SELS)).forEach(m => out.push(`p=${p}: ${m}`));
