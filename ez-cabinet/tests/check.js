@@ -210,6 +210,56 @@ async function assemblyStatic(page, tag) {
   return out;
 }
 
+/** The pinned 4:3 drawing/photo frame fits its stage: width ~ min(stage width, stage height x 4/3), inside the stage
+ *  and the viewport. Returns a failure string or null. */
+async function assemblyFrameFit(page, tag) {
+  const r = await page.evaluate(() => {
+    const st = document.querySelector('.assembly__stage'), fr = document.querySelector('.assembly__frame');
+    const s = st.getBoundingClientRect(), f = fr.getBoundingClientRect();
+    return { sw: s.width, sh: s.height, sl: s.left, sr: s.right, stp: s.top, sb: s.bottom,
+      fw: f.width, fh: f.height, fl: f.left, fr: f.right, ft: f.top, fb: f.bottom, vw: innerWidth };
+  });
+  const want = Math.min(r.sw, r.sh * 4 / 3);
+  const inside = r.fl >= r.sl - 1 && r.fr <= r.sr + 1 && r.ft >= r.stp - 1 && r.fb <= r.sb + 1 && r.fr <= r.vw + 1;
+  if (Math.abs(r.fw - want) > 2 || !inside) {
+    return `${tag}: frame ${r.fw.toFixed(0)}x${r.fh.toFixed(0)} at x ${r.fl.toFixed(0)}-${r.fr.toFixed(0)}, ` +
+      `stage ${r.sw.toFixed(0)}x${r.sh.toFixed(0)} at x ${r.sl.toFixed(0)}-${r.sr.toFixed(0)} (viewport ${r.vw}), expected width ${want.toFixed(0)}`;
+  }
+  return null;
+}
+
+/** Viewport resizes: at the top of the page then into the pin, while pinned and back, across the mobile breakpoint
+ *  (matchMedia teardown) and below 500px tall (no pin, static frame). */
+async function assemblyResize(browser, url) {
+  const out = [];
+  const c = await browser.newContext({ viewport: { width: 1440, height: 900 } });
+  try {
+    const pg = await c.newPage();
+    await pg.goto(url, { waitUntil: 'load' });
+    await pg.waitForFunction(() => !document.querySelector('.loader'), null, { timeout: 15000 }).catch(() => {});
+    await sleep(500);
+    const resize = async (w, h) => { await pg.setViewportSize({ width: w, height: h }); await sleep(1500); };
+    const fit = async tag => { await scrollPin(pg, '.assembly', 0.5); const m = await assemblyFrameFit(pg, tag); if (m) out.push(m); };
+    await resize(1024, 768);
+    await fit('resized 1440x900 -> 1024x768 at the top, then pinned');
+    await resize(1280, 620);
+    await fit('resized to 1280x620 while pinned');
+    await resize(1440, 900);
+    await fit('resized back to 1440x900 while pinned');
+    await resize(820, 900);
+    await fit('resized to 820x900 (mobile layout) while pinned');
+    await resize(1000, 450);
+    const short = await pg.evaluate(() => ({
+      pin: !!(window.ScrollTrigger && ScrollTrigger.getAll().find(t => t.pin && t.trigger === document.querySelector('.assembly'))),
+      width: document.querySelector('.assembly__frame').style.width,
+    }));
+    if (short.pin || short.width) out.push(`resized to 1000x450: pin ${short.pin}, frame inline width "${short.width}" (expected static)`);
+    await resize(1440, 900);
+    await fit('resized from 1000x450 back to 1440x900');
+  } finally { await c.close(); }
+  return out;
+}
+
 const CHECKS = {
   hosts: {
     viewports: ALL,
@@ -524,6 +574,7 @@ const CHECKS = {
             out.push(...await assemblyStatic(pg, tag));
           } finally { await c.close(); }
         }
+        out.push(...await assemblyResize(browser, page.url()));
       }
       return out;
     },
