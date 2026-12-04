@@ -14,7 +14,12 @@
 <link rel="preconnect" href="https://cdn.jsdelivr.net">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Big+Shoulders+Display:wght@600;800;900&amp;family=Manrope:wght@400;500;700&amp;family=JetBrains+Mono:wght@400;500&amp;display=swap">
 
-<script>document.documentElement.classList.add('js');</script>
+<script>
+document.documentElement.classList.add('js');
+// A slow CDN holds back the page script at the end of the page, and with it the loader's exit. If that script has
+// not started 10s into the load, show the static page, as when the CDN fails (the page script cancels this).
+window.ezFallback = setTimeout(function () { document.documentElement.classList.remove('js'); }, Math.max(0, 10000 - performance.now()));
+</script>
 
 <script type="application/ld+json">
 {
@@ -1553,11 +1558,23 @@ figcaption{display:flex;justify-content:space-between;gap:1rem;margin-top:.85rem
   const $ = (s, c = document) => c.querySelector(s);
   const $$ = (s, c = document) => Array.from(c.querySelectorAll(s));
   const loader = $('.loader');
+  clearTimeout(window.ezFallback);
 
   // If the CDN fails, fall back to the static (fully readable) page.
   if (!window.gsap || !window.ScrollTrigger || !window.SplitText) {
     html.classList.remove('js');
     return;
+  }
+
+  // Started late (a slow CDN or connection): there is no time left for the intro, and the head failsafe may already
+  // show the static page with the visitor reading it. Enhance in place: no loader, no hero intro, no jump to the top,
+  // and the section at the top of the viewport is put back there once the pins add their scroll length (keepPlace).
+  const late = performance.now() > 6000;
+  const mark = late ? $$('main > section, footer').find(s => s.getBoundingClientRect().bottom > 1) : null;
+  const markTop = mark ? mark.getBoundingClientRect().top : 0;
+  if (late) {
+    if (loader) loader.remove();
+    html.classList.add('js');
   }
 
   gsap.registerPlugin(ScrollTrigger, SplitText);
@@ -1576,7 +1593,7 @@ figcaption{display:flex;justify-content:space-between;gap:1rem;margin-top:.85rem
   if (!reduce) html.classList.add('motion-ok');
 
   if ('scrollRestoration' in history) history.scrollRestoration = 'manual';
-  window.scrollTo(0, 0);
+  if (!late) window.scrollTo(0, 0);
   ScrollTrigger.config({ ignoreMobileResize: true });
 
   /* ---------------------------------------------------------------- Lenis */
@@ -2310,7 +2327,7 @@ figcaption{display:flex;justify-content:space-between;gap:1rem;margin-top:.85rem
     digits.forEach((d, i) => { if (d.textContent !== s[i]) d.textContent = s[i]; });
     gsap.set(fill, { scaleX: counter.v / 100 });
   };
-  const firstRun = gsap.to(counter, { v: 86, duration: reduce ? 0.3 : 1.6, ease: E.out, onUpdate: renderCount });
+  const firstRun = late ? null : gsap.to(counter, { v: 86, duration: reduce ? 0.3 : 1.6, ease: E.out, onUpdate: renderCount });
   const wait = ms => new Promise(r => setTimeout(r, ms));
   const heroImg = $('.hero__img');
   const ready = img => img.complete ? Promise.resolve() : new Promise(r => { img.addEventListener('load', r, { once: true }); img.addEventListener('error', r, { once: true }); });
@@ -2339,10 +2356,20 @@ figcaption{display:flex;justify-content:space-between;gap:1rem;margin-top:.85rem
       .add(() => { playHero(); }, '<0.2');
   }
 
-  Promise.race([Promise.all([fontsReady, imgReady, wait(reduce ? 300 : 1500)]), wait(5000)]).then(() => {
+  // late: the section the visitor was reading goes back to where it was (a pinned one to its pin start), then a
+  // refresh sets every scrubbed animation for that position at once instead of scrubbing it there
+  const keepPlace = () => {
+    if (!mark) return;
+    const pin = ScrollTrigger.getAll().find(t => t.pin && t.trigger === mark);
+    window.scrollTo(0, pin ? pin.start : mark.getBoundingClientRect().top + window.scrollY - markTop);
+    ScrollTrigger.refresh();
+  };
+
+  (late ? Promise.resolve() : Promise.race([Promise.all([fontsReady, imgReady, wait(reduce ? 300 : 1500)]), wait(5000)])).then(() => {
     try {
-      prepHero();
+      if (!late) prepHero();
       build();
+      if (late) keepPlace();
     } catch (err) {
       console.error(err);
       html.classList.remove('js', 'motion-ok');
@@ -2351,6 +2378,7 @@ figcaption{display:flex;justify-content:space-between;gap:1rem;margin-top:.85rem
       finish();
       return;
     }
+    if (late) { finish(); return; }
     firstRun.kill();
     gsap.to(counter, { v: 100, duration: reduce ? 0.2 : 0.6, ease: E.inOut, onUpdate: renderCount, onComplete: exitLoader });
   });

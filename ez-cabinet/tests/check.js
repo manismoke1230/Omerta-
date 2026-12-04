@@ -138,6 +138,58 @@ async function visibleAt(page, selector) {
   }, selector);
 }
 
+/**
+ * Failures of the static fallback page (CDN failed or too slow): the loader gone; nothing the intro or a reveal hides
+ * left hidden; every text legible against the background behind it (with the js class, section backgrounds come
+ * from the page script's fixed stage); no scroll lock on html or body, and a wheel scrolls the page.
+ */
+async function fallbackFailures(page) {
+  const out = await page.evaluate(() => {
+    const o = [];
+    const shown = el => {
+      let a = 1;
+      for (let n = el; n && n.nodeType === 1; n = n.parentElement) {
+        const cs = getComputedStyle(n);
+        if (cs.display === 'none' || cs.visibility === 'hidden') return 0;
+        a *= parseFloat(cs.opacity);
+      }
+      return a;
+    };
+    const loader = document.querySelector('.loader');
+    if (loader && shown(loader) > 0.05) o.push('loader still visible');
+    document.querySelectorAll('.header, .hero__title, [data-hero-fade], .badge, [data-reveal], [data-lines], [data-words], .step, .work-card, .review, .fig')
+      .forEach(el => { if (el.getClientRects().length && shown(el) < 0.99) o.push(`hidden: ${el.tagName.toLowerCase()}.${el.className}`); });
+    const rgba = c => (c.match(/[\d.]+/g) || []).map(Number);
+    const lum = c => c.slice(0, 3).map(v => (v /= 255) <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4)
+      .reduce((s, v, i) => s + v * [0.2126, 0.7152, 0.0722][i], 0);
+    const behind = el => {
+      for (let n = el; n; n = n.parentElement) {
+        const c = rgba(getComputedStyle(n).backgroundColor);
+        if (c.length >= 3 && (c.length < 4 || c[3] > 0.5)) return c;
+      }
+      return [255, 255, 255];
+    };
+    const bad = [];
+    document.querySelectorAll('main :is(.label, h1, h2, h3, p, blockquote, dt, dd, summary), footer :is(.label, address, a)').forEach(el => {
+      const r = el.getBoundingClientRect(), fg = rgba(getComputedStyle(el).color);
+      if (r.width < 2 || r.height < 2 || shown(el) < 0.5 || (fg.length > 3 && fg[3] === 0)) return;
+      const bg = behind(el), l1 = lum(fg), l2 = lum(bg), ratio = (Math.max(l1, l2) + 0.05) / (Math.min(l1, l2) + 0.05);
+      if (ratio < 3) bad.push(`${el.tagName.toLowerCase()}.${el.className} rgb(${fg.slice(0, 3)}) on rgb(${bg.slice(0, 3)}) ${ratio.toFixed(1)}:1`);
+    });
+    if (bad.length) o.push(`illegible text, ${bad.length} elements: ${bad.slice(0, 4).join('; ')}`);
+    const locked = [document.documentElement, document.body].filter(e => /hidden|clip/.test(getComputedStyle(e).overflowY));
+    if (locked.length) o.push(`scroll locked: ${locked.map(e => e.tagName.toLowerCase()).join(', ')} overflow-y hidden`);
+    return o;
+  });
+  const y0 = await page.evaluate(() => scrollY);
+  await page.mouse.move(200, 300);
+  await page.mouse.wheel(0, 600);
+  await sleep(600);
+  const y1 = await page.evaluate(() => scrollY);
+  if (y1 <= y0) out.push(`a wheel did not scroll the page (scrollY ${y0} -> ${y1})`);
+  return out;
+}
+
 /* -------------------------------------------------------------- checks */
 
 // Images with no layout box (display:none, e.g. the desktop-only pinned process shots on mobile) are
@@ -664,7 +716,42 @@ const CHECKS = {
       const out = [];
       if (!gone) out.push('loader still visible 10s after the CDN was blocked');
       if (!(await page.locator('h1').first().isVisible())) out.push('h1 not visible with the CDN blocked');
-      return out;
+      out.push(...await fallbackFailures(page));
+      return out.concat(ctx.consoleErrors.filter(e => !/cdn\.jsdelivr\.net|ERR_FAILED/.test(e)).map(e => `console: ${e}`));
+    },
+  },
+  // A slow CDN (its scripts held for 20s): 11s in, the page must look as it does with the CDN blocked. When the
+  // scripts arrive it enhances where the visitor is reading: no jump back to the top, no scroll lock, no errors.
+  slowcdn: {
+    viewports: ['1440x900', '390x844'],
+    slowCdn: 20000,
+    run: async ctx => {
+      const { page } = ctx;
+      const out = [];
+      await page.waitForFunction(() => performance.now() >= 11000, null, { timeout: 30000, polling: 250 });
+      if (await page.evaluate(() => !!window.gsap)) return ['the CDN scripts arrived within 11s: the delay did not hold'];
+      out.push(...(await fallbackFailures(page)).map(m => `11s in: ${m}`));
+      out.push(...ctx.consoleErrors.map(e => `11s in: console: ${e}`));
+      // the visitor reads on: the services section is at the top of the viewport when the scripts arrive
+      await page.evaluate(() => document.querySelector('#services').scrollIntoView());
+      const enhanced = await page.waitForFunction(() => !!window.ScrollTrigger && ScrollTrigger.getAll().some(t => t.pin), null, { timeout: 30000, polling: 250 })
+        .then(() => true, () => false);
+      if (!enhanced) return out.concat('the page did not enhance (no pinned ScrollTrigger) after the scripts arrived');
+      await sleep(2500);
+      const r = await page.evaluate(() => {
+        const b = document.querySelector('.services__head .label').getBoundingClientRect(), l = document.querySelector('.loader');
+        return { y: scrollY, vh: innerHeight, top: b.top, bottom: b.bottom, loader: !!l && getComputedStyle(l).display !== 'none',
+          stopped: document.documentElement.classList.contains('lenis-stopped') };
+      });
+      if (r.y < r.vh) out.push(`after the scripts arrived: back near the top (scrollY ${Math.round(r.y)})`);
+      if (!(r.top >= 0 && r.bottom <= r.vh)) out.push(`after the scripts arrived: the services label is at ${Math.round(r.top)}-${Math.round(r.bottom)}, outside the ${r.vh}px viewport`);
+      if (r.loader) out.push('after the scripts arrived: the loader is showing');
+      if (r.stopped) out.push('after the scripts arrived: scrolling is stopped (lenis-stopped)');
+      await page.mouse.move(200, 300);
+      await page.mouse.wheel(0, 600);
+      await sleep(1200);
+      if ((await page.evaluate(() => scrollY)) <= r.y) out.push('after the scripts arrived: a wheel did not scroll the page');
+      return out.concat(ctx.consoleErrors.map(e => `console: ${e}`));
     },
   },
   size: {
@@ -710,9 +797,11 @@ async function runCheck(browser, base, target, name, check, vpName) {
   page.on('pageerror', e => consoleErrors.push(`pageerror: ${e.message}`));
   if (check.initScript) await page.addInitScript(check.initScript);
   if (check.blockCdn) await page.route('**/cdn.jsdelivr.net/**', route => route.abort());
+  // a slow CDN: hold each request to it, then let it through (the load event waits for the scripts, so only commit)
+  if (check.slowCdn) await page.route('**/cdn.jsdelivr.net/**', route => setTimeout(() => route.continue().catch(() => {}), check.slowCdn));
   try {
-    await page.goto(base + (target === 'src' ? '/src/index.html' : '/index.html'), { waitUntil: 'load' });
-    if (!check.blockCdn) {
+    await page.goto(base + (target === 'src' ? '/src/index.html' : '/index.html'), { waitUntil: check.slowCdn ? 'commit' : 'load' });
+    if (!check.blockCdn && !check.slowCdn) {
       // wait for the intro loader to clear (page failsafe is 9s) before measuring anything
       await page.waitForFunction(() => !document.querySelector('.loader'), null, { timeout: 15000 }).catch(() => {});
       await sleep(500);
