@@ -462,10 +462,13 @@ const CHECKS = {
   process: {
     viewports: ALL,
     run: async ctx => {
-      const { page } = ctx;
+      const { page, viewport } = ctx;
       const out = [];
       if (!(await hasPin(page, '.process'))) {
-        // R2: no pin (short landscape phone / reduced motion) -> static list layout
+        // R2: no pin (short landscape phone / reduced motion) -> static list layout. At 500px tall or more with
+        // motion allowed the pin is expected, so its absence is a failure rather than a pass on the list layout.
+        const motion = await page.evaluate(() => !matchMedia('(prefers-reduced-motion: reduce)').matches);
+        if (viewport.height >= 500 && motion) return ['no pinned ScrollTrigger for .process'];
         await page.evaluate(() => document.querySelector('.process').scrollIntoView());
         await sleep(600);
         const o = await overlaps(page, ['.process__head', '.step__title', '.step__body', '.step__fig', '.step__num']);
