@@ -1979,7 +1979,8 @@ figcaption{display:flex;justify-content:space-between;gap:1rem;margin-top:.85rem
 
     cards.forEach(card => {
       const frame = $('.work-card__frame', card), img = $$('img', frame); // photo + blueprint move together
-      gsap.fromTo(frame, { clipPath: 'inset(0% 0% 0% 100%)' }, {
+      // has-bp frames get the blueprint wipe (blueprints()) instead of the frame clip, as in imageReveals()
+      if (!frame.classList.contains('has-bp')) gsap.fromTo(frame, { clipPath: 'inset(0% 0% 0% 100%)' }, {
         clipPath: 'inset(0% 0% 0% 0%)', ease: E.out,
         scrollTrigger: { trigger: card, containerAnimation: tl, start: 'left 100%', end: 'left 50%', scrub: 1 }
       });

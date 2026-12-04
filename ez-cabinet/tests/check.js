@@ -438,6 +438,12 @@ const CHECKS = {
         if (r.op < 0.95) out.push(`${r.l}: .bp opacity ${r.op} before its reveal, expected ~1`);
         if (r.clip === 'none' || /^inset\(0(%|px)?( 0(%|px)?){0,3}\)$/.test(r.clip)) out.push(`${r.l}: photo already unclipped (${r.clip}) before its reveal`);
       });
+      if (!viewport.mobile) {
+        // G4: a desktop work card with a blueprint reveals by the blueprint wipe alone, without a frame clip on top
+        const clipped = await page.evaluate(() => Array.from(document.querySelectorAll('.work-card__frame.has-bp'))
+          .map(f => getComputedStyle(f).clipPath).filter(c => c !== 'none'));
+        if (clipped.length) out.push(`${clipped.length} work-card frames with a blueprint also carry a frame clip (${clipped[0]})`);
+      }
       await scrollThrough(page);
       const bad = await page.evaluate(() => Array.from(document.querySelectorAll('.bp'))
         .filter(i => !(i.complete && i.naturalWidth > 1)).map(i => `bp not loaded: ${i.getAttribute('src')}`));
