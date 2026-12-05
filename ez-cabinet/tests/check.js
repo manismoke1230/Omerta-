@@ -24,6 +24,10 @@ const VIEWPORTS = {
 };
 const ALL = Object.keys(VIEWPORTS);
 
+// longtask: the one unsplittable ScrollTrigger.refresh, measured worst 708 ms over 16 runs x 1.15, rounded up to 5
+const REFRESH_MS = 815;
+// longtask: the longest single setup (work() creates the most triggers), measured worst 700 ms over 16 runs x 1.15
+const SETUP_MS = 805;
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 
 /* ------------------------------------------------------------- helpers */
@@ -920,12 +924,39 @@ const CHECKS = {
       window.__lt = [];
       new PerformanceObserver(l => l.getEntries().forEach(e => __lt.push([e.startTime, e.duration]))).observe({ type: 'longtask', buffered: true });
     },
-    run: async ({ page }) => page.evaluate(() => {
-      const s = performance.getEntriesByName('ez:build:start')[0], e = performance.getEntriesByName('ez:build:end')[0];
+    run: async ({ page }) => page.evaluate(([SETUP_MS, REFRESH_MS]) => {
+      const mark = n => performance.getEntriesByName(n)[0];
+      const s = mark('ez:build:start'), e = mark('ez:build:end'), r = mark('ez:build:refresh');
       if (!s || !e) return ['no ez:build marks'];
-      const worst = Math.max(0, ...__lt.filter(([t, d]) => t + d > s.startTime && t < e.startTime).map(([, d]) => d));
-      return worst > 875 ? [`longest task during the build: ${Math.round(worst)} ms at 6x CPU`] : [];
-    }),
+      if (!r) return ['no ez:build:refresh mark'];
+      // the refresh phase: the task spanning the refresh mark and any task after it; everything else is setup
+      const inBuild = __lt.filter(([t, d]) => t + d > s.startTime && t < e.startTime);
+      const isRefresh = ([t, d]) => t + d > r.startTime;
+      const worst = l => Math.max(0, ...l.map(([, d]) => d));
+      const setup = worst(inBuild.filter(x => !isRefresh(x))), refresh = worst(inBuild.filter(isRefresh));
+      window.__ltWorst = { setup: Math.round(setup), refresh: Math.round(refresh) };
+      const out = [];
+      if (setup > SETUP_MS) out.push(`longest setup task during the build: ${Math.round(setup)} ms at 6x CPU`);
+      if (refresh > REFRESH_MS) out.push(`final refresh task: ${Math.round(refresh)} ms at 6x CPU`);
+      return out;
+    }, [SETUP_MS, REFRESH_MS]),
+  },
+  mmgap: {
+    viewports: ['1440x900'],
+    // a fractional width between 899 and 900px (browser zoom) matches neither breakpoint query
+    initScript: () => {
+      const orig = window.matchMedia.bind(window);
+      window.matchMedia = q => orig(q === '(min-width: 900px)' || q === '(max-width: 899px)' ? '(min-width: 100000px)' : q);
+    },
+    run: async ({ page, consoleErrors }) => {
+      const out = consoleErrors.map(e => `console: ${e}`);
+      await page.waitForFunction(() => !document.querySelector('.loader'), null, { timeout: 15000 }).catch(() => {});
+      await sleep(500);
+      const r = await page.evaluate(() => ({ end: !!performance.getEntriesByName('ez:build:end')[0], js: document.documentElement.classList.contains('js') }));
+      if (!r.end) out.push('no ez:build:end mark when no breakpoint query matches');
+      if (!r.js) out.push('html lost the js class when no breakpoint query matches');
+      return out;
+    },
   },
   rmtoggle: {
     viewports: ['1440x900'],

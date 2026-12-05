@@ -2347,12 +2347,13 @@ figcaption{display:flex;justify-content:space-between;gap:1rem;margin-top:.85rem
       else sequence.catch(err => console.error(err));
       return () => { cancelled = true; bag.forEach(fn => fn()); };
     });
-    return firstSequence.then(async () => {
+    return (firstSequence || Promise.resolve()).then(async () => { // no breakpoint query matches at some fractional widths
       frameSystems();
       headerHide();
       cursor();
       magnetic();
       await new Promise(requestAnimationFrame); // the refresh is the one long task left; it gets a frame to itself
+      performance.mark('ez:build:refresh');
       ScrollTrigger.sort();
       ScrollTrigger.refresh();
       performance.mark('ez:build:end');
