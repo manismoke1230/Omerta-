@@ -80,6 +80,9 @@ ul,ol{list-style:none}
 address{font-style:normal}
 :focus-visible{outline:2px solid var(--brass);outline-offset:4px;border-radius:2px}
 [tabindex="-1"]:focus{outline:none}
+.menu :focus-visible,.menu-open .header :focus-visible,.menu-open .skip:focus-visible,[data-theme="brass"] :focus-visible{outline-color:var(--ink)}
+[data-theme="bone"] :focus-visible{outline-color:var(--brass-deep)}
+.menu__list a:focus-visible{outline-offset:-4px}
 ::selection{background:var(--brass);color:var(--ink)}
 
 .visually-hidden{position:absolute!important;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
@@ -179,7 +182,7 @@ main [data-theme],footer[data-theme]{background:var(--bg)} /* not main>section: 
 .brand__name{font-size:.68rem;line-height:1.2;font-weight:700;letter-spacing:.14em;text-transform:uppercase}
 .nav{grid-column:5/span 5;display:flex;justify-content:center;gap:clamp(1.1rem,2.2vw,2.5rem);font-size:.74rem;font-weight:500;letter-spacing:.14em;text-transform:uppercase}
 .header__cta{grid-column:10/span 3;justify-self:end;padding:.85rem 1.25rem}
-.menu-btn{display:none;align-items:center;gap:.7rem;font-size:.74rem;font-weight:700;letter-spacing:.14em;text-transform:uppercase;padding:.6rem 0}
+.menu-btn{display:none;align-items:center;gap:.7rem;font-size:.74rem;font-weight:700;letter-spacing:.14em;text-transform:uppercase;padding:.6rem 0;min-height:2.75rem}
 .menu-btn__icon{position:relative;width:1.6rem;height:.6rem}
 .menu-btn__icon i{position:absolute;left:0;right:0;height:1.5px;background:currentColor;transition:transform .6s var(--ease-out)}
 .menu-btn__icon i:first-child{top:0}
@@ -193,7 +196,8 @@ main [data-theme],footer[data-theme]{background:var(--bg)} /* not main>section: 
 .menu__list a{display:flex;justify-content:space-between;align-items:baseline;padding:.35rem 0;font:900 clamp(3rem,15vw,6.5rem)/.92 var(--f-display);text-transform:uppercase;letter-spacing:-.01em}
 .menu__list a span{display:block}
 .menu__list a small{font:500 .75rem/1 var(--f-body);letter-spacing:.14em}
-.menu__foot{display:flex;justify-content:space-between;gap:1rem;margin-top:2rem;font-size:.75rem;font-weight:700;letter-spacing:.14em;text-transform:uppercase}
+.menu__foot .btn{min-height:3.5rem;justify-content:center}
+.menu__foot{display:flex;align-items:center;justify-content:space-between;gap:1rem;margin-top:2rem;font-size:.75rem;font-weight:700;letter-spacing:.14em;text-transform:uppercase}
 
 /* ---------- Hero ---------- */
 .hero{position:relative;min-height:100vh;min-height:100svh;display:flex;flex-direction:column;overflow:hidden}
@@ -552,9 +556,10 @@ figcaption{display:flex;justify-content:space-between;gap:1rem;margin-top:.85rem
 .footer__col:nth-child(3){grid-column:7/span 3}
 .footer__col:nth-child(4){grid-column:10/span 3;align-items:flex-end;justify-content:flex-end}
 .footer__col a{align-self:flex-start}
-.footer__totop{display:inline-flex;align-items:center;gap:.7rem;font-size:.74rem;font-weight:700;letter-spacing:.14em;text-transform:uppercase}
-.footer__totop .arrow{width:1rem;height:1rem;transform:rotate(-45deg);transition:transform .7s var(--ease-out)}
-.footer__totop:hover .arrow,.footer__totop:focus-visible .arrow{transform:rotate(-45deg) translate(.15rem,-.15rem)}
+.footer a.u-link::before{content:"";position:absolute;inset:-.8rem}/* a 44px hit area; ::after draws the underline */
+.footer__totop{display:inline-flex;align-items:center;min-height:2.75rem;gap:.7rem;font-size:.74rem;font-weight:700;letter-spacing:.14em;text-transform:uppercase}
+.footer__totop .arrow{width:1rem;height:1rem;transform:rotate(-90deg);transition:transform .7s var(--ease-out)}
+.footer__totop:hover .arrow,.footer__totop:focus-visible .arrow{transform:rotate(-90deg) translate(.15rem,0)}
 .footer__mark{margin-top:clamp(4rem,8vw,7rem);padding-inline:var(--margin);font:900 19.6vw/.8 var(--f-display);text-transform:uppercase;letter-spacing:-.03em;white-space:nowrap;text-align:center;color:var(--bone)}
 .footer__mark .b{color:var(--brass)}
 .footer__base{padding-block:1.5rem;margin-top:1.5rem;border-top:1px solid rgba(238,231,219,.14);row-gap:.6rem;font-size:.68rem;font-weight:500;letter-spacing:.14em;text-transform:uppercase;color:var(--muted-ink)}
@@ -671,7 +676,7 @@ figcaption{display:flex;justify-content:space-between;gap:1rem;margin-top:.85rem
 @media (max-width:520px){
   .hero__ctas .btn{flex:1 1 auto;justify-content:center}
   .stats{gap:1.75rem 1rem}
-  .menu__foot{flex-direction:column}
+  .menu__foot{flex-direction:column;align-items:stretch}
 }
 
 @media (prefers-reduced-motion:reduce){
@@ -731,7 +736,7 @@ figcaption{display:flex;justify-content:space-between;gap:1rem;margin-top:.85rem
     </ul>
   </nav>
   <div class="menu__foot">
-    <a class="u-link" href="https://www.thumbtack.com/oh/reynoldsburg/cabinet-installation/ez-cabinet-assembly-installation/service/564187683095027717" target="_blank" rel="noopener">Get a free quote ↗</a>
+    <a class="btn btn--ink" href="https://www.thumbtack.com/oh/reynoldsburg/cabinet-installation/ez-cabinet-assembly-installation/service/564187683095027717" target="_blank" rel="noopener">Get a free quote ↗<span class="visually-hidden"> (opens in a new tab)</span></a>
     <span>Reynoldsburg, Ohio · 7 days a week</span>
   </div>
 </div>
@@ -1533,7 +1538,7 @@ figcaption{display:flex;justify-content:space-between;gap:1rem;margin-top:.85rem
         <address>Reynoldsburg, Ohio 43068<br>Serving greater Columbus</address>
       </div>
       <div class="footer__col">
-        <button class="footer__totop" type="button" data-scroll-top>Back to top<svg class="arrow" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h16M14 6l6 6-6 6" fill="none" stroke="currentColor" stroke-width="1.8"/></svg></button>
+        <a class="footer__totop" href="#top" data-scroll-top>Back to top<svg class="arrow" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h16M14 6l6 6-6 6" fill="none" stroke="currentColor" stroke-width="1.8"/></svg></a>
       </div>
     </div>
     <p class="footer__mark" aria-hidden="true">EZ Cabinet<span class="b">.</span></p>
@@ -1955,7 +1960,7 @@ figcaption{display:flex;justify-content:space-between;gap:1rem;margin-top:.85rem
 
   /* ================================================================ WORK */
   let workTl = null; // the desktop container animation, read by blueprints()
-  function work(desktop) {
+  function work(desktop, bag) {
     workTl = null;
     const sec = $('.work'), track = $('.work__track', sec), cards = $$('.work-card', sec);
     // Images sit outside the clipped viewport until the track moves, so load them before we arrive.
@@ -1990,6 +1995,18 @@ figcaption{display:flex;justify-content:space-between;gap:1rem;margin-top:.85rem
       }
     });
     workTl = tl;
+    // Tabbing to a card the track has not reached would let the browser scroll .work sideways under the pin; undo that
+    // and scroll the page so the track carries the focused element to the middle of the screen instead.
+    listen(bag, track, 'focusin', e => {
+      sec.scrollLeft = 0;
+      const el = e.target, st = tl.scrollTrigger, d = dist();
+      if (!d) return;
+      const box = el.getBoundingClientRect(), x = box.left - track.getBoundingClientRect().left + box.width / 2; // in track coordinates, whatever offsetParent el has
+      const at = st.start + (x - innerWidth / 2) / d * (st.end - st.start);
+      const to = Math.min(st.end, Math.max(st.start, at));
+      if (lenis) lenis.scrollTo(to, { immediate: true, force: true });
+      else window.scrollTo(0, to);
+    });
     tl.to(track, { x: () => -dist() }, 0)
       .to('.work__ghost', { xPercent: -42 }, 0)
       .fromTo('.work__hud-fill', { scaleX: 0 }, { scaleX: 1 }, 0);
@@ -2012,7 +2029,7 @@ figcaption{display:flex;justify-content:space-between;gap:1rem;margin-top:.85rem
     });
     const outro = $('.work__outro', sec);
     gsap.from(outro.children, {
-      y: 80, autoAlpha: 0, stagger: 0.12, ease: E.out,
+      y: 80, opacity: 0, stagger: 0.12, ease: E.out,
       scrollTrigger: { trigger: outro, containerAnimation: tl, start: 'left 85%', end: 'left 45%', scrub: 1 }
     });
   }
@@ -2065,7 +2082,7 @@ figcaption{display:flex;justify-content:space-between;gap:1rem;margin-top:.85rem
       scrollTrigger: { trigger: '.cta__title', start: 'top 92%', end: 'top 42%', scrub: 1 }
     });
     gsap.from(['.cta__lede', '.cta__actions', '.cta__info > div'], {
-      y: 50, autoAlpha: 0, stagger: 0.07, ease: E.out,
+      y: 50, opacity: 0, stagger: 0.07, ease: E.out, // opacity, not autoAlpha: visibility:hidden would take the links out of the tab order
       scrollTrigger: { trigger: '.cta__lede', start: 'top 98%', end: 'top 72%', scrub: 1 }
     });
   }
@@ -2085,7 +2102,7 @@ figcaption{display:flex;justify-content:space-between;gap:1rem;margin-top:.85rem
   /* ===================================================== REDUCED MOTION */
   function calmReveals() {
     $$('[data-lines], [data-words], [data-reveal], .review, .service, .work-card, .step, .cta__title').forEach(el => {
-      gsap.from(el, { autoAlpha: 0, duration: 1.2, ease: E.out, scrollTrigger: { trigger: el, start: 'top 92%', once: true } });
+      gsap.from(el, { opacity: 0, duration: 1.2, ease: E.out, scrollTrigger: { trigger: el, start: 'top 92%', once: true } });
     });
   }
 
@@ -2252,17 +2269,19 @@ figcaption{display:flex;justify-content:space-between;gap:1rem;margin-top:.85rem
     }
     setTimeout(() => $('.menu__list a', menu).focus({ preventScroll: true }), reduce ? 0 : 400);
   }
-  function closeMenu(cb) {
+  function closeMenu(cb, instant) {
     if (!menuOpen) { if (cb) cb(); return; }
     menuOpen = false;
     menuBtn.setAttribute('aria-expanded', 'false');
     menuLabel.textContent = 'Menu';
     inertTargets.forEach(t => { t.inert = false; });
     const done = () => { menu.hidden = true; html.classList.remove('menu-open'); if (lenis) lenis.start(); if (cb) cb(); };
-    if (reduce) { done(); return; }
+    if (reduce || instant) { gsap.killTweensOf(menu); done(); return; }
     gsap.to(menu, { clipPath: 'inset(0% 0% 100% 0%)', duration: 0.7, ease: E.inOut, onComplete: done });
   }
   menuBtn.addEventListener('click', () => (menuOpen ? closeMenu() : openMenu()));
+  // rotating a phone to a width with no menu button must not strand the page behind an open menu
+  matchMedia('(min-width: 900px)').addEventListener('change', e => { if (e.matches && menuOpen) closeMenu(null, true); });
   document.addEventListener('keydown', e => { if (e.key === 'Escape' && menuOpen) { closeMenu(); menuBtn.focus(); } });
 
   /* ---------------------------------------------------------- Anchors */
@@ -2287,7 +2306,7 @@ figcaption{display:flex;justify-content:space-between;gap:1rem;margin-top:.85rem
   }
   document.addEventListener('click', e => {
     const a = e.target.closest('a[href^="#"]');
-    if (!a) return;
+    if (!a || e.defaultPrevented) return; // back to top has handled itself (the hero carries id="top")
     const id = a.getAttribute('href');
     if (id.length < 2) return;
     const target = hashTarget(id);
@@ -2303,7 +2322,8 @@ figcaption{display:flex;justify-content:space-between;gap:1rem;margin-top:.85rem
     if (!target.hasAttribute('tabindex')) target.setAttribute('tabindex', '-1');
     target.focus({ preventScroll: true });
   });
-  $('[data-scroll-top]').addEventListener('click', () => {
+  $('[data-scroll-top]').addEventListener('click', e => {
+    e.preventDefault(); // without JS the href scrolls to the top natively; here it would only add #top to the address
     if (lenis) lenis.scrollTo(0, { duration: 2, easing: easeInOutQuint });
     else window.scrollTo({ top: 0, behavior: reduce ? 'auto' : 'smooth' });
     $('#main').focus({ preventScroll: true });
@@ -2335,7 +2355,7 @@ figcaption{display:flex;justify-content:space-between;gap:1rem;margin-top:.85rem
         () => counters(),
         () => services(desktop, bag),
         () => { if (!short) bag.push(processPin()); },
-        () => work(desktop),
+        () => work(desktop, bag),
         () => blueprints(desktop),
         () => reviews(),
         () => cta(),

@@ -115,6 +115,43 @@ function contrastRatio(a, b) {
   return (Math.max(l1, l2) + 0.05) / (Math.min(l1, l2) + 0.05);
 }
 
+/** Press Tab up to `max` times (stopping when focus leaves the page), waiting 300 ms after each, and record where focus went:
+ *  the focused element's data-k key, its rect, the viewport height and .work.scrollLeft. */
+async function tabThrough(page, max = 250) {
+  const seen = [];
+  await page.evaluate(() => { document.activeElement && document.activeElement.blur(); });
+  for (let i = 0; i < max; i++) {
+    await page.keyboard.press('Tab');
+    await sleep(300);
+    const s = await page.evaluate(() => {
+      const el = document.activeElement;
+      if (!el || el === document.body) return null;
+      const r = el.getBoundingClientRect(), w = document.querySelector('.work');
+      return { key: el.dataset.k, top: r.top, bottom: r.bottom, vh: innerHeight, scrollLeft: w ? w.scrollLeft : 0 };
+    });
+    if (!s) break;
+    seen.push(s);
+  }
+  return seen;
+}
+
+/** The focus-ring facts of the focused element: outline, and the colour behind a point 3 px outside its edge. */
+async function focusRing(page) {
+  const f = await page.evaluate(async () => {
+    await Promise.all(document.getAnimations().filter(a => a instanceof CSSTransition).map(a => a.finished.catch(() => {}))); // a skip link still sliding in
+    const el = document.activeElement;
+    if (!el || el === document.body) return null;
+    const cs = getComputedStyle(el), r = el.getBoundingClientRect();
+    const pts = [[r.left - 3, r.top + r.height / 2], [r.right + 3, r.top + r.height / 2], [r.left + r.width / 2, r.top - 3], [r.left + r.width / 2, r.bottom + 3]];
+    const on = pts.filter(([x, y]) => x >= 0 && y >= 0 && x < innerWidth && y < innerHeight);
+    const c = (cs.outlineColor.match(/[\d.]+/g) || []).map(Number);
+    return { name: el.tagName.toLowerCase() + '.' + (el.className || el.textContent.trim().slice(0, 20)), style: cs.outlineStyle, width: parseFloat(cs.outlineWidth), color: c, pts: on, at: [r.left, r.top, r.right, r.bottom].map(Math.round).join() };
+  });
+  // a point over a photo or canvas has no flat colour to judge: try the element's other sides, else bg stays null
+  if (f) for (const [x, y] of f.pts) { f.bg = await bgColorAt(page, x, y); if (f.bg) break; }
+  return f;
+}
+
 /** In-page: judge every visible text element against the colour behind it (no node-side maths, so it is quick).
  *  Its luminance maths duplicates contrastRatio because the function is injected as page source. */
 function pageJudgeText(bgAt, opts) {
@@ -435,6 +472,18 @@ async function assemblyResize(browser, url) {
   } finally { await c.close(); }
   return out;
 }
+
+const keyboardRun = async ({ page }) => {
+  const want = await page.evaluate(() => Array.from(document.querySelectorAll('main a[href], main button, main summary'))
+    .filter(el => el.getClientRects().length && !el.closest('[inert]') && !(el.closest('details:not([open])') && el.tagName !== 'SUMMARY'))
+    .map((el, i) => (el.dataset.k = 'k' + i)));
+  const seen = await tabThrough(page), order = seen.map(s => s.key).filter(Boolean), out = [];
+  want.forEach(k => { const n = order.filter(o => o === k).length; if (n !== 1) out.push(`${k} focused ${n} times`); });
+  if (order.join() !== want.filter(k => order.includes(k)).join()) out.push('focus order differs from DOM order');
+  seen.filter(s => s.key && (s.bottom <= 0 || s.top >= s.vh)).forEach(s => out.push(`${s.key} focused off-screen`));
+  seen.filter(s => s.scrollLeft !== 0).forEach(s => out.push(`.work scrolled to ${s.scrollLeft} while ${s.key} had focus`));
+  return out;
+};
 
 const CHECKS = {
   drawing: { viewports: ['1440x900', '390x844'], run: async ({ page }) => page.evaluate(() => {
@@ -816,6 +865,102 @@ const CHECKS = {
         }
         out.push(...await assemblyResize(browser, page.url()));
       }
+      return out;
+    },
+  },
+  keyboard: { viewports: ['1440x900', '390x844'], run: keyboardRun },
+  keyboardrm: { viewports: ['1440x900', '390x844'], reducedMotion: true, run: keyboardRun },
+  // every focused element wears an outline of at least 2 px that reads at 3:1 against what is behind it (main, then the open phone menu)
+  focusrings: {
+    viewports: ['1440x900', '390x844'],
+    run: async ({ page, viewport }) => {
+      const out = [];
+      const judge = async () => {
+        const f = await focusRing(page);
+        if (!f) return false;
+        const name = f.name;
+        if (f.style === 'none') out.push(`${name}: outline-style none`);
+        else if (f.width < 2) out.push(`${name}: outline ${f.width}px`);
+        const ratio = f.bg ? contrastRatio(f.color, f.bg) : 21; // over a photo: not judgeable here, see the report
+        if (ratio < 3) out.push(`${name}: outline ${ratio.toFixed(1)}:1 against its surroundings (box ${f.at}, bg ${f.bg && f.bg.map(Math.round)}, ring ${f.color})`);
+        return true;
+      };
+      await page.evaluate(() => document.activeElement && document.activeElement.blur());
+      for (let i = 0; i < 250; i++) {
+        await page.keyboard.press('Tab');
+        await sleep(300);
+        if (!await judge()) break;
+      }
+      if (viewport.mobile) {
+        await page.evaluate(() => window.scrollTo(0, 0));
+        await sleep(400);
+        await page.click('.menu-btn');
+        await sleep(1200);
+        await page.evaluate(() => document.activeElement && document.activeElement.blur());
+        let closed = false;
+        for (let i = 0; i < 20 && !closed; i++) { // focus may leave the page once before it wraps round to the header
+          await page.keyboard.press('Tab');
+          await sleep(300);
+          await judge();
+          closed = await page.evaluate(() => document.activeElement.matches('.menu-btn'));
+        }
+        if (!closed) out.push('the Close button was never focused');
+      }
+      return out;
+    },
+  },
+  // rotating a phone with the menu open to a wide width closes it and releases the page
+  menurotate: {
+    viewports: ['844x390'],
+    run: async ({ page }) => {
+      const out = [];
+      await page.click('.menu-btn');
+      await sleep(900);
+      await page.setViewportSize({ width: 1024, height: 768 });
+      await sleep(500);
+      const r = await page.evaluate(() => ({
+        hidden: document.querySelector('.menu').hidden || getComputedStyle(document.querySelector('.menu')).display === 'none',
+        open: document.documentElement.classList.contains('menu-open'), stopped: document.documentElement.classList.contains('lenis-stopped'),
+        inert: document.querySelector('#main').inert,
+      }));
+      if (!r.hidden) out.push('.menu is still shown after the rotation');
+      if (r.open) out.push('html still has menu-open');
+      if (r.stopped) out.push('html still has lenis-stopped');
+      if (r.inert) out.push('#main is still inert');
+      return out;
+    },
+  },
+  // the header, menu and footer controls are 44 px targets (rect plus a pseudo-element hit area); the menu quote link is 56
+  targets: {
+    viewports: ['390x844', '375x667'],
+    run: async ({ page }) => {
+      const out = [];
+      await page.click('.menu-btn');
+      await sleep(1000);
+      const r = await page.evaluate(() => {
+        const bad = [];
+        document.querySelectorAll('.header a, .header button, .header summary, .menu a, .menu button, .footer a, .footer button, .footer summary').forEach(el => {
+          const rr = el.getBoundingClientRect();
+          if (!el.getClientRects().length) return;
+          let l = rr.left, t = rr.top, rt = rr.right, b = rr.bottom;
+          for (const ps of ['::before', '::after']) {
+            const cs = getComputedStyle(el, ps);
+            if (cs.content === 'none' || cs.position !== 'absolute') continue;
+            const pl = rr.left + parseFloat(cs.left), pt = rr.top + parseFloat(cs.top), w = parseFloat(cs.width), h = parseFloat(cs.height);
+            if ([pl, pt, w, h].some(isNaN) || w < 2 || h < 2) continue; // a 1 px underline is no hit area
+            l = Math.min(l, pl); t = Math.min(t, pt); rt = Math.max(rt, pl + w); b = Math.max(b, pt + h);
+          }
+          if (rt - l < 43.5 || b - t < 43.5) bad.push(`${el.tagName.toLowerCase()} "${el.textContent.trim().slice(0, 24)}" is ${(rt - l).toFixed(0)}x${(b - t).toFixed(0)}`);
+        });
+        const foot = document.querySelector('.menu__foot a');
+        const top = document.querySelector('.footer a[href="#top"]');
+        const arrow = top && top.querySelector('.arrow');
+        return { bad, foot: foot ? foot.getBoundingClientRect().height : 0, top: !!top, tf: arrow ? getComputedStyle(arrow).transform : '' };
+      });
+      r.bad.forEach(m => out.push(`${m} px`));
+      if (r.foot < 56) out.push(`.menu__foot quote link is ${r.foot.toFixed(0)} px tall`);
+      if (!r.top) out.push('no .footer a[href="#top"]');
+      else if (r.tf !== 'matrix(0, -1, 1, 0, 0, 0)') out.push(`back-to-top arrow transform is ${r.tf}`);
       return out;
     },
   },
