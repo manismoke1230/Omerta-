@@ -938,7 +938,7 @@ const CHECKS = {
       await page.click('.menu-btn');
       await sleep(1000);
       const r = await page.evaluate(() => {
-        const bad = [];
+        const bad = [], boxes = [];
         document.querySelectorAll('.header a, .header button, .header summary, .menu a, .menu button, .footer a, .footer button, .footer summary').forEach(el => {
           const rr = el.getBoundingClientRect();
           if (!el.getClientRects().length) return;
@@ -950,8 +950,15 @@ const CHECKS = {
             if ([pl, pt, w, h].some(isNaN) || w < 2 || h < 2) continue; // a 1 px underline is no hit area
             l = Math.min(l, pl); t = Math.min(t, pt); rt = Math.max(rt, pl + w); b = Math.max(b, pt + h);
           }
+          boxes.push({ el, label: `${el.tagName.toLowerCase()} "${el.textContent.trim().slice(0, 24)}"`, own: rr, hit: { l, t, r: rt, b } });
           if (rt - l < 43.5 || b - t < 43.5) bad.push(`${el.tagName.toLowerCase()} "${el.textContent.trim().slice(0, 24)}" is ${(rt - l).toFixed(0)}x${(b - t).toFixed(0)}`);
         });
+        // a hit area may overlap a neighbour's empty gap, never its visible box: a tap on text must open that link
+        boxes.forEach(x => boxes.forEach(y => {
+          if (x === y || x.el.contains(y.el) || y.el.contains(x.el)) return;
+          const w = Math.min(x.hit.r, y.own.right) - Math.max(x.hit.l, y.own.left), h = Math.min(x.hit.b, y.own.bottom) - Math.max(x.hit.t, y.own.top);
+          if (w > 0.5 && h > 0.5) bad.push(`${x.label} hit area covers ${y.label}'s text by ${h.toFixed(0)}`);
+        }));
         const foot = document.querySelector('.menu__foot a');
         const top = document.querySelector('.footer a[href="#top"]');
         const arrow = top && top.querySelector('.arrow');
