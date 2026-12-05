@@ -111,7 +111,8 @@ function contrastRatio(a, b) {
   return (Math.max(l1, l2) + 0.05) / (Math.min(l1, l2) + 0.05);
 }
 
-/** In-page: judge every visible text element against the colour behind it (no node-side maths, so it is quick). */
+/** In-page: judge every visible text element against the colour behind it (no node-side maths, so it is quick).
+ *  Its luminance maths duplicates contrastRatio because the function is injected as page source. */
 function pageJudgeText(bgAt, opts) {
   const parse = c => (c.match(/[\d.]+/g) || []).map(Number);
   const lum = c => c.slice(0, 3).map(v => (v /= 255) <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4)
@@ -529,6 +530,26 @@ const CHECKS = {
     viewports: ['1440x900', '390x844'],
     reducedMotion: true,
     run: async ({ page }) => contrastFailures(page, { step: 0.25 }),
+  },
+  seampin: {
+    viewports: ['1440x900', '390x844'],
+    run: async ({ page }) => {
+      const out = [];
+      const ids = await page.evaluate(() => ScrollTrigger.getAll().filter(t => t.pin && t.pin.hasAttribute('data-seam')).map(t => t.pin.id));
+      if (!ids.length) out.push('no pinned section carries data-seam');
+      for (const id of ids) {
+        await scrollPin(page, '#' + id, 0.5);
+        const r = await page.evaluate(i => {
+          const el = document.getElementById(i), cs = getComputedStyle(el), b = getComputedStyle(el, '::before');
+          const sx = new DOMMatrix(b.transform === 'none' ? undefined : b.transform).a;
+          const shown = b.content !== 'none' && b.display !== 'none' && b.visibility !== 'hidden' && parseFloat(b.opacity) > 0 && sx > 0;
+          return { pinned: cs.position === 'fixed', shown };
+        }, id);
+        if (!r.pinned) out.push(`#${id}: not pinned at the pin midpoint`);
+        else if (r.shown) out.push(`#${id}: its brass seam is drawn at the top of the viewport while the section is pinned`);
+      }
+      return out;
+    },
   },
   reduced: {
     viewports: ['1440x900', '390x844'],

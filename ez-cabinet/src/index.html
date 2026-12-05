@@ -90,6 +90,7 @@ address{font-style:normal}
 [data-theme]{color:var(--fg)}
 main [data-theme],footer[data-theme]{background:var(--bg)} /* not main>section: a pinned section sits inside a .pin-spacer */
 [data-seam]{position:relative}
+[data-seam].is-pinned::before{display:none} /* a pinned section is fixed at top:0: its seam would sit on the viewport edge */
 [data-seam]::before{content:'';position:absolute;inset:0 0 auto;height:1px;background:var(--brass);transform:scaleX(var(--seam,1));transform-origin:left;pointer-events:none}
 [data-theme="ink"],[data-theme="walnut"]{--fg:var(--bone);--bg:var(--ink);--fg-muted:var(--muted-ink);--line:rgba(238,231,219,.16)}
 [data-theme="walnut"]{--bg:var(--walnut)}
@@ -1868,7 +1869,7 @@ figcaption{display:flex;justify-content:space-between;gap:1rem;margin-top:.85rem
       },
       scrollTrigger: {
         trigger: sec, start: 'top top', end: () => '+=' + Math.round(innerHeight * (desktop ? 3.2 : 2.6)),
-        pin: true, scrub: 1, anticipatePin: 1, refreshPriority: 3, invalidateOnRefresh: true
+        pin: true, toggleClass: { targets: sec, className: 'is-pinned' }, scrub: 1, anticipatePin: 1, refreshPriority: 3, invalidateOnRefresh: true
       }
     });
     tl.to(strokes, { strokeDashoffset: 0, autoRound: false, duration: 1.1, stagger: { amount: 0.5 } }, 0)
@@ -1924,7 +1925,7 @@ figcaption{display:flex;justify-content:space-between;gap:1rem;margin-top:.85rem
     const tl = gsap.timeline({
       scrollTrigger: {
         trigger: sec, start: 'top top', end: () => '+=' + Math.round(innerHeight * n * 0.85),
-        pin: true, scrub: 1, anticipatePin: 1, refreshPriority: 2, invalidateOnRefresh: true,
+        pin: true, toggleClass: { targets: sec, className: 'is-pinned' }, scrub: 1, anticipatePin: 1, refreshPriority: 2, invalidateOnRefresh: true,
         onUpdate: self => {
           const idx = Math.min(n - 1, Math.floor(self.progress * n * 1.05));
           ticks.forEach((t, k) => t.classList.toggle('is-active', k <= idx));
@@ -1973,7 +1974,7 @@ figcaption{display:flex;justify-content:space-between;gap:1rem;margin-top:.85rem
     const tl = gsap.timeline({
       defaults: { ease: 'none' },
       scrollTrigger: {
-        trigger: sec, start: 'top top', end: () => '+=' + dist(), pin: true, scrub: 1,
+        trigger: sec, start: 'top top', end: () => '+=' + dist(), pin: true, toggleClass: { targets: sec, className: 'is-pinned' }, scrub: 1,
         anticipatePin: 1, refreshPriority: 1, invalidateOnRefresh: true, onRefresh: measure,
         onUpdate: self => {
           const mid = self.progress * dist() + innerWidth / 2;
