@@ -52,7 +52,7 @@ The prompt settled the approaches, and the owner gave it as the brief. Recorded 
   6. **superpowers:finishing-a-development-branch** at the end.
 - **The owner answered §2 on 2026-12-05.** Build only after the owner approves this document, and build to §2's values.
 - **Never invent business facts.** That covers prices, guarantees, insurance, licences, hours, team size, phone numbers, towns served, review text and job details. The only sources are §2: the owner's answers, the owner's own Thumbtack text, and the reviews. Every value lives in the config block (C1), and the matching UI hides itself while a value is `null`.
-- **Keep a ledger of every ruling you make on the owner's behalf.** §2 seeds it with V1–V19; continue from V20. Give each one a "cost if wrong". The final message lists all of them under "Rulings I made".
+- **Keep a ledger of every ruling you make on the owner's behalf.** §2 seeds it with V1–V20; continue from V21. Give each one a "cost if wrong". The final message lists all of them under "Rulings I made".
 - **Git:**
   - Work on the branch your session is assigned.
   - Base it on `claude/modest-faraday-lj4jtt`, which is open as PR manismoke1230/Omerta-#1. If that PR has been merged, base it on the repo's default branch, `claude/new-session-q9dfsu`, instead.
@@ -139,7 +139,7 @@ These are from plan lines 21–61, and they still apply.
 
 ## 2. Owner answers (2026-12-05) and what they change
 
-The owner answered every question on 2026-12-05. Their words are quoted below, with what each answer changes. Where the owner delegated a decision or left part of a question unanswered, the decision is a numbered ruling (V1–V19) in the ledger at the end of this section.
+The owner answered every question on 2026-12-05. Their words are quoted below, with what each answer changes. Where the owner delegated a decision or left part of a question unanswered, the decision is a numbered ruling (V1–V20) in the ledger at the end of this section.
 
 ### The owner's own Thumbtack text (also a source)
 
@@ -208,7 +208,7 @@ const AS_OF = 'December 2026';
 
 Trim only at sentence boundaries, mark cuts with "…", and change no words except the "[He]" substitution.
 
-### Ruling ledger (V1–V19; the build continues from V20)
+### Ruling ledger (V1–V20; the build continues from V21)
 
 | # | Ruling made for the owner | Cost if wrong |
 |---|---|---|
@@ -231,6 +231,7 @@ Trim only at sentence boundaries, mark cuts with "…", and change no words exce
 | V17 | Box Count shows no time estimate, no "one visit / two visits" verdict and no day bar, because the owner gave no job durations. Its result is the lettered parts list, the price range and the "what raises the price" line. | A less rich result. Easy to add once the owner gives durations. |
 | V18 | Box Count prices only what `PRICES` covers: furniture pieces, wardrobe or PAX frames, patio pieces, cabinet boxes and flat-pack assembly. Playsets, gazebos, repairs, custom work, old-cabinet removal and "Other" show "Priced from photos". | Visitors with those jobs see no number. |
 | V19 | Price math: add each line's range, then apply the $75 minimum to both ends. A cabinet count band uses its ends (6–10 boxes means 6 × low to 10 × high); "21+" shows "from 21 × low". | A visitor could read the band's top as a promise. The label says "Final price after photos." |
+| V20 | On phones, the sticky bar hides while the Assembly or Process pin is active. Both pins fill the screen, and the bar would sit over the process progress row and long assembly captions. The B2 and B4 phone layouts stay as prototyped. (Raised by the builder check.) | During those pins, Text and Call aren't one tap away; the menu still has the quote link. |
 
 ## 3. The work, in order
 
@@ -557,13 +558,13 @@ Build in this order. Values come from the config block in §2. Anything whose va
 
 **C2. Direct contact and a sticky mobile bar.**
 - On phones (≤899 px), a fixed bottom bar: "Text photos" (sms) first, then "Call" (tel) (V4). It is 52 px tall, inset 12 px, and in thumb reach.
-- It appears once the hero's call to action leaves the screen: opacity plus y, E.out, 0.6 s, or opacity only under reduced motion. It hides over the CTA section and footer, and while the menu is open. The body gets bottom padding while it shows, so it never covers content.
+- It appears once the hero's call to action leaves the screen: opacity plus y, E.out, 0.6 s, or opacity only under reduced motion. It hides over the CTA section and footer, while the menu is open, and while the Assembly or Process pin is active (V20), so it never sits over the two signature sections. Elsewhere, content scrolls past under it, as with any sticky bar.
 - Desktop: show "(707) 849-7077" as a link in the header beside "Get a quote", and in the CTA section. Put tel and sms links in the CTA and the footer. No email (V5).
 - Fix the dead promises:
   - The FAQ aside (src 1461) says "Send it over on Thumbtack — I usually reply the same day." It becomes "Text it to (707) 849-7077", with the sms link, and Thumbtack as the secondary link. The same-day promise comes out (V13).
   - Process step 01 (src 1276) says "Snap a photo…" with no number. Add the number as an sms link.
 - tel: and sms: links may be blocked inside the Claude app's frame. The C3 "Didn't open?" panel covers the bar as well as Box Count.
-- **Test:** at 390 and 375 wide, the bar is visible from the intro to the FAQ, never covers content, and its links have the right href.
+- **Test:** at 390×844 and 375×667, with motion and with reduced motion: the bar shows in the intro, Services, Box Count, Work, Reviews and FAQ; it is hidden while either pin is active (motion only, since reduced motion has no pins), over the CTA and footer, and while the menu is open; the last FAQ item can be scrolled fully clear of it; and its links have the right href.
 
 **C3. "Box Count": the job builder.** This one feature serves both uniqueness and conversion.
 - **Placement:** a new section between Services and Process. It also opens as a sheet from the sticky bar and from each service row, with `data-service` preselected. Today all six rows just link to #contact, so the choice is lost.
@@ -581,7 +582,7 @@ Build in this order. Values come from the config block in §2. Anything whose va
 - **The result is laid out in the site's own drawing-set style:** a parts list with lettered lines, the price range, and the "what raises the price" line in the owner's words (§2). No time estimate, visit count or day bar (V17).
   - Prices follow V18 and V19, labelled with `PRICES.label`: "Typical range. Final price after photos."
   - Lines that `PRICES` doesn't cover read "Priced from photos". If any line is priced from photos, the total reads "$X–$Y + items priced from photos".
-  - Worked examples, also the test fixtures: 2 dressers + 1 bed = $225–$450. 1 PAX frame = $120–$250. 1 bookcase = $75–$150. Cabinets 6–10, boxed flat-pack = $690–$2,100 (6 × $115 to 10 × $210). Cabinets 21+, assembled = "from $1,680". 1 chair = $75–$150, because the minimum applies.
+  - Worked examples, also the test fixtures: 2 dressers + 1 bed = $225–$450. 1 PAX frame = $120–$250. 1 bookcase = $75–$150. Cabinets 6–10, boxed flat-pack = $690–$2,100 (6 × $115 to 10 × $210). Cabinets 21+, assembled = "from $1,680". Cabinet assembly (RTA) only, 1–5 boxes = $75–$300, because 1 × $35 is under the $75 minimum.
 - **It composes an editable message.** Example:
   ```
   Hi Elab, quote request from your website.
