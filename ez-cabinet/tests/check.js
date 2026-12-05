@@ -890,8 +890,52 @@ const CHECKS = {
       await page.waitForFunction(() => !document.querySelector('.loader'), null, { timeout: 15000 }).catch(() => {});
       await sleep(1500);
       const out = ctx.consoleErrors.map(e => `console: ${e}`);
+      const y = await page.evaluate(() => scrollY);
+      if (y !== 0) out.push(`reload landed at ${Math.round(y)}, not the top`);
       (await overlaps(page, PROCESS_SELS)).forEach(m => out.push(`after reload: ${m}`));
       return out;
+    },
+  },
+  hash: {
+    viewports: ['1440x900', '390x844'],
+    run: async ({ page, url }) => {
+      const out = [];
+      for (const h of ['#faq', '#work']) {
+        await page.goto(url + h, { waitUntil: 'load' });
+        await page.waitForFunction(() => !document.querySelector('.loader'), null, { timeout: 15000 });
+        await sleep(800);
+        const off = await page.evaluate(h => {
+          const el = document.querySelector(h), st = ScrollTrigger.getAll().find(t => t.pin && t.trigger === el);
+          return st ? scrollY - st.start : el.getBoundingClientRect().top;
+        }, h);
+        if (Math.abs(off) > 4) out.push(`${h} landed ${Math.round(off)}px off`);
+      }
+      return out;
+    },
+  },
+  longtask: {
+    viewports: ['1440x900'],
+    cpuThrottle: 6,
+    initScript: () => {
+      window.__lt = [];
+      new PerformanceObserver(l => l.getEntries().forEach(e => __lt.push([e.startTime, e.duration]))).observe({ type: 'longtask', buffered: true });
+    },
+    run: async ({ page }) => page.evaluate(() => {
+      const s = performance.getEntriesByName('ez:build:start')[0], e = performance.getEntriesByName('ez:build:end')[0];
+      if (!s || !e) return ['no ez:build marks'];
+      const worst = Math.max(0, ...__lt.filter(([t, d]) => t + d > s.startTime && t < e.startTime).map(([, d]) => d));
+      return worst > 875 ? [`longest task during the build: ${Math.round(worst)} ms at 6x CPU`] : [];
+    }),
+  },
+  rmtoggle: {
+    viewports: ['1440x900'],
+    run: async ({ page, consoleErrors }) => {
+      const nav = page.waitForNavigation({ timeout: 5000 }).then(() => true, () => false);
+      await page.emulateMedia({ reducedMotion: 'reduce' });
+      if (!(await nav)) return ['changing prefers-reduced-motion did not reload the page'];
+      await page.waitForFunction(() => !document.querySelector('.loader'), null, { timeout: 15000 }).catch(() => {});
+      const pins = await page.evaluate(() => window.ScrollTrigger ? ScrollTrigger.getAll().filter(t => t.pin).length : 0);
+      return (pins ? [`${pins} pins after switching to reduced motion`] : []).concat(consoleErrors.map(e => `console: ${e}`));
     },
   },
   nocdn: {
@@ -993,17 +1037,19 @@ async function runCheck(browser, base, target, name, check, vpName) {
     };
   });
   if (check.initScript) await page.addInitScript(check.initScript);
+  if (check.cpuThrottle) await (await context.newCDPSession(page)).send('Emulation.setCPUThrottlingRate', { rate: check.cpuThrottle });
   if (check.blockCdn) await page.route('**/cdn.jsdelivr.net/**', route => route.abort());
   // a slow CDN: hold each request to it, then let it through (the load event waits for the scripts, so only commit)
   if (check.slowCdn) await page.route('**/cdn.jsdelivr.net/**', route => setTimeout(() => route.continue().catch(() => {}), check.slowCdn));
   try {
-    await page.goto(base + (target === 'src' ? '/src/index.html' : '/index.html'), { waitUntil: check.slowCdn ? 'commit' : 'load' });
+    const url = base + (target === 'src' ? '/src/index.html' : '/index.html');
+    await page.goto(url + (check.path || ''), { waitUntil: check.slowCdn ? 'commit' : 'load' });
     if (!check.blockCdn && !check.slowCdn) {
       // wait for the intro loader to clear (page failsafe is 9s) before measuring anything
       await page.waitForFunction(() => !document.querySelector('.loader'), null, { timeout: 15000 }).catch(() => {});
       await sleep(500);
     }
-    return await check.run({ page, viewport: { name: vpName, ...vp, mobile: !!vp.isMobile, landscape: vp.width > vp.height }, target, requests, consoleErrors });
+    return await check.run({ page, url, viewport: { name: vpName, ...vp, mobile: !!vp.isMobile, landscape: vp.width > vp.height }, target, requests, consoleErrors });
   } catch (e) {
     return [`threw: ${e.message.split('\n')[0]}`];
   } finally {

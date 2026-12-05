@@ -1601,10 +1601,13 @@ figcaption{display:flex;justify-content:space-between;gap:1rem;margin-top:.85rem
   const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
   const fine = matchMedia('(hover: hover) and (pointer: fine)').matches;
   if (!reduce) html.classList.add('motion-ok');
+  // the page is built for one motion preference; a change in it starts over rather than leaving the old build
+  matchMedia('(prefers-reduced-motion: reduce)').addEventListener('change', () => location.reload());
 
   if ('scrollRestoration' in history) history.scrollRestoration = 'manual';
   if (!late) window.scrollTo(0, 0);
   ScrollTrigger.config({ ignoreMobileResize: true });
+  ScrollTrigger.clearScrollMemory('manual'); // a reload opens at the top, not where ScrollTrigger remembers
 
   /* ---------------------------------------------------------------- Lenis */
   let lenis = null;
@@ -2263,6 +2266,19 @@ figcaption{display:flex;justify-content:space-between;gap:1rem;margin-top:.85rem
 
   /* ---------------------------------------------------------- Anchors */
   const easeInOutQuint = t => (t < 0.5 ? 16 * t ** 5 : 1 - Math.pow(-2 * t + 2, 5) / 2);
+  // a pinned section's own box sits at its pin end once scrolled past, so anchors aim for the pin start instead
+  const anchorPin = target => ScrollTrigger.getAll().find(t => t.pin && t.trigger === target);
+  // a page opened on a #hash lands where a click on that link would, at once
+  function landOnHash() {
+    const id = location.hash;
+    const target = id.length > 1 ? document.querySelector(id) : null;
+    if (!target) return;
+    const pin = anchorPin(target);
+    // a number, not the element: Lenis measures an element from its own scroll value, which lags the browser's jump to the hash
+    const top = pin ? pin.start : target.getBoundingClientRect().top + window.scrollY;
+    if (lenis) lenis.scrollTo(top, { immediate: true, force: true });
+    else window.scrollTo(0, top);
+  }
   document.addEventListener('click', e => {
     const a = e.target.closest('a[href^="#"]');
     if (!a) return;
@@ -2271,8 +2287,7 @@ figcaption{display:flex;justify-content:space-between;gap:1rem;margin-top:.85rem
     const target = document.querySelector(id);
     if (!target) return;
     e.preventDefault();
-    // a pinned section's own box sits at its pin end once scrolled past, so aim for the pin start instead
-    const pin = ScrollTrigger.getAll().find(t => t.pin && t.trigger === target);
+    const pin = anchorPin(target);
     if (lenis) {
       lenis.start(); // the menu stops Lenis; start it now so the page scrolls while the menu wipes away
       lenis.scrollTo(pin ? pin.start : target, { duration: 1.2, easing: easeInOutQuint });
@@ -2289,37 +2304,59 @@ figcaption{display:flex;justify-content:space-between;gap:1rem;margin-top:.85rem
   });
 
   /* ============================================================== BUILD */
+  // Resolves once the sections are set up and the page refreshed. The setups run one per frame so no single task
+  // blocks the main thread (the loader keeps moving); matchMedia re-runs the same sequence on a media change.
   function build() {
+    performance.mark('ez:build:start');
     const mm = gsap.matchMedia();
+    let firstSequence = null, sequences = 0;
     mm.add({ desktop: '(min-width: 900px)', mobile: '(max-width: 899px)', rm: '(prefers-reduced-motion: reduce)', short: '(max-height: 499px)' }, ctx => {
       const { desktop, rm, short } = ctx.conditions;
-      if (rm) { calmReveals(); return; }
+      const initial = ++sequences === 1;
+      if (rm) { calmReveals(); if (initial) firstSequence = Promise.resolve(); return; }
       const bag = [];
+      let cancelled = false;
       // short landscape: assembled drawing and list layout, no pins. The assembly pin is set up before the
       // line reveals so its title is split at its pinned size.
-      const undoAssembly = short ? () => {} : assembly(desktop);
-      heroScroll(desktop);
-      seams();
-      lineReveals();
-      wordScrub();
-      imageReveals();
-      parallax(desktop);
-      counters();
-      services(desktop, bag);
-      const undoProcess = short ? () => {} : processPin();
-      work(desktop);
-      blueprints(desktop);
-      reviews();
-      cta();
-      footer();
-      return () => { bag.forEach(fn => fn()); undoAssembly(); undoProcess(); };
+      const steps = [
+        () => { if (!short) bag.push(assembly(desktop)); },
+        () => heroScroll(desktop),
+        () => seams(),
+        () => lineReveals(),
+        () => wordScrub(),
+        () => imageReveals(),
+        () => parallax(desktop),
+        () => counters(),
+        () => services(desktop, bag),
+        () => { if (!short) bag.push(processPin()); },
+        () => work(desktop),
+        () => blueprints(desktop),
+        () => reviews(),
+        () => cta(),
+        () => footer(),
+      ];
+      const sequence = (async () => {
+        for (const step of steps) {
+          await new Promise(requestAnimationFrame);
+          if (cancelled) return;
+          ctx.add(() => step()); // after an await, only ctx.add records what the step creates
+        }
+        if (!initial) { ScrollTrigger.sort(); ScrollTrigger.refresh(); }
+      })();
+      if (initial) firstSequence = sequence;
+      else sequence.catch(err => console.error(err));
+      return () => { cancelled = true; bag.forEach(fn => fn()); };
     });
-    frameSystems();
-    headerHide();
-    cursor();
-    magnetic();
-    ScrollTrigger.sort();
-    ScrollTrigger.refresh();
+    return firstSequence.then(async () => {
+      frameSystems();
+      headerHide();
+      cursor();
+      magnetic();
+      await new Promise(requestAnimationFrame); // the refresh is the one long task left; it gets a frame to itself
+      ScrollTrigger.sort();
+      ScrollTrigger.refresh();
+      performance.mark('ez:build:end');
+    });
   }
 
   /* ============================================================= LOADER */
@@ -2367,11 +2404,12 @@ figcaption{display:flex;justify-content:space-between;gap:1rem;margin-top:.85rem
     ScrollTrigger.refresh();
   };
 
-  (late ? Promise.resolve() : Promise.race([Promise.all([fontsReady, imgReady, wait(reduce ? 300 : 1500)]), wait(5000)])).then(() => {
+  (late ? Promise.resolve() : Promise.race([Promise.all([fontsReady, imgReady, wait(reduce ? 300 : 1500)]), wait(5000)])).then(async () => {
     try {
       if (!late) prepHero();
-      build();
+      await build();
       if (late) keepPlace();
+      else { landOnHash(); window.addEventListener('hashchange', landOnHash); }
     } catch (err) {
       console.error(err);
       html.classList.remove('js', 'motion-ok');
