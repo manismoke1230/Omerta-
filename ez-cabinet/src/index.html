@@ -2266,12 +2266,17 @@ figcaption{display:flex;justify-content:space-between;gap:1rem;margin-top:.85rem
 
   /* ---------------------------------------------------------- Anchors */
   const easeInOutQuint = t => (t < 0.5 ? 16 * t ** 5 : 1 - Math.pow(-2 * t + 2, 5) / 2);
+  // the element a '#id' hash names, or null: an id is not a selector, so '#1', '#a.b:c' or a bad %-escape never throw
+  const hashTarget = hash => {
+    let id = hash.slice(1);
+    try { id = decodeURIComponent(id); } catch (err) { /* malformed escape: use the raw id */ }
+    return id ? document.getElementById(id) : null;
+  };
   // a pinned section's own box sits at its pin end once scrolled past, so anchors aim for the pin start instead
   const anchorPin = target => ScrollTrigger.getAll().find(t => t.pin && t.trigger === target);
   // a page opened on a #hash lands where a click on that link would, at once
   function landOnHash() {
-    const id = location.hash;
-    const target = id.length > 1 ? document.querySelector(id) : null;
+    const target = hashTarget(location.hash);
     if (!target) return;
     const pin = anchorPin(target);
     // a number, not the element: Lenis measures an element from its own scroll value, which lags the browser's jump to the hash
@@ -2284,7 +2289,7 @@ figcaption{display:flex;justify-content:space-between;gap:1rem;margin-top:.85rem
     if (!a) return;
     const id = a.getAttribute('href');
     if (id.length < 2) return;
-    const target = document.querySelector(id);
+    const target = hashTarget(id);
     if (!target) return;
     e.preventDefault();
     const pin = anchorPin(target);

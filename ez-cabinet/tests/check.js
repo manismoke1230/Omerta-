@@ -902,8 +902,20 @@ const CHECKS = {
   },
   hash: {
     viewports: ['1440x900', '390x844'],
-    run: async ({ page, url }) => {
+    run: async ({ page, url, consoleErrors }) => {
       const out = [];
+      // hashes that are no usable selector or target must neither drop the page to its static fallback nor throw
+      for (const h of ['#1', '#a.b:c', '#%E0%A4%A', '#nope']) {
+        await page.goto('about:blank');
+        const before = consoleErrors.length;
+        await page.goto(url + h, { waitUntil: 'load' });
+        await page.waitForFunction(() => !document.querySelector('.loader'), null, { timeout: 15000 }).catch(() => {});
+        await sleep(800);
+        const r = await page.evaluate(() => ({ js: document.documentElement.classList.contains('js'), y: scrollY }));
+        if (!r.js) out.push(`${h}: html lost the js class (static fallback)`);
+        if (h === '#nope' && r.y !== 0) out.push(`${h}: scrolled to ${Math.round(r.y)}`);
+        consoleErrors.slice(before).forEach(e => out.push(`${h}: console: ${e}`));
+      }
       for (const h of ['#faq', '#work']) {
         await page.goto(url + h, { waitUntil: 'load' });
         await page.waitForFunction(() => !document.querySelector('.loader'), null, { timeout: 15000 });
@@ -914,6 +926,13 @@ const CHECKS = {
         }, h);
         if (Math.abs(off) > 4) out.push(`${h} landed ${Math.round(off)}px off`);
       }
+      // a later change to an unusable hash must not throw either
+      await page.goto(url + '#faq', { waitUntil: 'load' });
+      await sleep(500);
+      const before = consoleErrors.length;
+      await page.evaluate(() => { location.hash = '#1'; });
+      await sleep(500);
+      consoleErrors.slice(before).forEach(e => out.push(`hashchange to #1: console: ${e}`));
       return out;
     },
   },
