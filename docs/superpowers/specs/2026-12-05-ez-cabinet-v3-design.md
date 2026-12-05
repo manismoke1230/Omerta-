@@ -52,7 +52,7 @@ The prompt settled the approaches, and the owner gave it as the brief. Recorded 
   6. **superpowers:finishing-a-development-branch** at the end.
 - **The owner answered §2 and approved this document on 2026-12-05.** Build to §2's values.
 - **Never invent business facts.** That covers prices, guarantees, insurance, licences, hours, team size, phone numbers, towns served, review text and job details. The only sources are §2: the owner's answers, the owner's own Thumbtack text, and the reviews. Every value lives in the config block (C1), and the matching UI hides itself while a value is `null`.
-- **Keep a ledger of every ruling you make on the owner's behalf.** §2 seeds it with V1–V20; continue from V21. Give each one a "cost if wrong". The final message lists all of them under "Rulings I made".
+- **Keep a ledger of every ruling you make on the owner's behalf.** §2 seeds it with V1–V20, the plan added V21–V27, and the build continues from V28. Give each one a "cost if wrong". The final message lists all of them under "Rulings I made".
 - **Git:**
   - Work on the branch your session is assigned.
   - Base it on `claude/modest-faraday-lj4jtt`, which is open as PR manismoke1230/Omerta-#1. If that PR has been merged, base it on the repo's default branch, `claude/new-session-q9dfsu`, instead.
@@ -208,7 +208,7 @@ const AS_OF = 'December 2026';
 
 Trim only at sentence boundaries, mark cuts with "…", and change no words except the "[He]" substitution.
 
-### Ruling ledger (V1–V20; the build continues from V21)
+### Ruling ledger (V1–V20 from the owner's answers; V21–V27 from the plan; the build continues from V28)
 
 | # | Ruling made for the owner | Cost if wrong |
 |---|---|---|
@@ -232,6 +232,13 @@ Trim only at sentence boundaries, mark cuts with "…", and change no words exce
 | V18 | Box Count prices only what `PRICES` covers: furniture pieces, wardrobe or PAX frames, patio pieces, cabinet boxes and flat-pack assembly. Playsets, gazebos, repairs, custom work, old-cabinet removal and "Other" show "Priced from photos". | Visitors with those jobs see no number. |
 | V19 | Price math: add each line's range, then apply the $75 minimum to both ends. A cabinet count band uses its ends (6–10 boxes means 6 × low to 10 × high); "21+" shows "from 21 × low". | A visitor could read the band's top as a promise. The label says "Final price after photos." |
 | V20 | On phones, the sticky bar hides while the Assembly or Process pin is active. Both pins fill the screen, and the bar would sit over the process progress row and long assembly captions. The B2 and B4 phone layouts stay as prototyped. (Raised by the builder check.) | During those pins, Text and Call aren't one tap away; the menu still has the quote link. |
+| V21 | The "Dead level" spirit-level vial replaces the rotating badge (D1). The Ohio swallowtail notch is used as well, only on the FIG tags, the Box Count estimate tag and a "Built in Ohio" footer tag. | If the swallowtail reads as too subtle or too regional, it is a CSS clip-path on three tags. |
+| V22 | The fixed colour stage is deleted (A2). Each section paints its own background, so every boundary is a hard edge that moves with the content, and a brass seam draws across each boundary where the colour changes. | The soft colour crossfade between sections is gone; bringing it back would bring back the contrast failures. |
+| V23 | The marquee stays, because it names the services, but loses its velocity skew (D9). | Low. Removing it later is one section. |
+| V24 | The sticky bar carries only Text and Call, because a phone number exists. The Box Count sheet opens from the service rows, the header and hero quote buttons and the CTA, not from the bar (C2, C3). | One more tap to reach Box Count from the bar; its Text link still starts a message. |
+| V25 | The other template-style devices stay: the split-letter hero type, the word-by-word intro fade, the count-up stats, the giant footer wordmark and the gallery's outline text. v3 retools the badge, loader, cursor, grain, CTA wipe, marquee skew and services hover instead (D9). | Parts of the site still read as template work. Each is a separate small change. |
+| V26 | Every quote button reads "Price my job" (header, hero, CTA, work outro and menu) and goes to Box Count: as a sheet with JS, or to the `#boxcount` section without it. Thumbtack becomes a secondary text link (C4). | Fewer requests arrive through Thumbtack, which may count toward the owner's Top Pro standing. The links remain, and the wording is one string. |
+| V27 | The hero line becomes "I make it look EZ.", the services title "What I build" and the marquee's label "What I put together", because the owner asked to centre the copy on "I" (C6). "We" stays where it means Elab and the customer together. | The hero loses the team "we" the crew might prefer. One line to change back. |
 
 ## 3. The work, in order
 
