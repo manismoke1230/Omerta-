@@ -345,6 +345,23 @@ async function assemblyResize(browser, url) {
 }
 
 const CHECKS = {
+  drawing: { viewports: ['1440x900', '390x844'], run: async ({ page }) => page.evaluate(() => {
+    const tl = __asmTl(), out = [];
+    // a linear draw-in stroke, then an E.out dimension line (sampled early, where E.out still moves)
+    for (const [sel, fs] of [['.part > .w', [0.2, 0.4, 0.6, 0.8]], ['.dim path', [0.05, 0.1, 0.15, 0.2]]]) {
+      const el = document.querySelector('.assembly__svg ' + sel), tw = tl.getTweensOf(el)[0], own = tw.vars.duration;
+      const v = fs.map(f => { tl.seek(tw.startTime() + own * f, false); return parseFloat(getComputedStyle(el).strokeDashoffset); });
+      if (!v.every(x => x > 0 && x < 1)) out.push(`${sel}: stroke-dashoffset ${v} not strictly between 0 and 1`);
+      if (!v.every((x, i) => !i || x < v[i - 1])) out.push(`${sel}: stroke-dashoffset ${v} not decreasing`);
+    }
+    return out;
+  }) },
+  asmtimeline: { viewports: ['1440x900'], run: async ({ page }) => page.evaluate(() => {
+    const L = __asmTl().labels, out = [];
+    if (!(L.flightsEnd > 0)) out.push('no flightsEnd label');
+    if (!(L.dims >= L.flightsEnd)) out.push(`dimensions start at ${L.dims}, before the last flight ends at ${L.flightsEnd}`);
+    return out;
+  }) },
   hosts: {
     viewports: ALL,
     run: async ctx => {
@@ -845,6 +862,13 @@ async function runCheck(browser, base, target, name, check, vpName) {
   page.on('request', r => requests.push(r.url()));
   page.on('console', m => { if (m.type() === 'error') consoleErrors.push(m.text()); });
   page.on('pageerror', e => consoleErrors.push(`pageerror: ${e.message}`));
+  // the assembly timeline, for checks that seek it (lazy: init scripts run before the CDN scripts load)
+  await page.addInitScript(() => {
+    window.__asmTl = () => {
+      const st = window.ScrollTrigger && ScrollTrigger.getAll().find(t => t.trigger && t.trigger.id === 'assembly');
+      return st && st.animation;
+    };
+  });
   if (check.initScript) await page.addInitScript(check.initScript);
   if (check.blockCdn) await page.route('**/cdn.jsdelivr.net/**', route => route.abort());
   // a slow CDN: hold each request to it, then let it through (the load event waits for the scripts, so only commit)

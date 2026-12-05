@@ -1875,8 +1875,8 @@ figcaption{display:flex;justify-content:space-between;gap:1rem;margin-top:.85rem
         pin: true, scrub: 1, anticipatePin: 1, refreshPriority: 3, invalidateOnRefresh: true
       }
     });
-    tl.to(strokes, { strokeDashoffset: 0, duration: 1.1, stagger: { amount: 0.5 } }, 0)
-      .to($$('.callout :is(line, circle)', svg), { strokeDashoffset: 0, duration: 0.6, ease: E.out, stagger: { amount: 0.4 } }, 0.6)
+    tl.to(strokes, { strokeDashoffset: 0, autoRound: false, duration: 1.1, stagger: { amount: 0.5 } }, 0)
+      .to($$('.callout :is(line, circle)', svg), { strokeDashoffset: 0, autoRound: false, duration: 0.6, ease: E.out, stagger: { amount: 0.4 } }, 0.6)
       .to($$('.callout text', svg), { opacity: 1, duration: 0.4, stagger: { amount: 0.4 } }, 0.9)
       .fromTo(cue, { '--cue': 0 }, { '--cue': 1, duration: 1.7 }, 0);
 
@@ -1884,6 +1884,7 @@ figcaption{display:flex;justify-content:space-between;gap:1rem;margin-top:.85rem
       .to(steps[from], { autoAlpha: 0, yPercent: -30, duration: 0.3, ease: E.in }, at)
       .to(steps[to], { autoAlpha: 1, yPercent: 0, duration: 0.4, ease: E.out }, at + 0.4);
     swap(0, 1, 1.6);
+    if (!ASSEMBLY_FLIGHTS.some(f => f.includes('hinges'))) throw new Error('assembly: no hinges flight');
     let t = 1.95;
     ASSEMBLY_FLIGHTS.forEach((f, i) => {
       if (f.includes('hinges')) { swap(1, 2, 5.75); t = Math.max(t, 6.1); }
@@ -1892,8 +1893,11 @@ figcaption{display:flex;justify-content:space-between;gap:1rem;margin-top:.85rem
         .to(f.map(p => $(`.callout[data-for="${p}"]`, svg)), { opacity: 0, duration: 0.2 }, t);
       t += 0.48;
     });
-    tl.to($$('.dim path', svg), { strokeDashoffset: 0, duration: 0.5, ease: E.out, stagger: 0.08 }, 7.4)
-      .to($$('.dim text', svg), { opacity: 1, duration: 0.3, stagger: 0.08 }, 7.6);
+    // the dimensions wait for the last flight (t has advanced 0.48 past its start; the flight itself lasts 0.42)
+    const flightsEnd = t - 0.48 + 0.42, dimsAt = Math.max(7.4, flightsEnd + 0.1);
+    tl.addLabel('flightsEnd', flightsEnd).addLabel('dims', dimsAt);
+    tl.to($$('.dim path', svg), { strokeDashoffset: 0, autoRound: false, duration: 0.5, ease: E.out, stagger: 0.08 }, dimsAt)
+      .to($$('.dim text', svg), { opacity: 1, duration: 0.3, stagger: 0.08 }, dimsAt + 0.2);
     swap(2, 3, 8.0);
     tl.to(shot, { clipPath: 'inset(0% 0% 0% 0%)', duration: 1.1, ease: E.inOut }, 8.3)
       .to(svg, { opacity: 0.12, duration: 1, ease: E.inOut }, 8.2)
