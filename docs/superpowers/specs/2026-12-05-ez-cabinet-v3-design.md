@@ -1,7 +1,7 @@
 # EZ Cabinet v3: design spec
 
 - **Date:** 2026-12-05.
-- **Status:** the owner's answers are recorded in §2. Nothing gets built until the owner approves this document.
+- **Status:** approved by the owner on 2026-12-05, together with the V3 confirmation.
 - **Base:** `claude/modest-faraday-lj4jtt` at `19f83ef`, open as PR manismoke1230/Omerta-#1. v3 commits land on the same branch, so that PR grows to include them (V14).
 - **Origin:** the v3 build prompt the owner pasted on 2026-12-04, merged from five independent reviews of v2 (uniqueness research, a visual and motion critique, an engineering audit, a conversion and content review, and a technical design for the owner's three upgrades). Sections 0, 1, 3 and 4 are that prompt, updated with the owner's answers. Section 2 is new: the answers, the exact config values, and the rulings made on the owner's behalf.
 
@@ -50,7 +50,7 @@ The prompt settled the approaches, and the owner gave it as the brief. Recorded 
   4. **superpowers:test-driven-development** for every behaviour change. Write a failing check first, watch it fail, then fix.
   5. **superpowers:verification-before-completion** before claiming anything is done.
   6. **superpowers:finishing-a-development-branch** at the end.
-- **The owner answered §2 on 2026-12-05.** Build only after the owner approves this document, and build to §2's values.
+- **The owner answered §2 and approved this document on 2026-12-05.** Build to §2's values.
 - **Never invent business facts.** That covers prices, guarantees, insurance, licences, hours, team size, phone numbers, towns served, review text and job details. The only sources are §2: the owner's answers, the owner's own Thumbtack text, and the reviews. Every value lives in the config block (C1), and the matching UI hides itself while a value is `null`.
 - **Keep a ledger of every ruling you make on the owner's behalf.** §2 seeds it with V1–V20; continue from V21. Give each one a "cost if wrong". The final message lists all of them under "Rulings I made".
 - **Git:**
@@ -157,7 +157,7 @@ The owner wrote their Thumbtack profile, so its text counts as the owner's words
 | 1 | Phone, email, texting | "+1 (707) 849-7077" | Calls and texts go to `+17078497077`, shown as (707) 849-7077. No email was given, so there is no email link or button anywhere (V5). No texting preference was stated, so text comes first (V4). |
 | 2 | Prices | "Choose an answer yourself" | V1 sets the ranges in the config block below. |
 | 3 | Team size | "Just have it centered an 'I' which is Elab with also a group of three mentioned etc" | Elab's first-person voice everywhere; the crew of three is mentioned once (V2). |
-| 4 | Guarantee, insurance, licence | "Just say within 30 days, yes for both of the licenses" | Guarantee: "If anything I built loosens within 30 days, I come back and fix it free." Insurance and the disconnect licence: V3, which waits on one yes from the owner. |
+| 4 | Guarantee, insurance, licence | "Just say within 30 days, yes for both of the licenses" | Guarantee: "If anything I built loosens within 30 days, I come back and fix it free." Insurance and the disconnect licence: confirmed (V3). |
 | 5 | Service area | "Only Columbus Ohio, new Albany, bexley just basically the Franklin county" | The service area is Franklin County (V6). Pickerington, Pataskala and Blacklick come off the FAQ list. Outside the county, the owner's own words apply: "Additional charges may apply for … long-distance travel." |
 | 6 | Thumbtack links; reviews are furniture jobs? | "Yes" | The reviews are confirmed as furniture-assembly jobs. No other service URLs exist publicly, so every Thumbtack link keeps the one URL. |
 | 7 | Photos | "Not right now I'll give those to you at a later time when I get them" | No new photos in v3. Keep the ~720 KB of headroom unspent, and make the headshot and before/after slots config entries that hide while empty. |
@@ -182,7 +182,7 @@ const PRICES = {                 // V1: chosen for the owner; approved with this
   label: 'Typical range. Final price after photos.',
 };
 const GUARANTEE = 'If anything I built loosens within 30 days, I come back and fix it free.';
-const CREDENTIALS = { insured: null, licensedDisconnects: null };   // V3: true once the owner confirms
+const CREDENTIALS = { insured: true, licensedDisconnects: true };   // V3: confirmed by the owner 2026-12-05
 const TOWNS = ['Columbus', 'Bexley', 'New Albany', 'Reynoldsburg', 'Whitehall', 'Gahanna', 'Westerville',
                'Worthington', 'Upper Arlington', 'Grandview Heights', 'Hilliard', 'Dublin', 'Grove City',
                'Groveport', 'Canal Winchester', 'Obetz'];
@@ -214,7 +214,7 @@ Trim only at sentence boundaries, mark cuts with "…", and change no words exce
 |---|---|---|
 | V1 | Prices, because the owner said "choose": one piece $75–$150; wardrobe or PAX $120–$250 per frame; cabinet installation $80–$150 per box, plus $35–$60 per flat-pack box assembled; $75 minimum. Grounded in public figures: Thumbtack's Columbus listing averages $80–$100 per assembly job; Homeyou's Columbus range is $80–$180; HomeGuide puts small pieces at $50–$150; Airtasker's US wardrobe range is $87–$177; TaskRabbit's cabinet installation range is $125–$500 per cabinet. Set toward the reasonable end, which the reviews praise ("Price was extremely reasonable"). | Visitors anchor on these. Too low makes quotes awkward; too high loses jobs. Each is one line in the config block. |
 | V2 | Team copy: "I'm Elab" leads; "my crew of three" appears once, for bigger jobs. "Background-checked" is said of Elab only, because Thumbtack's credential is in Elab's name. | It understates the crew if they're all checked. One sentence to change. |
-| V3 | "Yes for both of the licenses" is read as: insured, and licensed for plumbing and electrical disconnects. Both stay `null` and hidden, and nothing is said about disconnects, until the owner confirms that reading. | A false licence or insurance claim on a public site is a legal risk for the owner, so it waits for a yes. |
+| V3 | "Yes for both of the licenses" was read as: insured, and licensed for plumbing and electrical disconnects. The owner confirmed that reading on 2026-12-05, so both are `true`. | Resolved by the owner. |
 | V4 | Text comes before Call everywhere: the sticky bar, Box Count and the CTA. | Calls the owner would prefer come second. A one-line swap. |
 | V5 | No email anywhere until one is supplied. | Visitors who won't text lose a channel; Thumbtack remains. |
 | V6 | The town list is Franklin County's main cities (the `TOWNS` list) plus home base Reynoldsburg. In the ZIP check, any ZIP with any part in Franklin County counts as "in my area". Anything else gets "Outside Franklin County? Text me; a travel charge may apply." | A ZIP on the county line could get the wrong message. One constant. |
@@ -627,13 +627,13 @@ Build in this order. Values come from the config block in §2. Anything whose va
 - **How can I pay?** "Cash, card, check, PayPal, Venmo or Zelle. Landlords and property managers can get an invoice."
 - **Do you assemble flat-pack cabinets?** Yes: the owner's About lists cabinet assembly.
 - **What if a part arrived damaged?** Only what a review supports: Stephanie H. says he "caught parts that were damaged". For example: "I check parts as I go and tell you if anything arrived damaged, before it goes in."
-- **Are you insured? Can you handle plumbing or electrical disconnects?** Only after V3 is confirmed.
+- **Are you insured? Can you handle plumbing or electrical disconnects?** "Yes, I'm insured. I'm also licensed for plumbing and electrical disconnects." (V3, confirmed.)
 - Left out until the owner answers them: cancellation, whether you need to be home, booking lead time, hauling away old cabinets.
 
 **C6. Proof and trust.**
 - **"Meet your installer"** goes in the intro section, without a headshot for now (V16). Two lines from the owner's About and Process text: five years of hands-on furniture assembly and cabinet installation; arrives on time with the tools, and leaves it clean and properly installed.
 - **The guarantee line** (`GUARANTEE`) goes near the CTA and at the foot of the hero.
-- **Credentials:** "Background-checked" stays. "Insured" and "Licensed for plumbing and electrical disconnects" appear only once V3 is confirmed.
+- **Credentials:** "Background-checked", "Insured" and "Licensed for plumbing and electrical disconnects" (V3, confirmed), in one line near the guarantee.
 - **A "Landlords & property managers" block** goes after Services: turnovers, multiple units, invoices, residential and commercial (the Thumbtack profile lists both). Lockbox access is left out (V15).
 - **Reviews block:**
   - a job-detail line per review (§2);
@@ -783,7 +783,7 @@ The goal is to make the site say *this* business: replace or retool the generic 
 
 - Every item in Phase A is fixed, each with a failing-then-passing check.
 - B1–B4 are done as designed. B5 is done, or fully gated behind its fallback if the owner declines.
-- C and D items are done as this document describes. Anything waiting on owner content (photos, an email address, the V3 credentials, a domain) is hidden behind `null` config.
+- C and D items are done as this document describes. Anything waiting on owner content (photos, an email address, a domain) is hidden behind `null` config.
 - The built page is under 2,500,000 bytes, and dist equals a fresh build.
 - The full suite passes on src and dist. Report the counts.
 - Every commit is pushed to your branch.
