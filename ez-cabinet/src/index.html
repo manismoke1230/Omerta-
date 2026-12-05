@@ -86,18 +86,16 @@ address{font-style:normal}
 .skip{position:fixed;left:1rem;top:-5rem;z-index:400;background:var(--brass);color:var(--ink);padding:.8rem 1.1rem;font-weight:700;border-radius:999px;transition:transform .4s var(--ease-out)}
 .skip:focus{transform:translateY(6rem)}
 
-/* ---------- Themes (sections set colour, a fixed stage paints the background) ---------- */
+/* ---------- Themes (every section paints its own background; a brass seam marks each colour change) ---------- */
 [data-theme]{color:var(--fg)}
+main [data-theme],footer[data-theme]{background:var(--bg)} /* not main>section: a pinned section sits inside a .pin-spacer */
+[data-seam]{position:relative}
+[data-seam]::before{content:'';position:absolute;inset:0 0 auto;height:1px;background:var(--brass);transform:scaleX(var(--seam,1));transform-origin:left;pointer-events:none}
 [data-theme="ink"],[data-theme="walnut"]{--fg:var(--bone);--bg:var(--ink);--fg-muted:var(--muted-ink);--line:rgba(238,231,219,.16)}
 [data-theme="walnut"]{--bg:var(--walnut)}
 [data-theme="bone"]{--fg:var(--ink);--bg:var(--bone);--fg-muted:var(--muted-bone);--line:rgba(13,12,10,.16)}
 [data-theme="brass"]{--fg:var(--ink);--bg:var(--brass);--fg-muted:#3B2F17;--line:rgba(13,12,10,.28)}
 
-.stage{position:fixed;inset:0;z-index:-1;background:var(--ink);pointer-events:none}
-.stage__layer{position:absolute;inset:0;opacity:0}
-/* Without JS the sections paint their own backgrounds */
-html:not(.js) [data-bg="bone"],html:not(.js) .faq{background:var(--bone)}
-html:not(.js) [data-bg="walnut"]{background:var(--walnut)}
 
 /* ---------- Grain ---------- */
 .grain{
@@ -686,7 +684,6 @@ figcaption{display:flex;justify-content:space-between;gap:1rem;margin-top:.85rem
 <body>
 <a class="skip" href="#main">Skip to content</a>
 
-<div class="stage" aria-hidden="true"></div>
 <div class="grain" aria-hidden="true"></div>
 <div class="cursor" aria-hidden="true"><span class="cursor__ring"></span><span class="cursor__dot"></span><span class="cursor__label"></span></div>
 
@@ -741,7 +738,7 @@ figcaption{display:flex;justify-content:space-between;gap:1rem;margin-top:.85rem
 <main id="main" tabindex="-1">
 
   <!-- ============================== HERO ============================== -->
-  <section class="hero" id="top" data-theme="ink" data-bg="ink" aria-labelledby="hero-title">
+  <section class="hero" id="top" data-theme="ink" aria-labelledby="hero-title">
     <div class="hero__media" aria-hidden="true">
       <div class="hero__reveal">
         <div class="hero__parallax has-bp">
@@ -837,7 +834,7 @@ figcaption{display:flex;justify-content:space-between;gap:1rem;margin-top:.85rem
   </section>
 
   <!-- ============================== INTRO ============================== -->
-  <section class="intro section" id="about" data-theme="bone" data-bg="bone" aria-labelledby="intro-title">
+  <section class="intro section" id="about" data-theme="bone" data-seam aria-labelledby="intro-title">
     <div class="grid">
       <p class="label intro__label">(01) — The pro</p>
       <h2 class="visually-hidden" id="intro-title">About EZ Cabinet Assembly &amp; Installation</h2>
@@ -878,7 +875,7 @@ figcaption{display:flex;justify-content:space-between;gap:1rem;margin-top:.85rem
   </section>
 
   <!-- ============================== ASSEMBLY (pinned) ============================== -->
-  <section class="assembly" id="assembly" data-theme="ink" data-bg="ink" aria-labelledby="assembly-title">
+  <section class="assembly" id="assembly" data-theme="ink" data-seam aria-labelledby="assembly-title">
     <div class="assembly__inner grid">
       <div class="assembly__head">
         <p class="label">(02) — Assembly</p>
@@ -1186,7 +1183,7 @@ figcaption{display:flex;justify-content:space-between;gap:1rem;margin-top:.85rem
   </section>
 
   <!-- ============================== SERVICES ============================== -->
-  <section class="services section" id="services" data-theme="bone" data-bg="bone" aria-labelledby="services-title">
+  <section class="services section" id="services" data-theme="bone" data-seam aria-labelledby="services-title">
     <div class="services__head grid">
       <p class="label">(03) — Services</p>
       <h2 class="services__title display" id="services-title" data-lines>What we<br>build</h2>
@@ -1258,7 +1255,7 @@ figcaption{display:flex;justify-content:space-between;gap:1rem;margin-top:.85rem
   </section>
 
   <!-- ============================== PROCESS (pinned) ============================== -->
-  <section class="process" id="process" data-theme="ink" data-bg="ink" aria-labelledby="process-title">
+  <section class="process" id="process" data-theme="ink" data-seam aria-labelledby="process-title">
     <div class="process__inner grid">
       <div class="process__head">
         <p class="label">(04) — Process</p>
@@ -1319,7 +1316,7 @@ figcaption{display:flex;justify-content:space-between;gap:1rem;margin-top:.85rem
   </section>
 
   <!-- ============================== WORK (horizontal) ============================== -->
-  <section class="work" id="work" data-theme="walnut" data-bg="walnut" aria-labelledby="work-title">
+  <section class="work" id="work" data-theme="walnut" data-seam aria-labelledby="work-title">
     <p class="work__ghost" aria-hidden="true">The work — The work —</p>
     <div class="work__track" data-cursor="Scroll" tabindex="0" role="region" aria-label="Selected work gallery">
       <div class="work__intro">
@@ -1387,7 +1384,7 @@ figcaption{display:flex;justify-content:space-between;gap:1rem;margin-top:.85rem
   </section>
 
   <!-- ============================== REVIEWS ============================== -->
-  <section class="reviews section" id="reviews" data-theme="bone" data-bg="bone" aria-labelledby="reviews-title">
+  <section class="reviews section" id="reviews" data-theme="bone" data-seam aria-labelledby="reviews-title">
     <div class="reviews__head grid">
       <p class="label">(06) — Word of mouth</p>
       <h2 class="reviews__score" id="reviews-title"><span class="visually-hidden">Rated 4.8 out of 5</span><span aria-hidden="true" data-count="4.8">4.8</span><span class="reviews__of" aria-hidden="true">/5</span></h2>
@@ -1490,7 +1487,7 @@ figcaption{display:flex;justify-content:space-between;gap:1rem;margin-top:.85rem
   </section>
 
   <!-- ============================== CTA ============================== -->
-  <section class="cta" id="contact" data-theme="brass" aria-labelledby="cta-title">
+  <section class="cta" id="contact" data-theme="brass" data-seam aria-labelledby="cta-title">
     <div class="cta__panel">
       <div class="cta__inner grid">
         <p class="label">(08) — Start a project</p>
@@ -1514,7 +1511,7 @@ figcaption{display:flex;justify-content:space-between;gap:1rem;margin-top:.85rem
 </main>
 
 <!-- ============================== FOOTER ============================== -->
-<footer class="footer" data-theme="ink">
+<footer class="footer" data-theme="ink" data-seam>
   <div class="footer__inner">
     <div class="footer__top grid">
       <div class="footer__col">
@@ -2087,29 +2084,23 @@ figcaption{display:flex;justify-content:space-between;gap:1rem;margin-top:.85rem
     });
   }
 
+  /* =================================================================== SEAMS */
+  // A brass hairline draws across the top of every section whose colour differs from the one above, once, as it
+  // arrives. Without JS and under reduced motion --seam stays at its CSS default of 1 (a static line).
+  function seams() {
+    $$('[data-seam]').forEach(sec => {
+      gsap.set(sec, { '--seam': 0 });
+      gsap.to(sec, { '--seam': 1, duration: 0.8, ease: E.inOut, scrollTrigger: { trigger: sec, start: 'top 85%', once: true } });
+    });
+  }
+
   /* =================================================== PER-FRAME SYSTEMS */
-  // Velocity marquee + badge spin + scroll-linked theme stage + header theme,
+  // Velocity marquee + badge spin + header theme,
   // all driven from one ticker that reads real DOM positions (pins included).
   function frameSystems() {
     const header = $('.header');
     // pinned sections get wrapped in a .pin-spacer, so don't rely on direct children of <main>
     const themeSecs = $$('main section[data-theme], footer[data-theme]');
-    const stage = $('.stage');
-    const bgSecs = $$('[data-bg]');
-    let prevBg = bgSecs[0].dataset.bg;
-    stage.style.backgroundColor = `var(--${prevBg})`;
-    const layers = [];
-    bgSecs.slice(1).forEach(sec => {
-      const bg = sec.dataset.bg;
-      if (bg === prevBg) return;
-      prevBg = bg;
-      const el = document.createElement('div');
-      el.className = 'stage__layer';
-      el.style.backgroundColor = `var(--${bg})`;
-      stage.appendChild(el);
-      layers.push({ sec, el, o: -1 });
-    });
-
     const bands = reduce ? [] : $$('.marquee__band').map(band => {
       const track = $('.marquee__track', band), group = $('.marquee__group', track);
       const m = {
@@ -2151,14 +2142,6 @@ figcaption{display:flex;justify-content:space-between;gap:1rem;margin-top:.85rem
 
       if (!moved && !dirty) return;
       dirty = false;
-      const vh = innerHeight;
-      for (const l of layers) {
-        const top = l.sec.getBoundingClientRect().top;
-        let p = (vh * 0.85 - top) / (vh * 0.55);
-        p = p < 0 ? 0 : p > 1 ? 1 : p;
-        p = p * p * (3 - 2 * p); // smoothstep: eases the colour shift in and out
-        if (Math.abs(p - l.o) > 0.002) { l.el.style.opacity = p.toFixed(3); l.o = p; }
-      }
       for (const s of themeSecs) {
         const r = s.getBoundingClientRect();
         if (r.top <= 44 && r.bottom > 44) {
@@ -2315,6 +2298,7 @@ figcaption{display:flex;justify-content:space-between;gap:1rem;margin-top:.85rem
       // line reveals so its title is split at its pinned size.
       const undoAssembly = short ? () => {} : assembly(desktop);
       heroScroll(desktop);
+      seams();
       lineReveals();
       wordScrub();
       imageReveals();

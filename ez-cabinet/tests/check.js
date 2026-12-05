@@ -79,6 +79,94 @@ async function scrollThrough(page) {
   await sleep(250);
 }
 
+/* In-page source: the composited [r,g,b] behind (x, y), or null when an image-like element is hit first. Passed to
+ * page.evaluate as source text so contrastFailures can reuse it for every element at one stop. */
+function pageBgAt(x, y) {
+  const parse = c => (c.match(/[\d.]+/g) || []).map(Number);
+  const layers = [];
+  for (const el of document.elementsFromPoint(x, y)) {
+    if (/^(img|canvas|video|picture)$/i.test(el.tagName) || (el.tagName.toLowerCase() === 'image' && el.ownerSVGElement)) return null;
+    const c = parse(getComputedStyle(el).backgroundColor);
+    if (c.length < 3) continue;
+    const a = c.length > 3 ? c[3] : 1;
+    if (a === 0) continue;
+    layers.push([c[0], c[1], c[2], a]);
+    if (a >= 1) break;
+  }
+  let out = [255, 255, 255]; // the canvas behind everything
+  for (const [r, g, b, a] of layers.reverse()) out = [r * a + out[0] * (1 - a), g * a + out[1] * (1 - a), b * a + out[2] * (1 - a)];
+  return out;
+}
+
+/** The colour behind (x, y) in viewport coordinates: backgrounds of elementsFromPoint composited top-down until opaque. */
+async function bgColorAt(page, x, y) {
+  return page.evaluate(`(${pageBgAt})(${x}, ${y})`);
+}
+
+/** WCAG contrast ratio of two [r,g,b] colours. */
+function contrastRatio(a, b) {
+  const lum = c => c.slice(0, 3).map(v => (v /= 255) <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4)
+    .reduce((s, v, i) => s + v * [0.2126, 0.7152, 0.0722][i], 0);
+  const l1 = lum(a), l2 = lum(b);
+  return (Math.max(l1, l2) + 0.05) / (Math.min(l1, l2) + 0.05);
+}
+
+/** In-page: judge every visible text element against the colour behind it (no node-side maths, so it is quick). */
+function pageJudgeText(bgAt, opts) {
+  const parse = c => (c.match(/[\d.]+/g) || []).map(Number);
+  const lum = c => c.slice(0, 3).map(v => (v /= 255) <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4)
+    .reduce((s, v, i) => s + v * [0.2126, 0.7152, 0.0722][i], 0);
+  const vw = innerWidth, vh = innerHeight, out = [];
+  document.querySelectorAll(opts.only || 'body *').forEach(el => {
+    if (/^(script|style|noscript|head|title|meta|link)$/i.test(el.tagName)) return;
+    if (![...el.childNodes].some(n => n.nodeType === 3 && n.textContent.trim())) return;
+    if (el.closest('[aria-hidden="true"]')) return;
+    const r = el.getBoundingClientRect();
+    const x0 = Math.max(r.left, 0), x1 = Math.min(r.right, vw), y0 = Math.max(r.top, 0), y1 = Math.min(r.bottom, vh);
+    if (r.width === 0 || r.height === 0 || y1 - y0 < 8 || x1 - x0 < 8) return;
+    let op = 1;
+    for (let n = el; n && n.nodeType === 1; n = n.parentElement) {
+      const cs = getComputedStyle(n);
+      if (cs.display === 'none' || cs.visibility === 'hidden') return;
+      op *= parseFloat(cs.opacity);
+    }
+    if (op < 0.5) return;
+    const px = (x0 + x1) / 2, py = (y0 + y1) / 2;
+    if (!document.elementsFromPoint(px, py).includes(el)) return; // clipped or covered at the sample point
+    const bg = bgAt(px, py);
+    if (!bg) return; // over an image
+    const cs = getComputedStyle(el), fg = parse(cs.color), a = fg.length > 3 ? fg[3] : 1; // the text's own colour: a reveal's in-flight opacity is a transient, not a palette fault
+    const col = [0, 1, 2].map(i => fg[i] * a + bg[i] * (1 - a));
+    const ratio = (Math.max(lum(col), lum(bg)) + 0.05) / (Math.min(lum(col), lum(bg)) + 0.05);
+    if (ratio >= (parseFloat(cs.fontSize) < 24 ? 4.5 : 3)) return;
+    const sel = el.tagName.toLowerCase() + (el.id ? '#' + el.id : '') + [...el.classList].slice(0, 2).map(c => '.' + c).join('');
+    out.push([sel, ratio]);
+  });
+  return out;
+}
+
+/**
+ * Walk the page from the top in steps of `step` x innerHeight and judge the text at each stop: WCAG contrast of every
+ * element with its own text (visible by 8px or more, opacity 0.5 or more, not aria-hidden) against the colour behind it,
+ * at least 4.5 under 24px and 3 from there. Text over images is skipped. One failure per selector, with the ratio and
+ * the scrollY of its first appearance. `only` narrows the judged elements to a selector.
+ */
+async function contrastFailures(page, { step = 0.25, only } = {}) {
+  const seen = new Map();
+  const vh = await page.evaluate(() => innerHeight);
+  await page.mouse.move(-20, -20); // off the page: a hovered row inverts its colours with a pseudo-element, which elementsFromPoint cannot see
+  for (let y = 0; ; y += Math.max(1, Math.round(step * vh))) {
+    await page.evaluate(v => window.scrollTo(0, v), y);
+    await page.evaluate(() => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r))));
+    await sleep(150);
+    const found = await page.evaluate(`(${pageJudgeText})(${pageBgAt}, ${JSON.stringify({ only })})`);
+    const at = await page.evaluate(() => Math.round(scrollY));
+    for (const [sel, ratio] of found) if (!seen.has(sel)) seen.set(sel, `${sel} ${ratio.toFixed(2)}:1 at y=${at}`);
+    if (await page.evaluate(() => scrollY + innerHeight >= document.documentElement.scrollHeight - 2)) break;
+  }
+  return [...seen.values()];
+}
+
 /**
  * Messages for every pair of rendered, visible elements whose rects intersect by more than 2px.
  * Visible means: the product of opacity up the ancestor chain is > 0.05, no ancestor is
@@ -140,8 +228,7 @@ async function visibleAt(page, selector) {
 
 /**
  * Failures of the static fallback page (CDN failed or too slow): the loader gone; nothing the intro or a reveal hides
- * left hidden; every text legible against the background behind it (with the js class, section backgrounds come
- * from the page script's fixed stage); no scroll lock on html or body, and a wheel scrolls the page.
+ * left hidden; every text legible against the background behind it (each section paints its own); no scroll lock on html or body, and a wheel scrolls the page.
  */
 async function fallbackFailures(page) {
   const out = await page.evaluate(() => {
@@ -427,6 +514,21 @@ const CHECKS = {
   console: {
     viewports: ALL,
     run: async ctx => ctx.consoleErrors.map(e => `console: ${e}`),
+  },
+  contrast: {
+    viewports: ['1200x609', '1440x900', '390x844'],
+    run: async ({ page }) => {
+      const out = await contrastFailures(page, { step: 0.25 });
+      await page.evaluate(() => scrollTo(0, 0)); await sleep(300);
+      await page.evaluate(() => scrollTo(0, document.querySelector('#services').offsetTop)); await sleep(300); // one big jump
+      out.push(...(await contrastFailures(page, { only: '.service__name' })).map(m => `after one jump: ${m}`));
+      return out;
+    },
+  },
+  contrastrm: {
+    viewports: ['1440x900', '390x844'],
+    reducedMotion: true,
+    run: async ({ page }) => contrastFailures(page, { step: 0.25 }),
   },
   reduced: {
     viewports: ['1440x900', '390x844'],
