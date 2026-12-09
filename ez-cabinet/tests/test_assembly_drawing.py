@@ -33,5 +33,16 @@ class SegmentGuardTests(unittest.TestCase):
                 assembly_drawing.render()
 
 
+class LabelSizeTests(unittest.TestCase):
+    def test_ring_is_082em(self):
+        svg = assembly_drawing.render()
+        self.assertEqual(svg.count('r="0.82em"'), 12)
+        self.assertNotIn('r="1em"', svg)
+        self.assertIn("ASSEMBLY_RING = 0.82", assembly_drawing.js_data())
+
+    def test_top_callout_offset(self):
+        self.assertEqual(assembly_drawing.CALLOUT_X["top"][1], (-40, -60))
+
+
 if __name__ == "__main__":
     unittest.main()

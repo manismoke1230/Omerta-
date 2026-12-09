@@ -466,6 +466,59 @@ async function assemblyLabels(page, tag, minPx) {
   return out;
 }
 
+/** Collisions among the drawing's tags in the current state (all in screen px): ring gaps >= 2, no leader through another
+ *  ring's centre, no ring touching a dimension label, every ring inside the frame, and no visible model line within
+ *  0.62 r of a tag centre. Returns {fails, crossed} where crossed lists the letters a model line crosses. */
+async function assemblyCollisions(page, tag) {
+  const r = await page.evaluate(() => {
+    const svg = document.querySelector('.assembly__svg'), fr = document.querySelector('.assembly__frame').getBoundingClientRect();
+    const eff = el => { let o = 1; for (let n = el; n && n !== svg; n = n.parentElement) o *= parseFloat(getComputedStyle(n).opacity); return o; };
+    const pt = (m, x, y) => [m.a * x + m.c * y + m.e, m.b * x + m.d * y + m.f];
+    const tags = Array.from(svg.querySelectorAll('.callout')).filter(c => eff(c) > 0.5).map(c => {
+      const ring = c.querySelector(':scope > circle:not(.callout__dot)'), m = c.getScreenCTM(), ln = c.querySelector('line');
+      const [cx, cy] = pt(m, 0, 0);
+      const em = parseFloat(getComputedStyle(c).fontSize);
+      const num = (el, a) => { const v = el.getAttribute(a); return v.endsWith('em') ? parseFloat(v) * em : parseFloat(v); };
+      return { id: c.querySelector('text').textContent.trim(), cx, cy, r: ring.getBBox().width / 2 * m.a,
+        a: pt(m, num(ln, 'x1'), num(ln, 'y1')), b: pt(m, num(ln, 'x2'), num(ln, 'y2')) };
+    });
+    const dims = Array.from(svg.querySelectorAll('.dim text')).map(t => { const b = t.getBoundingClientRect(); return { id: t.textContent.trim(), l: b.left, t: b.top, rt: b.right, bt: b.bottom }; });
+    const lines = Array.from(svg.querySelectorAll('.assembly__model path')).filter(p => getComputedStyle(p).visibility !== 'hidden'
+      && parseFloat(getComputedStyle(p).strokeDashoffset) < 0.01 && eff(p) > 0.5);
+    const pts = [];
+    for (const p of lines) {
+      const m = p.getScreenCTM(), len = p.getTotalLength(), n = Math.max(1, Math.ceil(len * m.a / 1.5));
+      for (let i = 0; i <= n; i++) { const q = p.getPointAtLength(len * i / n); pts.push([...pt(m, q.x, q.y), p]); }
+    }
+    const crossed = tags.map(t => [t.id, pts.find(([x, y]) => Math.hypot(x - t.cx, y - t.cy) < 0.62 * t.r)]).filter(([, q]) => q)
+      .map(([id, q]) => id + ' (' + ((q[2].closest('.part') || {}).dataset || {}).part + ' ' + q[2].getAttribute('class') + ')');
+    const seg = (p, a, b) => {
+      const dx = b[0] - a[0], dy = b[1] - a[1], k = Math.max(0, Math.min(1, ((p[0] - a[0]) * dx + (p[1] - a[1]) * dy) / (dx * dx + dy * dy || 1)));
+      return Math.hypot(p[0] - a[0] - k * dx, p[1] - a[1] - k * dy);
+    };
+    const fails = [];
+    tags.forEach((t, i) => {
+      tags.forEach((u, j) => {
+        if (j <= i) return;
+        const gap = Math.hypot(t.cx - u.cx, t.cy - u.cy) - t.r - u.r;
+        if (gap < 2) fails.push(`rings ${t.id} and ${u.id} are ${gap.toFixed(1)}px apart`);
+      });
+      tags.forEach(u => {
+        if (u !== t && seg([u.cx, u.cy], t.a, t.b) < u.r) fails.push(`leader of ${t.id} runs within the ring of ${u.id}`);
+      });
+      dims.forEach(d => {
+        const dx = Math.max(d.l - t.cx, 0, t.cx - d.rt), dy = Math.max(d.t - t.cy, 0, t.cy - d.bt);
+        if (Math.hypot(dx, dy) < t.r) fails.push(`ring ${t.id} touches dimension ${d.id}`);
+      });
+      if (t.cx - t.r < fr.left || t.cx + t.r > fr.right || t.cy - t.r < fr.top || t.cy + t.r > fr.bottom) fails.push(`ring ${t.id} leaves the frame`);
+    });
+    return { fails, crossed, n: tags.length };
+  });
+  const out = r.fails.map(f => `${tag}: ${f}`);
+  if (!r.n) out.push(`${tag}: no callouts visible`);
+  return { fails: out, crossed: r.crossed };
+}
+
 /** The pinned 4:3 drawing/photo frame fits its stage: width ~ min(stage width, stage height x 4/3), inside the stage
  *  and the viewport. Returns a failure string or null. */
 async function assemblyFrameFit(page, tag) {
@@ -1247,7 +1300,19 @@ const CHECKS = {
       const exploded = (await partOffsets(page)).filter(o => o.d >= 40);
       if (exploded.length < 6) out.push(`p=0.02: only ${exploded.length} parts offset by >= 40 units`);
       // G1: legible tags in the Claude app viewer frame, at least 11px as on a 1440x900 screen
-      out.push(...await assemblyLabels(page, 'p=0.02', viewport.name === '1200x609' ? 11 : 0));
+      out.push(...await assemblyLabels(page, 'p=0.02', viewport.width >= 900 ? 11 : 0));
+      // B4: the reduced-motion static layout reads as well (a fresh context at this viewport)
+      if (viewport.width >= 900) {
+        const c = await page.context().browser().newContext({ viewport: { width: viewport.width, height: viewport.height }, reducedMotion: 'reduce' });
+        try {
+          const pg = await c.newPage();
+          await pg.goto(page.url(), { waitUntil: 'load' });
+          await pg.waitForFunction(() => !document.querySelector('.loader') || getComputedStyle(document.querySelector('.loader')).display === 'none', null, { timeout: 15000 }).catch(() => {});
+          await pg.evaluate(() => document.querySelector('#assembly').scrollIntoView());
+          await sleep(800);
+          out.push(...await assemblyLabels(pg, 'reduced-motion static layout', 11));
+        } finally { await c.close(); }
+      }
       for (const p of [0.15, 0.5, 0.85]) {
         await scrollPin(page, '.assembly', p);
         (await overlaps(page, ASSEMBLY_SELS)).forEach(m => out.push(`p=${p}: ${m}`));
@@ -1282,6 +1347,31 @@ const CHECKS = {
         }
         out.push(...await assemblyResize(browser, page.url()));
       }
+      return out;
+    },
+  },
+  // B4: tags clear of each other, of the dimensions and of the model lines, at p=0.18 and at every flight's start
+  asmcollide: {
+    viewports: ['1440x900', '1200x800', '1024x768', '1280x620', '1200x609', '390x844'],
+    run: async ({ page, viewport }) => {
+      const out = [];
+      await scrollPin(page, '.assembly', 0.18);
+      const phone = viewport.width < 900, crossedAll = new Set();
+      const judge = async tag => {
+        const r = await assemblyCollisions(page, tag);
+        out.push(...r.fails);
+        r.crossed.forEach(l => crossedAll.add(l[0]));
+        if (!phone && r.crossed.length) out.push(`${tag}: model lines cross the letters ${r.crossed.join(', ')}`);
+      };
+      await judge('p=0.18');
+      // the first part of each flight, in flight order
+      const firsts = ['bottom', 'cams', 'side-l', 'side-r', 'back', 'top', 'plinth', 'shelf', 'hinges', 'door-l', 'pulls'];
+      for (const p of firsts) {
+        await page.evaluate(q => { const tl = __asmTl(), svg = document.querySelector('.assembly__svg'); tl.seek(tl.getTweensOf(svg.querySelector(`.part[data-part="${q}"]`))[0].startTime(), false); }, p);
+        await sleep(150);
+        await judge(`flight ${p}`);
+      }
+      if (phone && crossedAll.size > 1) out.push(`phone: model lines cross ${crossedAll.size} letters (${[...crossedAll].sort().join('')}), at most one (E) is allowed`);
       return out;
     },
   },

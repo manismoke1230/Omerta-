@@ -203,19 +203,20 @@ NAMES = {"side-l": "left side", "side-r": "right side", "top": "top", "bottom": 
 
 # Callouts. Exploded layout (shown with the script, while the part is still out): an anchor on the part (inches,
 # assembled position; it travels with the part) and the tag's offset from it (SVG units).
+RING_EM = 0.82   # callout ring radius in em of the tag font; the page scales the font so the tag reads at 11.5 px
 CALLOUT_X = {
     "side-l": ((0, 24, 12), (-46, -30)),
     "side-r": ((W, 13, T), (40, 24)),
-    "top": ((10, H, 9), (-40, -40)),
+    "top": ((10, H, 9), (-40, -60)),
     "bottom": ((8, 4 + T, 9), (-70, 28)),
     "back": ((8, 29, D), (-40, -36)),
-    "shelf": ((50, 17.5 + T, 12), (44, -44)),
+    "shelf": ((50, 17.5 + T, 12), (44, -84)),
     "plinth": ((10, 0, 2.5), (-44, 26)),
     "door-l": ((4.3, 13, 0), (50, 12)),
     "door-r": ((55.7, 13, 0), (-50, 12)),
     "hinges": ((T, 27.0, 3.0), (-95, -6)),
     "cams": ((T - 0.5, YB, 7.0), (-40, 30)),
-    "pulls": ((32.0, 21.0, -1.05), (40, -34)),
+    "pulls": ((32.0, 21.0, -1.05), (10, -34)),
 }
 # Static layout (no JS, reduced motion, short screens: the assembled drawing, hidden lines ghosted): an anchor
 # and either the tag's absolute position in the viewBox (tags ring the cabinet, clear of the dimensions) or,
@@ -410,10 +411,10 @@ def pen_tour(runs):
 
 
 def callout_geom(tx, ty):
-    """Dot at the anchor, leader to the edge of the 1em ring, both relative to the tag centre."""
+    """Dot at the anchor, leader to the edge of the RING_EM ring, both relative to the tag centre."""
     L = math.hypot(tx, ty)
     return (f'<circle class="callout__dot" pathLength="1" cx="{fmt(-tx)}" cy="{fmt(-ty)}" r="0.16em"/>'
-            f'<line pathLength="1" x1="{fmt(-tx)}" y1="{fmt(-ty)}" x2="{-tx / L:.3f}em" y2="{-ty / L:.3f}em"/>')
+            f'<line pathLength="1" x1="{fmt(-tx)}" y1="{fmt(-ty)}" x2="{-tx * RING_EM / L:.3f}em" y2="{-ty * RING_EM / L:.3f}em"/>')
 
 
 def build_svg():
@@ -458,7 +459,7 @@ def build_svg():
         ex, ey = proj(ea)
         out.append(f'<g class="callout" data-for="{part}" transform="translate({fmt(stx)} {fmt(sty)})" '
                    f'data-x="{fmt(ex + etx)} {fmt(ey + ety)} {fmt(etx)} {fmt(ety)}">'
-                   f'{callout_geom(sx, sy)}<circle pathLength="1" r="1em"/><text dy="0.36em">{LETTER[part]}</text></g>')
+                   f'{callout_geom(sx, sy)}<circle pathLength="1" r="{RING_EM}em"/><text dy="0.36em">{LETTER[part]}</text></g>')
         out.append("</g>")
     return "\n".join(out)
 
@@ -498,7 +499,7 @@ def render():
     desc = ("A line drawing of a low two-door sideboard with arched door panels, its parts drawn apart and lettered: "
             + ", ".join(f"{LETTER[p]} {NAMES[p]}" for p in PARTS)
             + '. On scroll the parts slide together into the finished cabinet, 60 inches wide, 32 high and 18 deep.')
-    svg = (f'<svg class="assembly__svg" viewBox="{vb}" preserveAspectRatio="xMidYMid slice" role="img" aria-labelledby="asm-t asm-d">\n'
+    svg = (f'<svg class="assembly__svg" viewBox="{vb}" preserveAspectRatio="xMidYMid slice" role="img" aria-labelledby="asm-t" aria-describedby="asm-d">\n'
            f'<title id="asm-t">Exploded drawing of a sideboard being assembled</title>\n<desc id="asm-d">{desc}</desc>\n'
            f'<g class="assembly__model">\n{build_svg()}\n</g>\n<g class="assembly__dims">\n{dims()}\n</g>\n</svg>')
     check_segments(svg)
@@ -513,7 +514,8 @@ def js_data():
             "  // parts fly home a flight at a time, and each flight has ASSEMBLY_SUB hidden-line states (data-v)\n"
             f"  const ASSEMBLY_EXPLODE = {{ {body} }};\n"
             f"  const ASSEMBLY_FLIGHTS = [{flights}];\n"
-            f"  const ASSEMBLY_SUB = {SUB};\n")
+            f"  const ASSEMBLY_SUB = {SUB};\n"
+            f"  const ASSEMBLY_RING = {RING_EM};\n")
 
 
 def main():
