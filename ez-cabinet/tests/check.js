@@ -416,6 +416,17 @@ async function assemblyStatic(page, tag) {
   if (st.undrawn) out.push(`${tag}: ${st.undrawn} strokes not fully drawn`);
   if (st.faded) out.push(`${tag}: ${st.faded} callouts not fully visible`);
   if (st.svgOp < 0.99) out.push(`${tag}: drawing opacity ${st.svgOp.toFixed(2)}`);
+  // Without JS the photo may be an unfilled data-dup copy (dist): then the whole figure (frame and caption too) must be out of the layout.
+  const gone = await page.evaluate(() => {
+    const img = document.querySelector('.assembly__photo img'), fig = document.querySelector('.assembly__photo');
+    if (!img || !fig || !img.hasAttribute('data-dup') || (img.complete && img.naturalWidth > 1)) return null;
+    const b = fig.getBoundingClientRect();
+    return { display: getComputedStyle(fig).display, w: b.width, h: b.height };
+  });
+  if (gone) {
+    if (gone.display !== 'none' && gone.w > 0 && gone.h > 0) out.push(`${tag}: photo is an unfilled copy but its figure still shows (${Math.round(gone.w)}x${Math.round(gone.h)}) as an empty frame and caption`);
+    return out;
+  }
   await page.evaluate(() => document.querySelector('.assembly__photo img').scrollIntoView({ block: 'center' }));
   await sleep(700);
   if (!(await visibleAt(page, '.assembly__photo img'))) out.push(`${tag}: photo not visible below the drawing`);
@@ -910,6 +921,14 @@ const CHECKS = {
         });
         if (lost.length) out.push(`no displayed carrier for: ${lost.join(', ')}`);
       }
+      // (blueprint twins .bp are JS-only and sit beside a real photo in a kept frame, so they are not the subject.) An unfilled data-dup placeholder leaves no empty frame or caption behind: its figure, frame or shot renders no box
+      const empties = await page.evaluate(() => Array.from(document.querySelectorAll('img[data-dup]:not(.bp)')).filter(i => i.naturalWidth <= 1).map(i => {
+        const box = i.closest('figure, .frame, .assembly__shot');
+        if (!box) return null;
+        const b = box.getBoundingClientRect();
+        return getComputedStyle(box).display !== 'none' && (b.width > 0 || b.height > 0) ? (box.className || box.tagName.toLowerCase()) : null;
+      }).filter(Boolean));
+      if (empties.length) out.push(`${empties.length} empty frames render without JS (unfilled data-dup): ${[...new Set(empties)].join(', ')}`);
       if (!(await page.locator('.footer a[href="#top"]').count())) out.push('no "back to top" link in the footer');
       out.push(...await headerBackdropFailures(page));
       return out;

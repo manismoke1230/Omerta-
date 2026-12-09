@@ -246,6 +246,10 @@ address{font-style:normal}
 ::selection{background:var(--brass);color:var(--ink)}
 
 html:not(.js) img[data-dup]{display:none}
+/* without JS a figure (or a frame outside one) whose only photos are unfilled copies leaves the layout, caption and all;
+   a figure that also holds a real photo (work cards: .bp twin + primary) stays */
+html:not(.js) figure:has(img[data-dup]:not(.bp)):not(:has(img:not([data-dup]):not(.bp))),
+html:not(.js) .frame:has(img[data-dup]:not(.bp)):not(:has(img:not([data-dup]):not(.bp))):not(figure .frame){display:none}
 .visually-hidden{position:absolute!important;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
 .skip{position:fixed;left:1rem;top:-5rem;z-index:400;background:var(--brass);color:var(--ink);padding:.8rem 1.1rem;font-weight:700;border-radius:999px;transition:transform .4s var(--ease-out)}
 .skip:focus{transform:translateY(6rem)}
