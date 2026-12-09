@@ -1145,11 +1145,11 @@ const CHECKS = {
       const d = await page.evaluate(() => {
         const svg = document.querySelector('#assembly .assembly__svg');
         if (!svg) return null;
-        const t = svg.querySelector(':scope > title'), desc = svg.querySelector(':scope > desc');
+        const t = svg.querySelector(':scope > title#asm-t'), desc = svg.querySelector(':scope > desc#asm-d');
         const shapes = Array.from(svg.querySelectorAll('path, line, circle, rect, ellipse, polyline, polygon'));
         return {
           role: svg.getAttribute('role'), title: t ? t.textContent.trim() : '', desc: desc ? desc.textContent.trim() : '',
-          labelled: svg.getAttribute('aria-labelledby'),
+          labelled: svg.getAttribute('aria-labelledby'), describedby: svg.getAttribute('aria-describedby'),
           shapes: shapes.length,
           noLen: shapes.filter(s => s.getAttribute('pathLength') !== '1').length,
           filled: shapes.filter(s => getComputedStyle(s).fill !== 'none').length,
@@ -1162,7 +1162,7 @@ const CHECKS = {
       });
       if (!d) return ['no #assembly .assembly__svg'];
       if (d.role !== 'img') out.push(`svg role is ${d.role}`);
-      if (!d.title || !d.desc || d.labelled !== 'asm-t asm-d') out.push('svg needs a <title>, a <desc> and aria-labelledby="asm-t asm-d"');
+      if (!d.title || !d.desc || d.labelled !== 'asm-t' || d.describedby !== 'asm-d') out.push('svg needs <title id=asm-t>, <desc id=asm-d>, aria-labelledby="asm-t" and aria-describedby="asm-d"');
       if (!d.shapes || d.noLen) out.push(`${d.noLen} of ${d.shapes} stroked shapes lack pathLength="1"`);
       if (d.filled) out.push(`${d.filled} shapes have a fill`);
       const missing = ASSEMBLY_PARTS.filter(p => !d.parts.includes(p));
