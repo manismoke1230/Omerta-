@@ -1355,6 +1355,41 @@ const CHECKS = {
       return out.concat(ctx.consoleErrors.map(e => `console: ${e}`));
     },
   },
+  // Layout shift: fonts swapping in and the work section's pin must not move the page (sum of layout-shift values).
+  cls: {
+    viewports: ['1440x900', '1200x609', '390x844'],
+    initScript: () => {
+      window.__cls = 0;
+      new PerformanceObserver(l => { for (const e of l.getEntries()) if (!e.hadRecentInput) window.__cls += e.value; })
+        .observe({ type: 'layout-shift', buffered: true });
+    },
+    run: async ctx => {
+      await scrollThrough(ctx.page);
+      await sleep(500);
+      const cls = await ctx.page.evaluate(() => window.__cls);
+      return cls < 0.1 ? [] : [`cumulative layout shift ${cls.toFixed(3)}, over 0.1`];
+    },
+  },
+  // Slow font stylesheet (8s): the page must not wait for it. First contentful paint under 1s.
+  slowfonts: {
+    viewports: ['1440x900'],
+    slowFontsCss: 8000,
+    run: async ctx => {
+      const { page } = ctx;
+      await page.waitForFunction(() => performance.getEntriesByName('first-contentful-paint').length > 0, null, { timeout: 20000 }).catch(() => {});
+      const fcp = await page.evaluate(() => (performance.getEntriesByName('first-contentful-paint')[0] || {}).startTime);
+      if (fcp === undefined) return ['no first-contentful-paint entry'];
+      return fcp < 1000 ? [] : [`first contentful paint at ${Math.round(fcp)} ms, over 1000 ms`];
+    },
+  },
+  // The first view: the hero foot (rating line) sits inside the first screen at every viewport.
+  herofold: {
+    viewports: ['1200x609', '375x667', '1280x620', '1440x900', '390x844'],
+    run: async ctx => {
+      const r = await ctx.page.evaluate(() => ({ b: document.querySelector('.hero__foot').getBoundingClientRect().bottom, h: innerHeight }));
+      return r.b <= r.h + 0.5 ? [] : [`hero foot at ${Math.round(r.b)} > ${r.h}`];
+    },
+  },
   size: {
     viewports: ['1440x900'],
     distOnly: true,
@@ -1409,10 +1444,12 @@ async function runCheck(browser, base, target, name, check, vpName) {
   if (check.blockCdn) await page.route('**/cdn.jsdelivr.net/**', route => route.abort());
   // a slow CDN: hold each request to it, then let it through (the load event waits for the scripts, so only commit)
   if (check.slowCdn) await page.route('**/cdn.jsdelivr.net/**', route => setTimeout(() => route.continue().catch(() => {}), check.slowCdn));
+  // a slow font stylesheet: hold each request to the Google Fonts CSS, then let it through
+  if (check.slowFontsCss) await page.route('**/fonts.googleapis.com/**', route => setTimeout(() => route.continue().catch(() => {}), check.slowFontsCss));
   try {
     const url = base + (target === 'src' ? '/src/index.html' : '/index.html');
-    await page.goto(url + (check.path || ''), { waitUntil: check.slowCdn ? 'commit' : 'load' });
-    if (!check.blockCdn && !check.slowCdn) {
+    await page.goto(url + (check.path || ''), { waitUntil: check.slowCdn || check.slowFontsCss ? 'commit' : 'load' });
+    if (!check.blockCdn && !check.slowCdn && !check.slowFontsCss) {
       // wait for the intro loader to clear (page failsafe is 9s) before measuring anything
       await page.waitForFunction(() => !document.querySelector('.loader'), null, { timeout: 15000 }).catch(() => {});
       await sleep(500);
