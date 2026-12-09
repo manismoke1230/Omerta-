@@ -636,6 +636,118 @@ const CHECKS = {
       return out;
     },
   },
+  // phone carousel: the first card rests on the page margin, and a card photo is at least half in view on a short screen
+  carousel: {
+    viewports: ['390x844', '375x667', '844x390'],
+    run: async ({ page, viewport }) => {
+      const out = [];
+      await page.evaluate(() => scrollTo(0, document.querySelector('.work').getBoundingClientRect().top + scrollY));
+      await sleep(900);
+      await page.evaluate(() => document.querySelector('.work-card').scrollIntoView({ inline: 'start', block: 'nearest', behavior: 'instant' }));
+      await sleep(900);
+      const m = await page.evaluate(() => {
+        const margin = parseFloat(getComputedStyle(document.querySelector('.work__track')).paddingLeft); // the track pads by --margin
+        const imgs = [...document.querySelectorAll('.work-card img')].map(i => {
+          const r = i.getBoundingClientRect();
+          const w = Math.max(0, Math.min(r.right, innerWidth) - Math.max(r.left, 0)), h = Math.max(0, Math.min(r.bottom, innerHeight) - Math.max(r.top, 0));
+          return (w * h) / (r.width * r.height);
+        });
+        return { margin, left: document.querySelector('.work-card').getBoundingClientRect().left, best: Math.max(...imgs) };
+      });
+      if (m.left < m.margin - 0.5 || m.left > m.margin + 2) out.push(`first card at ${m.left.toFixed(1)}px, want ${m.margin}-${m.margin + 2}px`);
+      if (viewport.name === '844x390' && m.best < 0.5) out.push(`best card photo is ${(m.best * 100).toFixed(0)}% in view, want 50%+`);
+      return out;
+    },
+  },
+  // the cursor: no label on buttons or service links, the ring shrinks over them, and the work track keeps its label
+  cursorlabel: {
+    viewports: ['1440x900'],
+    run: async ({ page }) => {
+      const out = [];
+      const bad = await page.evaluate(() => [...document.querySelectorAll('.btn[data-cursor], .service__link[data-cursor]')].map(e => `data-cursor=${e.dataset.cursor} on .${e.classList[0]}`));
+      out.push(...bad);
+      const center = sel => page.evaluate(s => {
+        const el = [...document.querySelectorAll(s)].find(e => { const r = e.getBoundingClientRect(); return r.width && r.height && r.top >= 0 && r.bottom <= innerHeight; });
+        if (!el) return null;
+        const r = el.getBoundingClientRect();
+        return { x: r.left + r.width / 2, y: r.top + r.height / 2 };
+      }, sel);
+      const read = () => page.evaluate(() => ({
+        text: document.querySelector('.cursor__label').textContent,
+        shown: document.querySelector('.cursor').classList.contains('is-label'),
+        scale: gsap.getProperty(document.querySelector('.cursor__ring'), 'scale'),
+      }));
+      await page.mouse.move(5, 5);
+      await sleep(200);
+      const b = await center('.btn');
+      if (!b) out.push('no .btn fully in view at the top of the page');
+      else {
+        await page.mouse.move(b.x, b.y, { steps: 5 });
+        await sleep(900);
+        const r = await read();
+        if (r.shown && r.text) out.push(`label "${r.text}" shows over a .btn`);
+        if (r.scale > 0.6 + 1e-6) out.push(`ring scale ${r.scale.toFixed(2)} over a .btn, want 0.6 or less`);
+      }
+      await page.evaluate(() => scrollTo(0, document.querySelector('.work').getBoundingClientRect().top + scrollY));
+      await sleep(900);
+      await page.evaluate(() => { const st = ScrollTrigger.getAll().find(t => t.pin && t.trigger === document.querySelector('.work')); if (st) scrollTo(0, st.start + (st.end - st.start) * 0.15); });
+      await sleep(900);
+      const w = await center('.work-card');
+      if (!w) out.push('no .work-card fully in view');
+      else {
+        await page.mouse.move(w.x, w.y, { steps: 5 });
+        await sleep(900);
+        const r = await read();
+        if (!r.shown || !r.text) out.push('no cursor label over a .work-card');
+      }
+      return out;
+    },
+  },
+  // the CTA brass panel wipes up from the bottom as the section arrives (inset clip, not a circle)
+  ctawipe: {
+    viewports: ['1440x900', '390x844'],
+    run: async ({ page }) => {
+      const out = [];
+      const at = async f => {
+        await page.evaluate(f0 => scrollTo(0, document.querySelector('#contact').getBoundingClientRect().top + scrollY - f0 * innerHeight), f);
+        await sleep(1600); // scrub: 1 settles over a second
+        return page.evaluate(() => {
+          const el = document.querySelector('.cta__panel'), cp = getComputedStyle(el).clipPath;
+          const m = /^inset\(([^)]*)\)/.exec(cp);
+          const r = el.getBoundingClientRect();
+          // CSS shorthand: 1 value = all sides, 2 = vertical/horizontal, 3 = top/horizontal/bottom, 4 = top/right/bottom/left
+          const v = m ? m[1].trim().split(/\s+/) : [];
+          const b = v.length ? v[v.length === 1 ? 0 : v.length === 2 ? 0 : 2] : null;
+          const bottom = b === null ? NaN : b.endsWith('%') ? parseFloat(b) : (parseFloat(b) / r.height) * 100;
+          const vis = Math.max(0, Math.min(r.bottom, innerHeight) - Math.max(r.top, 0)) * (1 - (isNaN(bottom) ? 0 : bottom) / 100);
+          return { cp, bottom, vis, vh: innerHeight };
+        });
+      };
+      await page.evaluate(() => scrollTo(0, 0));
+      await sleep(400);
+      const seq = [];
+      for (const f of [1, 0.8, 0.6, 0.35]) {
+        const r = await at(f);
+        if (isNaN(r.bottom)) { out.push(`clip-path "${r.cp}" is not an inset at ${f * 100}%`); return out; }
+        seq.push(r.bottom);
+      }
+      if (seq[0] < 99.5) out.push(`bottom inset ${seq[0].toFixed(1)}% at 100%, want 100%`);
+      if (seq[3] > 0.5) out.push(`bottom inset ${seq[3].toFixed(1)}% at 35%, want 0%`);
+      for (let i = 1; i < seq.length; i++) if (!(seq[i] < seq[i - 1])) out.push(`bottom inset does not decrease: ${seq.map(v => v.toFixed(1)).join(', ')}`);
+      const r90 = await at(0.9);
+      if (r90.vis < 0.05 * r90.vh) out.push(`brass visible height ${r90.vis.toFixed(0)}px at 90%, want ${(0.05 * r90.vh).toFixed(0)}px+`);
+      return out;
+    },
+  },
+  // the film grain is a desktop effect: off on touch screens
+  grain: {
+    viewports: ['1440x900', '390x844'],
+    run: async ({ page, viewport }) => {
+      const d = await page.evaluate(() => getComputedStyle(document.querySelector('.grain')).display);
+      const want = viewport.mobile ? 'none' : 'block';
+      return d === want ? [] : [`.grain is display:${d}, want ${want}`];
+    },
+  },
   reduced: {
     viewports: ['1440x900', '390x844'],
     reducedMotion: true,
