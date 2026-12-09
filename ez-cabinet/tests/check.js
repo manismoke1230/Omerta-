@@ -319,6 +319,38 @@ async function fallbackFailures(page) {
   return out;
 }
 
+/**
+ * The fixed header in a fallback state (CDN blocked, no JS): scroll so each bone-themed section in turn sits under the top
+ * 100 px of the viewport, and judge every visible header link in view against the colour really behind it
+ * (bgColorAt composites elementsFromPoint; the header is not a DOM descendant of the section it covers).
+ */
+async function headerBackdropFailures(page) {
+  const out = [];
+  const secs = await page.evaluate(() => Array.from(document.querySelectorAll('main section[data-theme="bone"]'))
+    .map(el => ({ id: el.id || el.className, top: el.getBoundingClientRect().top + scrollY })));
+  for (const sec of secs) {
+    await page.evaluate(y => scrollTo(0, y), Math.max(0, sec.top - 30));
+    await sleep(300);
+    const links = await page.evaluate(() => Array.from(document.querySelectorAll('.header a')).flatMap(a => {
+      const r = a.getBoundingClientRect(), cs = getComputedStyle(a);
+      if (cs.display === 'none' || cs.visibility === 'hidden' || r.width < 2 || r.height < 2 || r.bottom <= 0 || r.top >= innerHeight) return [];
+      let alpha = 1;
+      for (let n = a; n && n.nodeType === 1; n = n.parentElement) alpha *= parseFloat(getComputedStyle(n).opacity);
+      if (alpha < 0.5) return [];
+      return [{ text: a.innerText.replace(/\s+/g, ' ').trim() || a.getAttribute('aria-label') || a.className,
+        color: (cs.color.match(/[\d.]+/g) || []).map(Number), cx: r.left + r.width / 2, cy: r.top + r.height / 2, y: Math.round(scrollY) }];
+    }));
+    for (const l of links) {
+      const bg = await bgColorAt(page, l.cx, l.cy);
+      if (!bg) continue;
+      const ratio = contrastRatio(l.color, bg);
+      if (ratio < 3) out.push(`header link "${l.text}" ratio:${ratio.toFixed(1)} over ${sec.id} at y=${l.y}`);
+    }
+  }
+  await page.evaluate(() => scrollTo(0, 0));
+  return out;
+}
+
 /* -------------------------------------------------------------- checks */
 
 // Images with no layout box (display:none, e.g. the desktop-only pinned process shots on mobile) are
@@ -674,6 +706,7 @@ const CHECKS = {
         if (lost.length) out.push(`no displayed carrier for: ${lost.join(', ')}`);
       }
       if (!(await page.locator('.footer a[href="#top"]').count())) out.push('no "back to top" link in the footer');
+      out.push(...await headerBackdropFailures(page));
       return out;
     },
   },
@@ -1253,6 +1286,7 @@ const CHECKS = {
       if (!gone) out.push('loader still visible 10s after the CDN was blocked');
       if (!(await page.locator('h1').first().isVisible())) out.push('h1 not visible with the CDN blocked');
       out.push(...await fallbackFailures(page));
+      out.push(...await headerBackdropFailures(page));
       return out.concat(ctx.consoleErrors.filter(e => !/cdn\.jsdelivr\.net|ERR_FAILED/.test(e)).map(e => `console: ${e}`));
     },
   },
