@@ -517,6 +517,9 @@ const keyboardRun = async ({ page }) => {
   return out;
 };
 
+// Console warnings the page cannot avoid. Each entry needs a comment saying why it is unavoidable.
+const WARN_OK = [];
+
 const CHECKS = {
   drawing: { viewports: ['1440x900', '390x844'], run: async ({ page }) => page.evaluate(() => {
     const tl = __asmTl(), out = [];
@@ -599,7 +602,54 @@ const CHECKS = {
   },
   console: {
     viewports: ALL,
-    run: async ctx => ctx.consoleErrors.map(e => `console: ${e}`),
+    run: async ctx => ctx.consoleErrors.map(e => `console: ${e}`)
+      .concat(ctx.consoleWarnings.filter(w => !WARN_OK.some(re => re.test(w))).map(w => `console warning: ${w}`)),
+  },
+  jsonld: {
+    viewports: ['1440x900'],
+    run: async ({ page }) => {
+      const d = await page.evaluate(() => {
+        const meta = k => { const m = document.querySelector(`meta[property="${k}"], meta[name="${k}"]`); return m && m.content; };
+        const blocks = [...document.querySelectorAll('script[type="application/ld+json"]')].map(s => s.textContent);
+        return {
+          blocks, title: document.title, desc: meta('description'),
+          og: ['og:title', 'og:description', 'og:type', 'twitter:card'].map(k => [k, meta(k)]),
+          cdn: [...document.querySelectorAll('script[src*="cdn.jsdelivr.net"]')].map(s => [s.src, s.getAttribute('integrity'), s.getAttribute('crossorigin')]),
+        };
+      });
+      const out = [];
+      let j = null;
+      if (d.blocks.length !== 1) out.push(`${d.blocks.length} ld+json blocks`);
+      try { j = JSON.parse(d.blocks[0]); } catch (e) { return out.concat(`JSON-LD does not parse: ${e.message}`); }
+      if ('aggregateRating' in j) out.push('aggregateRating present');
+      if (j.telephone !== '+1-707-849-7077') out.push(`telephone is ${j.telephone}`);
+      const days = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
+      const spec = [].concat(j.openingHoursSpecification || []);
+      const covered = new Set();
+      for (const s of spec) {
+        if (s['@type'] !== 'OpeningHoursSpecification') out.push(`hours entry type ${s['@type']}`);
+        if (s.opens !== '08:00' || s.closes !== '22:00') out.push(`hours ${s.opens}-${s.closes}`);
+        [].concat(s.dayOfWeek || []).forEach(x => covered.add(x));
+      }
+      for (const x of days) if (!covered.has(x)) out.push(`no opening hours for ${x}`);
+      const area = [].concat(j.areaServed || []);
+      if (!area.some(a => a && a['@type'] === 'AdministrativeArea' && a.name === 'Franklin County, Ohio')) out.push('areaServed lacks Franklin County, Ohio');
+      if (!area.some(a => a && a['@type'] === 'City')) out.push('areaServed has no City entries');
+      if (j.priceRange !== '$$') out.push(`priceRange is ${j.priceRange}`);
+      if (j.paymentAccepted !== 'Cash, Credit Card, Check, PayPal, Venmo, Zelle') out.push(`paymentAccepted is ${j.paymentAccepted}`);
+      const items = (j.hasOfferCatalog && j.hasOfferCatalog.itemListElement) || [];
+      if (items.length < 4) out.push(`${items.length} offer catalog entries`);
+      for (const o of items) if (o['@type'] !== 'Offer' || !o.itemOffered || o.itemOffered['@type'] !== 'Service' || !o.itemOffered.name) out.push(`bad offer: ${JSON.stringify(o)}`);
+      for (const [k, v] of d.og) if (!v) out.push(`missing ${k}`);
+      if (d.title !== 'Cabinet Installation & Furniture Assembly in Reynoldsburg & Columbus, OH | EZ Cabinet') out.push(`title is ${d.title}`);
+      if (!d.desc || !d.desc.includes('Franklin County')) out.push(`meta description lacks Franklin County: ${d.desc}`);
+      if (d.cdn.length !== 5) out.push(`${d.cdn.length} CDN scripts, expected 5`);
+      for (const [u, i, c] of d.cdn) {
+        if (!i || !i.startsWith('sha384-')) out.push(`no SRI on ${u}`);
+        if (c !== 'anonymous') out.push(`crossorigin on ${u} is ${c}`);
+      }
+      return out;
+    },
   },
   contrast: {
     viewports: ['1200x609', '1440x900', '390x844'],
@@ -1552,9 +1602,10 @@ async function runCheck(browser, base, target, name, check, vpName) {
     javaScriptEnabled: !check.noJs,
   });
   const page = await context.newPage();
-  const requests = [], consoleErrors = [];
+  const requests = [], consoleErrors = [], consoleWarnings = [];
   page.on('request', r => requests.push(r.url()));
   page.on('console', m => { if (m.type() === 'error') consoleErrors.push(m.text()); });
+  page.on('console', m => { if (m.type() === 'warning') consoleWarnings.push(m.text()); });
   page.on('pageerror', e => consoleErrors.push(`pageerror: ${e.message}`));
   // the assembly timeline, for checks that seek it (lazy: init scripts run before the CDN scripts load)
   await page.addInitScript(() => {
@@ -1578,7 +1629,7 @@ async function runCheck(browser, base, target, name, check, vpName) {
       await page.waitForFunction(() => !document.querySelector('.loader'), null, { timeout: 15000 }).catch(() => {});
       await sleep(500);
     }
-    return await check.run({ page, url, viewport: { name: vpName, ...vp, mobile: !!vp.isMobile, landscape: vp.width > vp.height }, target, requests, consoleErrors });
+    return await check.run({ page, url, viewport: { name: vpName, ...vp, mobile: !!vp.isMobile, landscape: vp.width > vp.height }, target, requests, consoleErrors, consoleWarnings });
   } catch (e) {
     return [`threw: ${e.message.split('\n')[0]}`];
   } finally {

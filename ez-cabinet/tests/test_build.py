@@ -44,6 +44,14 @@ class BuildTests(unittest.TestCase):
         self.assertNotIn("DOMContentLoaded", script)
         self.assertLess(out.index("img[data-img"), out.index("<script>1</script>"))
 
+    def test_rejects_relative_css_url(self):
+        with self.assertRaises(build.BuildError):
+            self.run_inline('<div style="background:url(img/a.webp)"></div>')
+
+    def test_rejects_unquoted_src(self):
+        with self.assertRaises(build.BuildError):
+            self.run_inline('<img src=img/a.webp alt="">')
+
     def test_primary_use_carries_data(self):
         out = self.run_inline('<img src="img/a.webp"><img data-primary src="img/a.webp">')
         first, second = build.IMG_TAG.findall(out)
