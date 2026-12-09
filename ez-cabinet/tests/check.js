@@ -659,6 +659,37 @@ const CHECKS = {
         const t = getComputedStyle(document.querySelector(sel)).transform;
         return /^(none|matrix\(1, 0, 0, 1, 0, 0\))$/.test(t) ? '' : `${sel} has transform ${t} under reduced motion`;
       }).filter(Boolean));
+      // the three motions the CSS owns, each on the element that carries it
+      const page = ctx.page;
+      await page.locator('#services').scrollIntoViewIfNeeded();
+      const link = page.locator('.service__link').first();
+      await link.scrollIntoViewIfNeeded();
+      await link.hover().catch(() => {});
+      await sleep(1500); // outlast the .8s hover transitions
+      const ident = t => /^(none|matrix\(1, 0, 0, 1, 0, 0\))$/.test(t);
+      const hover = await page.evaluate(() => {
+        const row = document.querySelector('.service__link');
+        return ['.service__name', '.service__arrow'].map(sel => [sel, getComputedStyle(row.querySelector(sel)).transform]);
+      });
+      hover.forEach(([sel, t]) => { if (!ident(t)) out.push(`${sel} has transform ${t} while its row is hovered under reduced motion`); });
+      await page.mouse.move(2, 2);
+      await page.evaluate(() => {
+        const d = document.querySelector('.faq__item');
+        d.open = true;
+        d.scrollIntoView({ block: 'center' });
+      });
+      await sleep(200);
+      const faq = await page.evaluate(() => getComputedStyle(document.querySelector('.faq__item[open] .faq__a')).animationName);
+      if (faq !== 'none') out.push(`an open .faq__a runs animation "${faq}" under reduced motion`);
+      const hdr = await page.evaluate(async () => {
+        const h = document.querySelector('.header');
+        h.classList.add('is-hidden');
+        await new Promise(r => setTimeout(r, 1300));
+        const t = getComputedStyle(h).transform;
+        h.classList.remove('is-hidden');
+        return t;
+      });
+      if (!ident(hdr)) out.push(`.header has transform ${hdr} once hidden under reduced motion`);
       return out.concat(moved);
     },
   },

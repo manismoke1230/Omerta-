@@ -684,7 +684,7 @@ figcaption{display:flex;justify-content:space-between;gap:1rem;margin-top:.85rem
 @media (prefers-reduced-motion:reduce){
   .grain,.scroll-cue__line::after{animation:none}
   .btn::before,.service__link::after,.u-link::after{transition-duration:.01s}
-  .header.is-hidden{transform:none}
+  .header.is-hidden{transform:none;opacity:0!important;visibility:hidden!important} /* hides without sliding; !important beats the intro's inline autoAlpha */
   .faq__item[open] .faq__a{animation:none}
   .service__link:hover .service__name,.service__link:focus-visible .service__name,.service__link:hover .service__arrow,.service__link:focus-visible .service__arrow{transform:none}
 }
