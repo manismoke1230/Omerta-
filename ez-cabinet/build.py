@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
-"""Build ez-cabinet/index.html from src/index.html with every image inlined.
+"""Build ez-cabinet/index.html from src/index.html with every local script and image inlined.
 
-Each photo is embedded once as a data: URI; later uses of the same file get a
-1x1 gif and a tiny script copies the real src over at load time.
+Each <script src="js/NAME.js"></script> is replaced by the file's code. Each photo is embedded once as a data: URI;
+later uses of the same file get a 1x1 gif and a tiny script copies the real src over at load time.
 """
 import base64
 import itertools
@@ -29,6 +29,9 @@ CSS_URL = re.compile(r"""url\(\s*["']?\s*https?://[^)]*\)""", re.I)
 # a url(...) whose target is a file path: not data:, not a fragment (#id or its %23 form), not a scheme
 REL_CSS_URL = re.compile(r"""url\(\s*["']?\s*(?!data:|#|%23|[a-z][a-z0-9+.-]*:)[^)\s"']""", re.I)
 UNQUOTED_SRC = re.compile(r"""\ssrc\s*=\s*[^"'\s>]""", re.I)
+SCRIPT_TAG = re.compile(r"<script\b[^>]*>", re.I)
+SCRIPT_SRC = re.compile(r"""\ssrc\s*=\s*["']?([^"'\s>]*)""", re.I)
+LOCAL_SCRIPT = re.compile(r'<script src="js/([\w-]+)\.js"></script>')
 
 
 class BuildError(Exception):
@@ -108,8 +111,32 @@ def inline_images(html: str, base_dir: Path) -> str:
     return out
 
 
+def inline_scripts(html: str, base_dir: Path) -> str:
+    """Replace each exact <script src="js/NAME.js"></script> with the file's code inline. Any other script src that is
+    not an http(s) URL, a missing file, or a file containing </script (which would end the inline script) fails."""
+    for tag in SCRIPT_TAG.finditer(html):
+        src = SCRIPT_SRC.search(tag.group(0))
+        if not src or re.match(r"https?://", src.group(1), re.I):
+            continue
+        if not LOCAL_SCRIPT.match(html, tag.start()):
+            raise BuildError(f'a local script must be exactly <script src="js/NAME.js"></script>: {tag.group(0)[:120]}')
+
+    def inline(match: re.Match) -> str:
+        name = f"js/{match.group(1)}.js"
+        path = base_dir / name
+        if not path.is_file():
+            raise BuildError(f"missing script file: {name}")
+        code = path.read_text(encoding="utf-8")
+        if re.search(r"</script", code, re.I):
+            raise BuildError(f"{name} contains </script, which would end the inline script early")
+        return f"<script>\n{code}</script>"
+
+    return LOCAL_SCRIPT.sub(inline, html)
+
+
 def build(src: Path = SRC, out: Path = OUT) -> int:
-    html = inline_images(src.read_text(encoding="utf-8"), src.parent)
+    # scripts first, so the image pass's guards (relative CSS url, no <img> after the first body script) see their code
+    html = inline_images(inline_scripts(src.read_text(encoding="utf-8"), src.parent), src.parent)
     data = html.encode("utf-8")
     if len(data) > MAX_BYTES:
         raise BuildError(f"output is {len(data)} bytes, over the {MAX_BYTES} budget")

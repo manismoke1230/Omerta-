@@ -91,6 +91,50 @@ class BuildTests(unittest.TestCase):
             self.run_inline('<img src="img/nope.webp">')
         self.assertIn("nope.webp", str(cm.exception))
 
+    def make_script(self, name, code):
+        (self.tmp / "js").mkdir(exist_ok=True)
+        (self.tmp / "js" / name).write_text(code, encoding="utf-8")
+
+    def test_inlines_local_script(self):
+        self.make_script("gl.js", "window.ezGl = 1;\n")
+        html = ('<html><body><script src="https://x.test/lib.js" integrity="sha384-x" crossorigin="anonymous"></script>'
+                '<script src="js/gl.js"></script><script>2</script></body></html>')
+        out = build.inline_scripts(html, self.tmp)
+        self.assertIn("<script>\nwindow.ezGl = 1;\n</script>", out)
+        self.assertNotIn("js/gl.js", out)
+        self.assertIn('<script src="https://x.test/lib.js"', out)
+        self.assertLess(out.index("x.test/lib.js"), out.index("window.ezGl"))
+        self.assertLess(out.index("window.ezGl"), out.index("<script>2</script>"))
+
+    def test_rejects_other_local_script_src(self):
+        self.make_script("gl.js", "1;\n")
+        for tag in ('<script src="lib/gl.js"></script>', '<script src="./js/gl.js"></script>',
+                    '<script src="js/gl.js" defer></script>', "<script src='js/gl.js'></script>",
+                    '<script src=js/gl.js></script>', '<script type="module" src="js/gl.js"></script>'):
+            with self.subTest(tag=tag):
+                with self.assertRaises(build.BuildError):
+                    build.inline_scripts(f"<html><body>{tag}</body></html>", self.tmp)
+
+    def test_rejects_missing_script_file(self):
+        with self.assertRaises(build.BuildError) as cm:
+            build.inline_scripts('<html><body><script src="js/nope.js"></script></body></html>', self.tmp)
+        self.assertIn("nope.js", str(cm.exception))
+
+    def test_rejects_script_end_tag_inside_file(self):
+        for code in ('var s = "</script>";\n', "// </SCRIPT\n"):
+            with self.subTest(code=code):
+                self.make_script("gl.js", code)
+                with self.assertRaises(build.BuildError):
+                    build.inline_scripts('<html><body><script src="js/gl.js"></script></body></html>', self.tmp)
+
+    def test_build_inlines_scripts_before_the_image_guards(self):
+        src = make_site(self.tmp, '<img src="img/a.webp">')
+        src.write_text(src.read_text().replace("<script>1</script>", '<script src="js/gl.js"></script><script>1</script>'))
+        self.make_script("gl.js", "document.body.style.background = 'url(img/a.webp)';\n")
+        with self.assertRaises(build.BuildError) as cm:
+            build.build(src, self.tmp / "out.html")
+        self.assertIn("relative CSS url", str(cm.exception))
+
     def test_size_budget(self):
         src = make_site(self.tmp, '<img src="img/a.webp">')
         old = build.MAX_BYTES

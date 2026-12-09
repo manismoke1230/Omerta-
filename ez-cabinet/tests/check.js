@@ -569,6 +569,65 @@ async function assemblyResize(browser, url) {
   return out;
 }
 
+/** ASSEMBLY_MODEL as the page has it: the generated block in src/index.html (the build copies it unchanged). */
+const assemblyModel = () => JSON.parse(fs.readFileSync(path.join(ROOT, 'src', 'index.html'), 'utf8').match(/const ASSEMBLY_MODEL = (\{.*\});$/m)[1]);
+
+/** Waits up to `ms` for window.__ez3d to settle on 'on' or 'failed'; returns {state, reason} as it stands then. */
+async function ez3dSettled(doc, ms) {
+  await doc.waitForFunction(() => window.__ez3d && /^(on|failed)$/.test(__ez3d.state), null, { timeout: ms, polling: 100 }).catch(() => {});
+  return doc.evaluate(() => (window.__ez3d ? { state: __ez3d.state, reason: __ez3d.reason } : { state: 'missing', reason: '' }));
+}
+
+/** The 3D view of the assembly stays off (spec B5 fallback) in `doc` (the page or a frame): state 'off' with the gate's
+ *  reason, no canvas, every SVG part at opacity 1, and not a word in the console about it. */
+async function assembly3dOff(doc, ctx) {
+  await sleep(1500); // time for a load the gate should never have started
+  const d = await doc.evaluate(() => ({
+    ez3d: window.__ez3d ? { state: __ez3d.state, reason: __ez3d.reason } : null,
+    canvas: !!document.querySelector('.assembly__gl'),
+    parts: Array.from(document.querySelectorAll('.assembly__svg .part')).map(p => getComputedStyle(p).opacity),
+  }));
+  if (!d.ez3d) return ['no window.__ez3d'];
+  const out = [];
+  if (d.ez3d.state !== 'off') out.push(`__ez3d.state is ${d.ez3d.state} (${d.ez3d.reason}), expected off`);
+  if (!d.ez3d.reason) out.push('__ez3d.reason is empty: the gate never ran');
+  if (d.canvas) out.push('an .assembly__gl canvas exists');
+  const shown = d.parts.filter(o => o === '1').length;
+  if (!d.parts.length || shown !== d.parts.length) out.push(`${shown} of ${d.parts.length} .part groups at opacity 1`);
+  return out.concat(ctx.consoleWarnings.map(w => `console warning: ${w}`), ctx.consoleErrors.map(e => `console: ${e}`));
+}
+
+/** Line-pixel parity of the 3D canvas with the SVG parts it stands in for, in the current state (labels, grid and photo
+ *  hidden for both): of each view's brass pixels, the share with a brass pixel of the other within 2 px, and the counts. */
+async function assembly3dParity(page) {
+  const clip = await (await page.$('.assembly__frame')).boundingBox();
+  const bare = await page.addStyleTag({ content: '.assembly__svg :is(.callout,.dim),.assembly__photo{visibility:hidden!important}.assembly__frame{background:none!important}' });
+  await page.evaluate(() => { document.querySelector('.assembly__svg').style.visibility = 'hidden'; });
+  const gl = await page.screenshot({ clip });
+  await page.evaluate(() => { document.querySelector('.assembly__svg').style.visibility = ''; document.querySelector('.assembly__gl').style.visibility = 'hidden'; });
+  const parts = await page.addStyleTag({ content: '.assembly__svg .part{opacity:1!important}' });
+  const svg = await page.screenshot({ clip });
+  await page.evaluate(tags => { tags.forEach(t => t.remove()); document.querySelector('.assembly__gl').style.visibility = ''; }, [bare, parts]);
+  return page.evaluate(async pngs => {
+    const imgs = await Promise.all(pngs.map(b64 => new Promise(r => { const i = new Image(); i.onload = () => r(i); i.src = 'data:image/png;base64,' + b64; })));
+    const W = imgs[0].width, H = imgs[0].height;
+    const [a, b] = imgs.map(img => {
+      const c = new OffscreenCanvas(W, H), x = c.getContext('2d');
+      x.drawImage(img, 0, 0);
+      const d = x.getImageData(0, 0, W, H).data, m = new Uint8Array(W * H);
+      for (let i = 0; i < W * H; i++) m[i] = d[i * 4] + d[i * 4 + 1] - 25 > 60 ? 1 : 0; // brass over the ink (13,12,10)
+      return m;
+    });
+    const near = (m, x, y) => { for (let dy = -2; dy <= 2; dy++) for (let dx = -2; dx <= 2; dx++) if (m[(y + dy) * W + x + dx]) return true; return false; };
+    const share = (m1, m2) => {
+      let n = 0, k = 0;
+      for (let y = 2; y < H - 2; y++) for (let x = 2; x < W - 2; x++) if (m1[y * W + x]) { n++; if (near(m2, x, y)) k++; }
+      return { n, pct: n ? 100 * k / n : 0 };
+    };
+    return { gl: share(a, b), svg: share(b, a) };
+  }, [gl.toString('base64'), svg.toString('base64')]);
+}
+
 const keyboardRun = async ({ page }) => {
   const want = await page.evaluate(() => Array.from(document.querySelectorAll('main a[href], main button, main summary'))
     .filter(el => el.getClientRects().length && !el.closest('[inert]') && !(el.closest('details:not([open])') && el.tagName !== 'SUMMARY'))
@@ -1375,6 +1434,117 @@ const CHECKS = {
       return out;
     },
   },
+  // B5: the 3D sideboard, forced (headless renders through SwiftShader, which the real gate rejects)
+  assembly3d: {
+    viewports: ['1440x900', '1024x768'],
+    initScript: () => { window.EZ_FORCE_3D = true; },
+    run: async ctx => {
+      const { page } = ctx;
+      const s = await ez3dSettled(page, 30000);
+      if (s.state !== 'on') return [`__ez3d.state is ${s.state} (${s.reason}), expected on`].concat(ctx.consoleErrors.map(e => `console: ${e}`));
+      const out = [];
+      await sleep(1000); // the swap cross-fades over 0.6 s
+      const d = await page.evaluate(() => {
+        const svg = document.querySelector('.assembly__svg');
+        return {
+          canvas: !!document.querySelector('.assembly__frame > canvas.assembly__gl[aria-hidden="true"]'),
+          parts: Array.from(svg.querySelectorAll('.part')).map(p => getComputedStyle(p).opacity),
+          title: (svg.querySelector(':scope > title#asm-t') || {}).textContent || '',
+          desc: (svg.querySelector(':scope > desc#asm-d') || {}).textContent || '',
+          labelled: svg.getAttribute('aria-labelledby') === 'asm-t' && svg.getAttribute('aria-describedby') === 'asm-d',
+        };
+      });
+      if (!d.canvas) out.push('no canvas.assembly__gl[aria-hidden="true"] in .assembly__frame');
+      const hidden = d.parts.filter(o => o === '0').length;
+      if (!d.parts.length || hidden !== d.parts.length) out.push(`${hidden} of ${d.parts.length} SVG .part groups at opacity 0`);
+      if (!d.title.trim() || !d.desc.trim() || !d.labelled) out.push('the SVG lost its #asm-t title, #asm-d description or their aria references');
+
+      // parity: each callout anchor through project() lands on the SVG's own anchor (its data-x dot on the exploded part)
+      await scrollPin(page, '.assembly', 0.02);
+      const par = await page.evaluate(m => {
+        const svg = document.querySelector('.assembly__svg'), root = svg.getScreenCTM().inverse();
+        return Array.from(svg.querySelectorAll('.callout[data-for]')).map(c => {
+          const p = c.dataset.for, [x, y, tx, ty] = c.dataset.x.split(' ').map(Number);
+          const want = new DOMPoint(x - tx, y - ty).matrixTransform(root.multiply(svg.querySelector(`.part[data-part="${p}"]`).getScreenCTM()));
+          const a = m.anchors[p], e = m.explode[p], got = window.__ez3d.gl.project([a[0] + e[0], a[1] + e[1], a[2] + e[2]]);
+          const dot = c.querySelector('.callout__dot');
+          const at = new DOMPoint(+dot.getAttribute('cx'), +dot.getAttribute('cy')).matrixTransform(root.multiply(dot.getScreenCTM()));
+          return { p, want: [want.x, want.y], got, at: [at.x, at.y] };
+        });
+      }, assemblyModel());
+      if (par.length !== 12) out.push(`${par.length} callouts, expected 12`);
+      for (const { p, want, got, at } of par) {
+        const err = Math.hypot(got[0] - want[0], got[1] - want[1]), drift = Math.hypot(at[0] - want[0], at[1] - want[1]);
+        if (!(err <= 1)) out.push(`p=0.02: project(${p} anchor) is ${got.map(v => v.toFixed(1))}, the SVG anchor ${want.map(v => v.toFixed(1))} (${err.toFixed(2)} units)`);
+        if (!(drift <= 1)) out.push(`p=0.02: the ${p} callout dot sits ${drift.toFixed(2)} units from its anchor`);
+      }
+      // the labels stay SVG text over the canvas: shown while the parts wait (callouts fade as their flight starts)
+      await scrollPin(page, '.assembly', 0.15);
+      const faded = await page.evaluate(() => Array.from(document.querySelectorAll('.assembly__svg .callout')).filter(c => {
+        let o = 1;
+        for (let n = c; n && n.nodeType === 1; n = n.parentElement) o *= parseFloat(getComputedStyle(n).opacity);
+        return o < 0.5;
+      }).map(c => c.dataset.for));
+      if (faded.length) out.push(`p=0.15: callouts not shown over the canvas: ${faded.join(', ')}`);
+      // the render itself lands on the drawing: drawn in and still exploded, line pixels within 2 px both ways
+      await scrollPin(page, '.assembly', 0.18);
+      const px = await assembly3dParity(page);
+      for (const [a, b, r] of [['canvas', 'SVG', px.gl], ['SVG', 'canvas', px.svg]]) {
+        if (!(r.n > 2000 && r.pct >= 99)) out.push(`p=0.18: ${r.pct.toFixed(2)}% of ${r.n} ${a} line pixels within 2 px of the ${b}'s, expected >= 99%`);
+      }
+
+      // render on demand: nothing while idle in the pin, nothing with the work section in view
+      const idle = async tag => {
+        await sleep(1500); // the scrub (1 s) settles
+        const r0 = await page.evaluate(() => __ez3d.renders);
+        await sleep(1000);
+        const r1 = await page.evaluate(() => __ez3d.renders);
+        if (r1 !== r0) out.push(`${tag}: ${r1 - r0} renders in 1 s idle`);
+      };
+      await idle('in the pin at p=0.18');
+      await page.evaluate(() => document.querySelector('#work').scrollIntoView());
+      await idle('#work in view');
+
+      if (!ctx.requests.some(u => u.startsWith('https://cdn.jsdelivr.net/npm/three@0.187.0/'))) out.push('three@0.187.0 was not requested from cdn.jsdelivr.net');
+      out.push(...await CHECKS.hosts.run(ctx));
+      return out.concat(ctx.consoleErrors.map(e => `console: ${e}`));
+    },
+  },
+  assembly3dfallback: { viewports: ['1440x900', '390x844'], run: ctx => assembly3dOff(ctx.page, ctx) },
+  assembly3dfallbackrm: { viewports: ['1440x900'], reducedMotion: true, run: ctx => assembly3dOff(ctx.page, ctx) },
+  // the Claude app's desktop window: the page in a 1200x609 iframe still rejects SwiftShader
+  assembly3dfallbackframe: { viewports: ['1440x900'], frame: { width: 1200, height: 609 }, run: ctx => assembly3dOff(ctx.frame, ctx) },
+  // forced 3D with three unreachable: one warning, the SVG stays
+  assembly3dblocked: {
+    viewports: ['1440x900'],
+    initScript: () => { window.EZ_FORCE_3D = true; },
+    abort: ['**/npm/three@0.187.0/**'],
+    run: async ctx => {
+      const { page } = ctx;
+      const out = [];
+      const s = await ez3dSettled(page, 20000);
+      if (s.state !== 'failed') out.push(`__ez3d.state is ${s.state} (${s.reason}), expected failed`);
+      await scrollPin(page, '.assembly', 0.5).catch(e => out.push(e.message));
+      const d = await page.evaluate(() => {
+        const svg = document.querySelector('.assembly__svg');
+        let o = 1;
+        for (let n = svg; n && n.nodeType === 1; n = n.parentElement) o *= parseFloat(getComputedStyle(n).opacity);
+        const r = svg.getBoundingClientRect();
+        return { canvas: !!document.querySelector('.assembly__gl'), gl: !!document.querySelector('.assembly--gl'), op: o, w: r.width, h: r.height,
+          parts: Array.from(svg.querySelectorAll('.part')).map(p => getComputedStyle(p).opacity) };
+      });
+      if (d.canvas || d.gl) out.push(`3D left behind: canvas ${d.canvas}, .assembly--gl ${d.gl}`);
+      if (!(d.op > 0.99 && d.w > 100 && d.h > 100)) out.push(`p=0.5: the SVG is not visible (opacity ${d.op.toFixed(2)}, ${Math.round(d.w)}x${Math.round(d.h)})`);
+      const shown = d.parts.filter(o => o === '1').length;
+      if (!d.parts.length || shown !== d.parts.length) out.push(`${shown} of ${d.parts.length} .part groups at opacity 1`);
+      if (ctx.consoleWarnings.length !== 1 || !ctx.consoleWarnings[0].startsWith('3D off:')) out.push(`console warnings ${JSON.stringify(ctx.consoleWarnings)}, expected one starting "3D off:"`);
+      // Chromium logs this line itself for each aborted request (as in nocdn); the page must log no error of its own
+      const NET = 'Failed to load resource: net::ERR_FAILED', aborted = ctx.requests.filter(u => u.includes('/npm/three@0.187.0/')).length;
+      const net = ctx.consoleErrors.filter(e => e === NET).length;
+      if (net > aborted) out.push(`${net} "${NET}" lines for ${aborted} aborted three requests`);
+      return out.concat(ctx.consoleErrors.filter(e => e !== NET).map(e => `console: ${e}`));
+    },
+  },
   keyboard: { viewports: ['1440x900', '390x844'], run: keyboardRun },
   keyboardrm: { viewports: ['1440x900', '390x844'], reducedMotion: true, run: keyboardRun },
   // every focused element wears an outline of at least 2 px that reads at 3:1 against what is behind it (main, then the open phone menu)
@@ -1834,6 +2004,8 @@ async function runCheck(browser, base, target, name, check, vpName) {
   if (check.initScript) await page.addInitScript(check.initScript);
   if (check.cpuThrottle) await (await context.newCDPSession(page)).send('Emulation.setCPUThrottlingRate', { rate: check.cpuThrottle });
   if (check.blockCdn) await page.route('**/cdn.jsdelivr.net/**', route => route.abort());
+  // abort: URL globs whose requests fail, as a network failure would
+  for (const glob of check.abort || []) await page.route(glob, route => route.abort());
   // a slow CDN: hold each request to it, then let it through (the load event waits for the scripts, so only commit)
   if (check.slowCdn) await page.route('**/cdn.jsdelivr.net/**', route => setTimeout(() => route.continue().catch(() => {}), check.slowCdn));
   // a slow font stylesheet: hold each request to the Google Fonts CSS, then let it through
@@ -1844,13 +2016,23 @@ async function runCheck(browser, base, target, name, check, vpName) {
   const held = check.slowCdn || check.slowFontsCss || check.slowFonts || check.slowHero;
   try {
     const url = base + (target === 'src' ? '/src/index.html' : '/index.html');
-    await page.goto(url + (check.path || ''), { waitUntil: held ? 'commit' : 'load' });
+    let frame = null;
+    if (check.frame) {
+      // the page inside an iframe of frame.width x frame.height, as the Claude app's desktop window shows it
+      const wrap = base + '/__frame.html', { width, height } = check.frame;
+      await page.route(wrap, route => route.fulfill({ contentType: 'text/html',
+        body: `<!DOCTYPE html><html><body style="margin:0"><iframe src="${url + (check.path || '')}" width="${width}" height="${height}" style="display:block;border:0"></iframe></body></html>` }));
+      await page.goto(wrap, { waitUntil: held ? 'commit' : 'load' });
+      frame = await (await page.waitForSelector('iframe')).contentFrame();
+    } else {
+      await page.goto(url + (check.path || ''), { waitUntil: held ? 'commit' : 'load' });
+    }
     if (!check.blockCdn && !held) {
       // wait for the intro loader to clear (page failsafe is 9s) before measuring anything
-      await page.waitForFunction(() => !document.querySelector('.loader'), null, { timeout: 15000 }).catch(() => {});
+      await (frame || page).waitForFunction(() => !document.querySelector('.loader'), null, { timeout: 15000 }).catch(() => {});
       await sleep(500);
     }
-    return await check.run({ page, url, viewport: { name: vpName, ...vp, mobile: !!vp.isMobile, landscape: vp.width > vp.height }, target, requests, consoleErrors, consoleWarnings });
+    return await check.run({ page, frame, url, viewport: { name: vpName, ...vp, mobile: !!vp.isMobile, landscape: vp.width > vp.height }, target, requests, consoleErrors, consoleWarnings });
   } catch (e) {
     return [`threw: ${e.message.split('\n')[0]}`];
   } finally {

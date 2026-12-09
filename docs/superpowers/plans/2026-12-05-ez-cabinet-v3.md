@@ -124,6 +124,7 @@ These are the inputs a real visitor will hit that no task's main tests cover. Ea
 | 19f83ef | 1,919,958 | — |
 | Task 9 (after a98a717) | 1,677,509 | −254,184 vs 1,931,693 at a98a717 |
 | Task 13 | 1,699,228 | +18,064 vs 1,681,164 at c43d173 (the ASSEMBLY_MODEL and ASSEMBLY_PROJ block is 18,014 B) |
+| Task 14 | 1,717,257 | +18,029 vs 1,699,228 at a790ab3 (js/gl.js inlined is 10,023 B; the gate, load path, swap and CSS 8,006 B; three itself comes from the CDN at run time) |
 
 ## Progress (full-suite counts at each checkpoint)
 
