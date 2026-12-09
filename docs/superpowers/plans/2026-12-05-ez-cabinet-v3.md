@@ -129,6 +129,8 @@ These are the inputs a real visitor will hit that no task's main tests cover. Ea
 | Checkpoint | Unit | src pass/fail | dist pass/fail |
 |---|---|---|---|
 | 19f83ef | 12 OK | 57/0 | 58/0 |
+| Phase A: a98a717 | 18 OK | 95/8 | 96/8 |
+| Phase A fixes: 76c586c (re-run `assembly,nojs`; all 8 failures were `assembly`) | 21 OK | 10/0 | 10/0 |
 
 ---
 
