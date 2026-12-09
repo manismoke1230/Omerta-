@@ -531,6 +531,45 @@ const keyboardRun = async ({ page }) => {
 // Console warnings the page cannot avoid. Each entry needs a comment saying why it is unavoidable.
 const WARN_OK = [];
 
+async function slowAssetsRun(ctx) {
+  const { page } = ctx;
+  const out = [];
+  await page.waitForFunction(() => window.__loaderGone !== null, null, { timeout: 20000, polling: 100 }).catch(() => {});
+  const gone = await page.evaluate(() => window.__loaderGone);
+  if (gone === null) out.push('the loader never went');
+  else if (gone > 10250) out.push(`the loader was gone at ${Math.round(gone)} ms, expected at most 10250`);
+  await page.waitForFunction(() => window.ScrollTrigger && ScrollTrigger.getAll().some(t => t.pin), null, { timeout: 8000 }).catch(() => {});
+  const pins = await page.evaluate(() => window.ScrollTrigger ? ScrollTrigger.getAll().filter(t => t.pin).length : 0);
+  if (!pins) out.push('no pinned ScrollTrigger exists');
+  if (!(await page.locator('h1').first().isVisible())) out.push('h1 not visible');
+  return out.concat(ctx.consoleErrors.map(e => `console: ${e}`));
+}
+
+// Samples the loader every 100 ms for `ms`: counter digits, the fill's computed scaleX, whether the loader shows, gsap.
+async function sampleLoader(page, ms) {
+  const samples = [];
+  const t0 = Date.now();
+  const start = await page.evaluate(() => performance.now()).catch(() => 0);
+  while (Date.now() - t0 < ms) {
+    const x = await page.evaluate(() => {
+      const l = document.querySelector('.loader'), f = document.querySelector('.loader__fill');
+      const d = Array.from(document.querySelectorAll('.loader__digit')).map(e => e.textContent).join('');
+      const m = f ? new DOMMatrix(getComputedStyle(f).transform) : null;
+      return { t: performance.now(), n: d ? parseInt(d, 10) : -1, scale: m ? m.a : -1,
+        loader: !!l && getComputedStyle(l).display !== 'none' && getComputedStyle(l).visibility !== 'hidden', gsap: !!window.gsap };
+    }).catch(() => null);
+    if (x) samples.push(x);
+    await sleep(100);
+  }
+  return samples;
+}
+function counterFailures(samples, tag) {
+  const out = [];
+  const live = samples.filter(x => x.n >= 0 && x.loader);
+  for (let i = 1; i < live.length; i++) if (live[i].n < live[i - 1].n) { out.push(`${tag}: counter went back ${live[i - 1].n} -> ${live[i].n} at ${Math.round(live[i].t)} ms`); break; }
+  return out;
+}
+
 const CHECKS = {
   drawing: { viewports: ['1440x900', '390x844'], run: async ({ page }) => page.evaluate(() => {
     const tl = __asmTl(), out = [];
@@ -1543,8 +1582,18 @@ const CHECKS = {
     run: async ctx => {
       const { page } = ctx;
       const out = [];
-      await page.waitForFunction(() => performance.now() >= 11000, null, { timeout: 30000, polling: 250 });
-      if (await page.evaluate(() => !!window.gsap)) return ['the CDN scripts arrived within 11s: the delay did not hold'];
+      const samples = await sampleLoader(page, 11000);
+      out.push(...counterFailures(samples, 'slowcdn'));
+      const gsapAt = samples.find(x => x.gsap);
+      if (gsapAt) return ['the CDN scripts arrived within 11s: the delay did not hold'];
+      const at15 = samples.find(x => x.t >= 1500);
+      if (!at15 || at15.n < 20) out.push(`counter reads ${at15 ? String(at15.n).padStart(3, '0') : '?'} at 1.5 s, expected at least 020`);
+      const top = Math.max(...samples.map(x => x.n));
+      if (top > 60) out.push(`counter reached ${String(top).padStart(3, '0')} while the scripts were missing, expected at most 060`);
+      const last = samples[samples.length - 1];
+      if (last.loader) out.push('the loader is still showing 10.1 s in (expected hidden)');
+      const hidden = samples.find(x => x.t >= 10100);
+      if (hidden && hidden.loader) out.push(`the loader is showing at ${Math.round(hidden.t)} ms, expected hidden by 10.1 s`);
       out.push(...(await fallbackFailures(page)).map(m => `11s in: ${m}`));
       out.push(...ctx.consoleErrors.map(e => `11s in: console: ${e}`));
       // the visitor reads on: the services section is at the top of the viewport when the scripts arrive
@@ -1567,6 +1616,31 @@ const CHECKS = {
       await sleep(1200);
       if ((await page.evaluate(() => scrollY)) <= r.y) out.push('after the scripts arrived: a wheel did not scroll the page');
       return out.concat(ctx.consoleErrors.map(e => `console: ${e}`));
+    },
+  },
+  // reduced motion with the scripts held: the tape steps (calm), at most 8 distinct counter values before they arrive
+  slowcdnrm: {
+    viewports: ['1440x900', '390x844'],
+    reducedMotion: true,
+    slowCdn: 20000,
+    run: async ctx => {
+      const samples = (await sampleLoader(ctx.page, 9500)).filter(x => !x.gsap && x.loader);
+      // steps(8,end) is 8 steps from the starting 000: count the values the tape steps to, not the 000 it starts on
+      const distinct = new Set(samples.map(x => x.n).filter(n => n > 0));
+      return distinct.size <= 8 ? ctx.consoleErrors.map(e => `console: ${e}`)
+        : [`${distinct.size} distinct counter values before the scripts arrived (${[...distinct].join(', ')}), expected at most 8`];
+    },
+  },
+  // The scripts arrive at 5.3 / 5.7 s with the font files and the hero photo held 20 s: the 10 s cap still holds.
+  slowassets53: { viewports: ['1440x900', '390x844'], slowCdn: 5300, slowFonts: 20000, slowHero: 20000, run: slowAssetsRun },
+  slowassets57: { viewports: ['1440x900', '390x844'], slowCdn: 5700, slowFonts: 20000, slowHero: 20000, run: slowAssetsRun },
+  // The fast path is unchanged: the loader is gone by 4.6 s.
+  loaderfast: {
+    viewports: ['1440x900', '390x844'],
+    run: async ({ page }) => {
+      const gone = await page.evaluate(() => window.__loaderGone);
+      if (gone === null) return ['the loader never went'];
+      return gone <= 4600 ? [] : [`the loader was gone at ${Math.round(gone)} ms, expected at most 4600`];
     },
   },
   // Layout shift: fonts swapping in and the work section's pin must not move the page (sum of layout-shift values).
@@ -1654,6 +1728,19 @@ async function runCheck(browser, base, target, name, check, vpName) {
       return st && st.animation;
     };
   });
+  // when the loader is gone (removed, or hidden by the js class coming off), in ms since navigation start
+  await page.addInitScript(() => {
+    window.__loaderGone = null;
+    let seen = false;
+    const look = () => {
+      const l = document.querySelector('.loader');
+      const shown = !!l && getComputedStyle(l).display !== 'none' && getComputedStyle(l).visibility !== 'hidden';
+      if (shown) seen = true;
+      else if (seen && window.__loaderGone === null) { window.__loaderGone = performance.now(); mo.disconnect(); }
+    };
+    const mo = new MutationObserver(look);
+    mo.observe(document, { childList: true, subtree: true, attributes: true, attributeFilter: ['class', 'style'] });
+  });
   if (check.initScript) await page.addInitScript(check.initScript);
   if (check.cpuThrottle) await (await context.newCDPSession(page)).send('Emulation.setCPUThrottlingRate', { rate: check.cpuThrottle });
   if (check.blockCdn) await page.route('**/cdn.jsdelivr.net/**', route => route.abort());
@@ -1661,10 +1748,14 @@ async function runCheck(browser, base, target, name, check, vpName) {
   if (check.slowCdn) await page.route('**/cdn.jsdelivr.net/**', route => setTimeout(() => route.continue().catch(() => {}), check.slowCdn));
   // a slow font stylesheet: hold each request to the Google Fonts CSS, then let it through
   if (check.slowFontsCss) await page.route('**/fonts.googleapis.com/**', route => setTimeout(() => route.continue().catch(() => {}), check.slowFontsCss));
+  // slow font files (a different host from the stylesheet above) and, in src only, a slow hero photo
+  if (check.slowFonts) await page.route('**/fonts.gstatic.com/**', route => setTimeout(() => route.continue().catch(() => {}), check.slowFonts));
+  if (check.slowHero && target === 'src') await page.route('**/img/un-1622372738946-62e02505feb3.webp', route => setTimeout(() => route.continue().catch(() => {}), check.slowHero));
+  const held = check.slowCdn || check.slowFontsCss || check.slowFonts || check.slowHero;
   try {
     const url = base + (target === 'src' ? '/src/index.html' : '/index.html');
-    await page.goto(url + (check.path || ''), { waitUntil: check.slowCdn || check.slowFontsCss ? 'commit' : 'load' });
-    if (!check.blockCdn && !check.slowCdn && !check.slowFontsCss) {
+    await page.goto(url + (check.path || ''), { waitUntil: held ? 'commit' : 'load' });
+    if (!check.blockCdn && !held) {
       // wait for the intro loader to clear (page failsafe is 9s) before measuring anything
       await page.waitForFunction(() => !document.querySelector('.loader'), null, { timeout: 15000 }).catch(() => {});
       await sleep(500);
