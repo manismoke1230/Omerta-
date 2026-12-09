@@ -112,6 +112,69 @@ class ModelTests(unittest.TestCase):
             self.assertGreaterEqual(min(ys), got[2] - 0.15, part)
             self.assertLessEqual(max(ys), got[3] + 0.15, part)
 
+    def test_every_drawn_part_has_poly_edges(self):
+        model = assembly_drawing.model_data()
+        svg = assembly_drawing.render()
+        for part in assembly_drawing.PARTS:
+            g = re.search(r'<g class="part" data-part="' + part + r'">(.*?)<g class="callout"', svg, re.S).group(1)
+            if re.search(r'<path class="e[ "]', g):
+                self.assertTrue([ln for ln in model["lines"] if ln["part"] == part and ln["kind"] == "poly" and ln["cls"] == "e"], part)
+
+    def test_poly_edges_match_the_svg_draw_in_paths(self):
+        """Each part's poly points, through the matrix, lie within 0.15 of the part's class-e draw-in path (the
+        pen-tour set, visible in the exploded state, which is what the drawing strokes in), and the path's vertices
+        lie within 0.15 of the polys: both directions. The draw-in path is unsplit, so it carries every stroke."""
+        model, pj = assembly_drawing.model_data(), assembly_drawing.proj_data()
+        svg = assembly_drawing.render()
+
+        def dist(p, segs):
+            best = 1e9
+            for a, b in segs:
+                ab = (b[0] - a[0], b[1] - a[1])
+                L = ab[0] ** 2 + ab[1] ** 2
+                t = 0 if L == 0 else max(0, min(1, ((p[0] - a[0]) * ab[0] + (p[1] - a[1]) * ab[1]) / L))
+                best = min(best, math.hypot(p[0] - a[0] - t * ab[0], p[1] - a[1] - t * ab[1]))
+            return best
+
+        for part in assembly_drawing.PARTS:
+            g = re.search(r'<g class="part" data-part="' + part + r'">(.*?)<g class="callout"', svg, re.S).group(1)
+            w = re.search(r'<path class="e w"[^>]* d="([^"]*)"', g)
+            if not w:
+                continue
+            path_pts, path_segs = [], []
+            for sub in w.group(1).split("M")[1:]:
+                pts = [tuple(float(n) for n in q.split()) for q in sub.split("L")]
+                path_pts += pts
+                path_segs += list(zip(pts[:-1], pts[1:]))
+            poly_pts, poly_segs = [], []
+            for ln in model["lines"]:
+                if ln["part"] == part and ln["kind"] == "poly":
+                    pts = [project(pj["matrix"], q) for q in ln["pts"]]
+                    poly_pts += pts
+                    poly_segs += list(zip(pts[:-1], pts[1:]))
+            self.assertTrue(poly_pts, part)
+            for p in poly_pts:
+                self.assertLess(dist(p, path_segs), 0.15, f"{part}: poly point {p} off the path")
+            for p in path_pts:
+                self.assertLess(dist(p, poly_segs), 0.15, f"{part}: path point {p} off the polys")
+
+    def test_poly_order_is_pen_tour_order(self):
+        model = assembly_drawing.model_data()
+        tours = assembly_drawing.pen_tours()
+        order = [p for p in assembly_drawing.PARTS if p in tours]
+        seen = []
+        for ln in model["lines"]:
+            if ln["kind"] == "poly" and ln["part"] not in seen:
+                seen.append(ln["part"])
+        self.assertEqual(seen, order)   # entries are grouped per part, in PARTS order
+        for part, runs in tours.items():
+            polys = [ln["pts"] for ln in model["lines"] if ln["part"] == part and ln["kind"] == "poly"]
+            chained = assembly_drawing.chain(runs)   # runs that end where the next starts are one stroke
+            self.assertEqual(len(polys), len(chained), part)
+            for pts, run in zip(polys, chained):
+                self.assertEqual(pts[0], assembly_drawing.nums(run[0]))
+                self.assertEqual(pts[-1], assembly_drawing.nums(run[-1]))
+
     def test_model_block_is_current(self):
         self.assertEqual(src_const("ASSEMBLY_MODEL"), json.loads(json.dumps(assembly_drawing.model_data())))
         self.assertEqual(src_const("ASSEMBLY_PROJ"), json.loads(json.dumps(assembly_drawing.proj_data())))

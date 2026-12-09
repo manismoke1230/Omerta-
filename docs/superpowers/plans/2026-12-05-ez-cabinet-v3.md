@@ -123,7 +123,7 @@ These are the inputs a real visitor will hit that no task's main tests cover. Ea
 |---|---|---|
 | 19f83ef | 1,919,958 | — |
 | Task 9 (after a98a717) | 1,677,509 | −254,184 vs 1,931,693 at a98a717 |
-| Task 13 | 1,686,547 | +5,383 vs 1,681,164 at c43d173 (the ASSEMBLY_MODEL and ASSEMBLY_PROJ block is 5,337 B) |
+| Task 13 | 1,699,228 | +18,064 vs 1,681,164 at c43d173 (the ASSEMBLY_MODEL and ASSEMBLY_PROJ block is 18,014 B) |
 
 ## Progress (full-suite counts at each checkpoint)
 

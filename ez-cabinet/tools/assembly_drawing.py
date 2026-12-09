@@ -434,7 +434,37 @@ def callout_geom(tx, ty):
             f'<line pathLength="1" x1="{fmt(-tx)}" y1="{fmt(-ty)}" x2="{-tx * RING_EM / L:.3f}em" y2="{-ty * RING_EM / L:.3f}em"/>')
 
 
-def build_svg():
+_RUNS = None
+
+
+def drawn_runs():
+    """(groups, draw), computed once: the visible pieces per (part, cls, signature) and the draw-in runs per
+    (part, cls). Runs are 3D point arrays in inches at the assembled position."""
+    global _RUNS
+    if _RUNS is None:
+        _RUNS = _compute_runs()
+    return _RUNS
+
+
+def chain(runs):
+    """Join consecutive runs where one ends on the next one's start, keeping the order: a pen does not lift there."""
+    out = []
+    for r in runs:
+        if out and np.linalg.norm(out[-1][-1] - r[0]) < 1e-6:
+            out[-1] = np.vstack([out[-1], r[1:]])
+        else:
+            out.append(np.asarray(r, float))
+    return out
+
+
+def pen_tours():
+    """Per part, its class-e draw-in runs in pen-tour order (3D, assembled inches): what the drawing strokes in."""
+    centre()   # the tour starts from the screen origin, so it depends on where the drawing sits
+    draw = drawn_runs()[1]
+    return {part: pen_tour(draw[(part, "e")]) for part in PARTS if (part, "e") in draw}
+
+
+def _compute_runs():
     items, mids, owners, bounds = samples()
     vis = visibility(items, mids, owners)
     sig = np.array(["".join("1" if v else "0" for v in col) for col in vis.T])
@@ -456,7 +486,11 @@ def build_svg():
                 draw.setdefault((part, cls), []).append(b[k0:k + 1])
                 k0 = None
         start += n
+    return groups, draw
 
+
+def build_svg():
+    groups, draw = drawn_runs()
     out = []
     for part in PARTS:
         out.append(f'<g class="part" data-part="{part}">')
@@ -568,6 +602,14 @@ def model_data():
                           "n": spec["n"], "c": [nums(spec["c"])], "_key": key})
     for ln in lines:
         ln.pop("_key", None)
+    for part, runs in pen_tours().items():   # visible edges, in draw-in order, after the arches and holes
+        for r in chain(runs):
+            keep = [r[0]]
+            for i in range(1, len(r) - 1):   # drop points that lie on the line through their neighbours
+                if np.linalg.norm(np.cross(r[i] - keep[-1], r[i + 1] - keep[-1])) > 1e-6:
+                    keep.append(r[i])
+            keep.append(r[-1])
+            lines.append({"part": part, "cls": "e", "kind": "poly", "pts": [nums(q) for q in keep]})
     prims = []
     for pr in PRIMS:
         if pr["kind"] == "box":
