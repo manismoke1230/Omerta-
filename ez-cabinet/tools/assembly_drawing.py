@@ -3,7 +3,7 @@
 
 Run: python3 ez-cabinet/tools/assembly_drawing.py   (then rebuild with build.py; needs numpy)
 Rewrites, in ez-cabinet/src/index.html, the SVG between <!-- assembly-svg:start/end --> and the JS data
-between // assembly-data:start/end. With --print it prints both instead of writing.
+between // assembly-data:start/end, and the 3D scene data between // assembly-model:start/end. With --print it prints both instead of writing.
 
 The sideboard (60" W x 32" H x 18" D, two arched doors, a shelf, a plinth, no drawer) is modelled as boxes and
 small prisms in inches and drawn in an elevation oblique: the front face is true shape, so the arches stay
@@ -16,6 +16,7 @@ are dropped. Without JS the page shows the last character (assembled); the page 
 parts' live positions. Each part also carries a draw-in set (class "w"): the lines visible in the fully exploded
 state, unsplit and ordered as a pen tour, shown only while the strokes draw in, so lines draw continuously.
 """
+import json
 import math
 import re
 import sys
@@ -52,7 +53,12 @@ class Solid:
         self.part, self.faces, self.edges = part, faces, edges
 
 
+PRIMS = []   # box and cylinder parameters (inches), built once as the model is defined, for the 3D scene
+LINE_SPECS = []   # one entry per LINES entry: its parametric spec (arch or circle), or None for a plain polyline
+
+
 def box(part, x0, x1, y0, y1, z0, z1):
+    PRIMS.append({"part": part, "kind": "box", "min": [x0, y0, z0], "max": [x1, y1, z1]})
     v = lambda i, j, k: np.array([(x0, x1)[i], (y0, y1)[j], (z0, z1)[k]], dtype=float)
     faces = [  # (outward normal, polygon)
         ((-1, 0, 0), [v(0, 0, 0), v(0, 1, 0), v(0, 1, 1), v(0, 0, 1)]),
@@ -73,6 +79,9 @@ def cylinder(part, axis, centre, r, a0, a1, n=20):
     """Prism standing in for a cylinder: draws its two rims and its two silhouette lines."""
     ax = "xyz".index(axis)
     u, w = [i for i in range(3) if i != ax]
+    c3 = [0.0, 0.0, 0.0]   # the axis component stays 0: a0 and a1 are absolute along the axis
+    c3[u], c3[w] = centre
+    PRIMS.append({"part": part, "kind": "cyl", "axis": axis, "centre": c3, "r": r, "a0": a0, "a1": a1})
     ring = []
     for i in range(n):
         t = 2 * math.pi * (i + 0.5) / n
@@ -112,6 +121,11 @@ def on_plane(pts2, plane, value):
     return np.array(out, float)
 
 
+def hole(part, plane, value, c, r, n):
+    """A drilled-hole circle: the polyline for the drawing plus its parameters for the 3D scene."""
+    line(part, "h", circle_on(plane, value, c, r, n), {"kind": "circle", "plane": plane, "value": value, "c": c, "r": r, "n": n})
+
+
 def circle_on(plane, value, c, r, n=28):
     return on_plane([(c[0] + r * math.cos(t), c[1] + r * math.sin(t)) for t in np.linspace(0, 2 * math.pi, n + 1)], plane, value)
 
@@ -123,8 +137,9 @@ def add(*solids):
     SOLIDS.extend(solids)
 
 
-def line(part, cls, pts):
+def line(part, cls, pts, spec=None):
     LINES.append((part, cls, np.asarray(pts, float)))
+    LINE_SPECS.append(spec)
 
 
 W, H, D, T = 60.0, 32.0, 18.0, 0.75
@@ -148,9 +163,11 @@ def arch(x0, x1, y0, y1):
 
 for part, x0, x1 in (("door-l", 0, 29.875), ("door-r", 30.125, W)):
     m = 3.4
-    line(part, "d", on_plane(arch(x0 + m, x1 - m, DOOR_Y0 + m, DOOR_Y1 - 2.6), "z", 0))
+    line(part, "d", on_plane(arch(x0 + m, x1 - m, DOOR_Y0 + m, DOOR_Y1 - 2.6), "z", 0),
+         {"kind": "arch", "plane": "z", "value": 0, "x0": x0 + m, "x1": x1 - m, "y0": DOOR_Y0 + m, "y1": DOOR_Y1 - 2.6})
     i = 0.9
-    line(part, "d", on_plane(arch(x0 + m + i, x1 - m - i, DOOR_Y0 + m + i, DOOR_Y1 - 2.6 - i), "z", 0))
+    line(part, "d", on_plane(arch(x0 + m + i, x1 - m - i, DOOR_Y0 + m + i, DOOR_Y1 - 2.6 - i), "z", 0),
+         {"kind": "arch", "plane": "z", "value": 0, "x0": x0 + m + i, "x1": x1 - m - i, "y0": DOOR_Y0 + m + i, "y1": DOOR_Y1 - 2.6 - i})
 
 # pulls: a bar on two stand-offs beside the meeting stiles
 for xp in (27.7, 31.6):
@@ -174,14 +191,14 @@ for zc in (7.0, 10.5):
 
 # drilled holes, shown on faces that face us
 for zc in (4.0, 13.5):
-    line("side-r", "h", circle_on("x", W - T, (zc, YB), 0.22, 16))
+    hole("side-r", "x", W - T, (zc, YB), 0.22, 16)
 for zc in (7.0, 10.5):
-    line("side-r", "h", circle_on("x", W - T, (zc, YB), 0.16, 12))
-    line("bottom", "h", circle_on("y", 4 + T, (W - T - 1.6, zc), 0.52, 20))
-    line("bottom", "h", circle_on("y", 4 + T, (T + 1.6, zc), 0.52, 20))
+    hole("side-r", "x", W - T, (zc, YB), 0.16, 12)
+    hole("bottom", "y", 4 + T, (W - T - 1.6, zc), 0.52, 20)
+    hole("bottom", "y", 4 + T, (T + 1.6, zc), 0.52, 20)
 for zc in (3.2, 15.6):
     for yc in np.arange(11.0, 27.1, 2.0):
-        line("side-r", "h", circle_on("x", W - T, (zc, yc), 0.18, 10))
+        hole("side-r", "x", W - T, (zc, yc), 0.18, 10)
 
 # ------------------------------------------------------------------ explode + build order
 INCH_EXPLODE = {
@@ -464,6 +481,15 @@ def build_svg():
     return "\n".join(out)
 
 
+YW, XD, XH = H + 4.0, W + 3.6, W + 7.5
+# (p0, p1, extension lines, label, label offset in SVG units[, text anchor]), inches
+DIM_SPECS = [
+    ((0, YW, D), (W, YW, D), ((0, H + 0.8, D), (0, YW + 0.8, D)), ((W, H + 0.8, D), (W, YW + 0.8, D)), '60"', (0, -9)),
+    ((XD, H, 0), (XD, H, D), ((W + 0.8, H, 0), (XD + 0.8, H, 0)), ((W + 0.8, H, D), (XD + 0.8, H, D)), '18"', (12, 8), "start"),
+    ((XH, 0, 0), (XH, H, 0), ((W + 0.8, 0, 0), (XH + 0.8, 0, 0)), ((XD + 0.8, H, 0), (XH + 0.8, H, 0)), '32"', (10, 5), "start"),
+]
+
+
 def dims():
     """Dimension lines around the assembled envelope: 60" on the back top edge, 32" and 18" on the right."""
     o = []
@@ -482,12 +508,8 @@ def dims():
         o.append(f'<g class="dim"><path pathLength="1" d="{d}"/>'
                  f'<text x="{fmt(m[0] + toff[0])}" y="{fmt(m[1] + toff[1])}" text-anchor="{anchor}">{label}</text></g>')
 
-    yw = H + 4.0
-    dim((0, yw, D), (W, yw, D), ((0, H + 0.8, D), (0, yw + 0.8, D)), ((W, H + 0.8, D), (W, yw + 0.8, D)), '60"', (0, -9))
-    xd = W + 3.6
-    dim((xd, H, 0), (xd, H, D), ((W + 0.8, H, 0), (xd + 0.8, H, 0)), ((W + 0.8, H, D), (xd + 0.8, H, D)), '18"', (12, 8), "start")
-    xh = W + 7.5
-    dim((xh, 0, 0), (xh, H, 0), ((W + 0.8, 0, 0), (xh + 0.8, 0, 0)), ((xd + 0.8, H, 0), (xh + 0.8, H, 0)), '32"', (10, 5), "start")
+    for p0, p1, ext0, ext1, label, toff, *anchor in DIM_SPECS:
+        dim(p0, p1, ext0, ext1, label, toff, *anchor)
     return "\n".join(o)
 
 
@@ -518,15 +540,80 @@ def js_data():
             f"  const ASSEMBLY_RING = {RING_EM};\n")
 
 
+def num(v):
+    """Compact JSON number: rounded to 3 decimals, integral values without the point."""
+    v = round(float(v), 3)
+    return int(v) if v == int(v) else v
+
+
+def nums(seq):
+    return [num(v) for v in seq]
+
+
+def model_data():
+    """The 3D scene's data, in generator inches before the z flip and before the explode offset."""
+    lines = []
+    for (part, cls, _), spec in zip(LINES, LINE_SPECS):
+        if spec is None:
+            raise ValueError(f"line of {part} has no parametric spec")
+        if spec["kind"] == "arch":
+            lines.append({"part": part, "cls": cls, "kind": "arch", "plane": spec["plane"], "value": num(spec["value"]),
+                          **{k: num(spec[k]) for k in ("x0", "x1", "y0", "y1")}})
+            continue
+        key = (part, cls, spec["plane"], num(spec["value"]), num(spec["r"]), spec["n"])
+        if lines and lines[-1].get("_key") == key:   # holes of one pattern share an entry: a list of centres
+            lines[-1]["c"].append(nums(spec["c"]))
+        else:
+            lines.append({"part": part, "cls": cls, "kind": "circle", "plane": spec["plane"], "value": key[3], "r": key[4],
+                          "n": spec["n"], "c": [nums(spec["c"])], "_key": key})
+    for ln in lines:
+        ln.pop("_key", None)
+    prims = []
+    for pr in PRIMS:
+        if pr["kind"] == "box":
+            prims.append({"part": pr["part"], "kind": "box", "min": nums(pr["min"]), "max": nums(pr["max"])})
+        else:
+            prims.append({"part": pr["part"], "kind": "cyl", "axis": pr["axis"], "centre": nums(pr["centre"]),
+                          "r": num(pr["r"]), "a0": num(pr["a0"]), "a1": num(pr["a1"])})
+    return {
+        "prims": prims, "lines": lines,
+        "explode": {p: nums(v) for p, v in INCH_EXPLODE.items()},
+        "flights": FLIGHTS,
+        "anchors": {p: nums(CALLOUT_X[p][0]) for p in PARTS},
+        "dims": [{"p0": nums(d[0]), "p1": nums(d[1]), "label": d[4]} for d in DIM_SPECS],
+        "pen": PARTS,
+    }
+
+
+def proj_data():
+    """The parity projection. The matrix is column-major and maps generator inches with z flipped to -z (the
+    generator's axes are left-handed) to SVG units: x' = OX + S(x + A z'), y' = OY - S(y - B z') with z' = -z.
+    The third row is depth along the line of sight (z), growing away from the viewer."""
+    centre()
+    m = [[S, 0, S * A, OX], [0, -S, S * B, OY], [0, 0, -1, 0], [0, 0, 0, 1]]
+    return {"theta": 36, "k": K, "s": S, "centre": nums(CENTRE),
+            "matrix": [round(m[r][c], 4) for c in range(4) for r in range(4)]}
+
+
+def js_model():
+    j = lambda o: json.dumps(o, separators=(",", ":"))
+    return ("  // generated by tools/assembly_drawing.py: the sideboard for the 3D scene, in inches before the z flip and\n"
+            "  // before the explode offset; ASSEMBLY_PROJ is the SVG's oblique projection as a column-major matrix on (x, y, -z, 1)\n"
+            f"  const ASSEMBLY_MODEL = {j(model_data())};\n"
+            f"  const ASSEMBLY_PROJ = {j(proj_data())};\n")
+
+
 def main():
     svg = render()
     html = SRC.read_text(encoding="utf-8")
     a = re.compile(r"(<!-- assembly-svg:start -->).*?([ \t]*<!-- assembly-svg:end -->)", re.S)
     j = re.compile(r"(// assembly-data:start).*?([ \t]*// assembly-data:end)", re.S)
-    if not a.search(html) or not j.search(html):
+    mo = re.compile(r"(// assembly-model:start).*?([ \t]*// assembly-model:end)", re.S)
+    if not a.search(html) or not j.search(html) or not mo.search(html):
         sys.exit("markers not found in src/index.html")
     html = a.sub(lambda m: m.group(1) + "\n" + svg + "\n" + m.group(2), html, count=1)
     html = j.sub(lambda m: m.group(1) + "\n" + js_data() + m.group(2), html, count=1)
+    html = mo.sub(lambda m: m.group(1) + "\n" + js_model() + m.group(2), html, count=1)
     SRC.write_text(html, encoding="utf-8")
     print(f"assembly drawing: {len(svg):,} bytes of SVG")
 
@@ -535,5 +622,6 @@ if __name__ == "__main__":
     if "--print" in sys.argv:
         print(render())
         print(js_data())
+        print(js_model())
     else:
         main()
