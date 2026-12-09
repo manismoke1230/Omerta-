@@ -299,7 +299,7 @@ async function fallbackFailures(page) {
       return [255, 255, 255];
     };
     const bad = [];
-    document.querySelectorAll('main :is(.label, h1, h2, h3, p, blockquote, dt, dd, summary), footer :is(.label, address, a)').forEach(el => {
+    document.querySelectorAll('main :is(.label, h1, h2, h3, p, blockquote, dt, dd, summary), footer :is(.label, address, a), .header a').forEach(el => {
       const r = el.getBoundingClientRect(), fg = rgba(getComputedStyle(el).color);
       if (r.width < 2 || r.height < 2 || shown(el) < 0.5 || (fg.length > 3 && fg[3] === 0)) return;
       const bg = behind(el), l1 = lum(fg), l2 = lum(bg), ratio = (Math.max(l1, l2) + 0.05) / (Math.min(l1, l2) + 0.05);
@@ -613,7 +613,107 @@ const CHECKS = {
         '[data-reveal],[data-lines],[data-words],.step,.work-card,.review'))
         .filter(el => parseFloat(getComputedStyle(el).opacity) < 0.99)
         .map(el => `faded under reduced motion: ${el.tagName.toLowerCase()}.${el.className}`));
-      return faded.concat(await imageFailures(ctx.page));
+      const out = faded.concat(await imageFailures(ctx.page));
+      // nothing slides: after hovering a service and scrolling down then up, the header, a service and a faq item sit at identity
+      await ctx.page.evaluate(() => scrollTo(0, 0));
+      await sleep(300);
+      await ctx.page.locator('#services').scrollIntoViewIfNeeded();
+      await ctx.page.locator('.service').first().hover().catch(() => {});
+      await ctx.page.evaluate(() => scrollBy(0, 600));
+      await sleep(500);
+      await ctx.page.evaluate(() => scrollBy(0, -300));
+      await sleep(1200);
+      const moved = await ctx.page.evaluate(() => ['.header', '.service', '.faq__item'].map(sel => {
+        const t = getComputedStyle(document.querySelector(sel)).transform;
+        return /^(none|matrix\(1, 0, 0, 1, 0, 0\))$/.test(t) ? '' : `${sel} has transform ${t} under reduced motion`;
+      }).filter(Boolean));
+      return out.concat(moved);
+    },
+  },
+  // Without JS: every image a reader can see loads (a data-dup placeholder the copy script never filled must not show as a
+  // 1px frame), the photos that matter are displayed, and the page still ends with a way back to the top.
+  nojs: {
+    viewports: ['1440x900', '390x844'],
+    noJs: true,
+    run: async ctx => {
+      const { page, target } = ctx;
+      const out = [];
+      const vh = await page.evaluate(() => innerHeight);
+      const bad = new Set();
+      for (let y = 0; ; y += vh) {
+        await page.evaluate(v => scrollTo(0, v), y);
+        await sleep(250);
+        const r = await page.evaluate(() => {
+          const list = [];
+          document.querySelectorAll('img:not(.bp)').forEach(img => {
+            if (img.closest('[aria-hidden="true"]')) return;
+            const b = img.getBoundingClientRect(), cs = getComputedStyle(img);
+            if (cs.display === 'none' || cs.visibility === 'hidden' || !b.width || !b.height) return;
+            if (b.bottom <= 0 || b.top >= innerHeight) return;
+            let a = 1;
+            for (let n = img; n && n.nodeType === 1; n = n.parentElement) a *= parseFloat(getComputedStyle(n).opacity);
+            if (a <= 0) return;
+            if (img.naturalWidth <= 1) list.push((img.getAttribute('alt') || img.className || img.src).slice(0, 50));
+          });
+          return list;
+        });
+        r.forEach(m => bad.add(m));
+        if (await page.evaluate(() => scrollY + innerHeight >= document.documentElement.scrollHeight - 2)) break;
+      }
+      if (bad.size) out.push(`${bad.size} visible images are 1px wide without JS: ${[...bad].slice(0, 4).join('; ')}`);
+      const photos = await page.evaluate(() => Array.from(document.querySelectorAll('.hero__img, .work-card img:not(.bp)')).map(img => ({
+        what: img.className || img.getAttribute('alt').slice(0, 40), shown: getComputedStyle(img).display !== 'none', w: img.naturalWidth })));
+      if (photos.length < 6) out.push(`only ${photos.length} hero and work-card photos found`);
+      photos.forEach(p => { if (!p.shown || p.w <= 1) out.push(`photo "${p.what}" is ${p.shown ? 'a 1px placeholder' : 'not displayed'} without JS`); });
+      if (target === 'dist') {
+        const lost = await page.evaluate(() => {
+          const names = new Set(Array.from(document.querySelectorAll('img[data-dup]')).map(i => i.getAttribute('data-dup')));
+          // blueprint twins (.bp.webp) are JS-only and display:none without JS, like the .bp images the other assertions skip
+          return [...names].filter(n => !n.endsWith('.bp.webp')).filter(n => { const c = document.querySelector(`img[data-img="${n}"]`); return !c || getComputedStyle(c).display === 'none'; });
+        });
+        if (lost.length) out.push(`no displayed carrier for: ${lost.join(', ')}`);
+      }
+      if (!(await page.locator('.footer a[href="#top"]').count())) out.push('no "back to top" link in the footer');
+      return out;
+    },
+  },
+  // Screen readers: a heading's accessible name is its own visible text, no paragraph is labelled, the drawing's name is short.
+  a11ynames: {
+    viewports: ['1440x900', '390x844'],
+    run: async ctx => {
+      const { page } = ctx;
+      const out = [];
+      const hs = await page.evaluate(() => {
+        let n = 0;
+        return Array.from(document.querySelectorAll('h1, h2, h3')).filter(h => {
+          const b = h.getBoundingClientRect(), cs = getComputedStyle(h);
+          return cs.display !== 'none' && cs.visibility !== 'hidden' && (b.width > 0 || h.querySelector('.visually-hidden'));
+        }).map(h => {
+          // the heading's visible text as rendered (innerText, so lines split by <br> or SplitText read as separate words).
+          // A heading with its own aria-label hides its pieces on purpose; otherwise aria-hidden pieces (counters) are left out.
+          const hidden = h.hasAttribute('aria-label') ? [] : Array.from(h.querySelectorAll('[aria-hidden="true"]'));
+          hidden.forEach(e => { e.dataset.d = e.style.display; e.style.display = 'none'; });
+          const text = h.innerText.replace(/\s+/g, ' ').trim();
+          hidden.forEach(e => { e.style.display = e.dataset.d; delete e.dataset.d; });
+          h.setAttribute('data-a11y', String(n));
+          return { id: String(n++), text };
+        });
+      });
+      for (const h of hs) {
+        const snap = await page.locator(`[data-a11y="${h.id}"]`).ariaSnapshot();
+        const m = /^- '?heading "(.*)"/.exec(snap.trim()); // YAML single-quotes the line when the name holds a colon
+        const name = m ? m[1].replace(/\\"/g, '"') : null;
+        if (name === null || name.toLowerCase() !== h.text.toLowerCase()) out.push(`heading named "${name}", its text reads "${h.text}"`);
+      }
+      const labelled = await page.locator('p[aria-label]').count();
+      if (labelled) out.push(`${labelled} <p> has aria-label`);
+      const long = await page.evaluate(() => {
+        const svg = document.querySelector('.assembly__svg');
+        const ids = (svg.getAttribute('aria-labelledby') || '').split(/\s+/).filter(Boolean);
+        return ids.map(i => document.getElementById(i).textContent.trim()).join(' ').length;
+      });
+      if (long >= 120) out.push(`the drawing's aria-labelledby text is ${long} characters, expected under 120`);
+      return out;
     },
   },
   // The hero blueprint must be a distinct phase: sampled every frame from page start, the drawing is fully
@@ -1225,6 +1325,7 @@ async function runCheck(browser, base, target, name, check, vpName) {
     isMobile: !!vp.isMobile,
     hasTouch: !!vp.hasTouch,
     reducedMotion: check.reducedMotion ? 'reduce' : 'no-preference',
+    javaScriptEnabled: !check.noJs,
   });
   const page = await context.newPage();
   const requests = [], consoleErrors = [];

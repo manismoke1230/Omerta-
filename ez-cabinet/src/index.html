@@ -85,6 +85,7 @@ address{font-style:normal}
 .menu__list a:focus-visible{outline-offset:-4px}
 ::selection{background:var(--brass);color:var(--ink)}
 
+html:not(.js) img[data-dup]{display:none}
 .visually-hidden{position:absolute!important;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
 .skip{position:fixed;left:1rem;top:-5rem;z-index:400;background:var(--brass);color:var(--ink);padding:.8rem 1.1rem;font-weight:700;border-radius:999px;transition:transform .4s var(--ease-out)}
 .skip:focus{transform:translateY(6rem)}
@@ -175,6 +176,7 @@ main [data-theme],footer[data-theme]{background:var(--bg)} /* not main>section: 
 .header::before{content:"";position:absolute;inset:0 0 -2.5rem;z-index:-1;pointer-events:none;background:linear-gradient(180deg,var(--bg) 0%,color-mix(in srgb,var(--bg) 70%,transparent) 55%,transparent 100%);opacity:0;transition:opacity .6s ease}
 .header.is-scrolled::before{opacity:1}
 .header.is-hidden{transform:translateY(-130%)}
+html:not(.js) .header{position:absolute}
 .menu-open .header{--fg:var(--ink);--bg:var(--brass);transform:none}
 .brand{grid-column:1/span 4;display:flex;align-items:center;gap:.8rem;justify-self:start}
 .brand__mark{display:grid;place-items:center;width:2.75rem;height:2.75rem;border-radius:50%;box-shadow:inset 0 0 0 1.5px currentColor;font:900 1.35rem/1 var(--f-display);letter-spacing:-.02em;transition:background-color .5s var(--ease-out),color .5s var(--ease-out)}
@@ -682,6 +684,9 @@ figcaption{display:flex;justify-content:space-between;gap:1rem;margin-top:.85rem
 @media (prefers-reduced-motion:reduce){
   .grain,.scroll-cue__line::after{animation:none}
   .btn::before,.service__link::after,.u-link::after{transition-duration:.01s}
+  .header.is-hidden{transform:none}
+  .faq__item[open] .faq__a{animation:none}
+  .service__link:hover .service__name,.service__link:focus-visible .service__name,.service__link:hover .service__arrow,.service__link:focus-visible .service__arrow{transform:none}
 }
 </style>
 <noscript><style>.loader{display:none!important}</style></noscript>
@@ -885,7 +890,7 @@ figcaption{display:flex;justify-content:space-between;gap:1rem;margin-top:.85rem
     <div class="assembly__inner grid">
       <div class="assembly__head">
         <p class="label">(02) — Assembly</p>
-        <h2 class="assembly__title display" id="assembly-title" data-lines>From flat-pack<br>to finished.</h2>
+        <h2 class="assembly__title display" id="assembly-title" data-lines>From flat-pack <br>to finished.</h2>
         <p class="assembly__cue"><span class="assembly__cue-line" aria-hidden="true"></span>Scroll to build it</p>
       </div>
 
@@ -901,7 +906,7 @@ figcaption{display:flex;justify-content:space-between;gap:1rem;margin-top:.85rem
       <div class="assembly__stage">
         <div class="assembly__frame">
           <!-- assembly-svg:start -->
-<svg class="assembly__svg" viewBox="0 0 1200 900" preserveAspectRatio="xMidYMid slice" role="img" aria-labelledby="asm-t asm-d">
+<svg class="assembly__svg" viewBox="0 0 1200 900" preserveAspectRatio="xMidYMid slice" role="img" aria-labelledby="asm-t" aria-describedby="asm-d">
 <title id="asm-t">Exploded drawing of a sideboard being assembled</title>
 <desc id="asm-d">A line drawing of a low two-door sideboard with arched door panels, its parts drawn apart and lettered: A left side, B right side, C top, D bottom, E back panel, F shelf, G plinth, H left door, I right door, J hinges, K cam locks and dowels, L pulls. On scroll the parts slide together into the finished cabinet, 60 inches wide, 32 high and 18 deep.</desc>
 <g class="assembly__model">
@@ -1192,7 +1197,7 @@ figcaption{display:flex;justify-content:space-between;gap:1rem;margin-top:.85rem
   <section class="services section" id="services" data-theme="bone" data-seam aria-labelledby="services-title">
     <div class="services__head grid">
       <p class="label">(03) — Services</p>
-      <h2 class="services__title display" id="services-title" data-lines>What we<br>build</h2>
+      <h2 class="services__title display" id="services-title" data-lines>What we <br>build</h2>
       <p class="services__lede">One call covers the whole room, from the first cabinet box to the last drawer pull. Pick a service and I’ll quote it straight.</p>
     </div>
 
@@ -1272,7 +1277,7 @@ figcaption{display:flex;justify-content:space-between;gap:1rem;margin-top:.85rem
 
       <ol class="process__steps">
         <li class="step">
-          <figure class="step__fig" data-reveal="up"><div class="frame"><img src="img/un-1503387762-592deb58ef4e.webp" alt="A carpenter sketching a cabinet layout on paper" loading="lazy" decoding="async"></div></figure>
+          <figure class="step__fig" data-reveal="up"><div class="frame"><img data-primary src="img/un-1503387762-592deb58ef4e.webp" alt="A carpenter sketching a cabinet layout on paper" loading="lazy" decoding="async"></div></figure>
           <div class="step__text">
             <span class="step__num">01</span>
             <h3 class="step__title">Send it over</h3>
@@ -1280,7 +1285,7 @@ figcaption{display:flex;justify-content:space-between;gap:1rem;margin-top:.85rem
           </div>
         </li>
         <li class="step">
-          <figure class="step__fig" data-reveal="up"><div class="frame"><img src="img/un-1567361808960-dec9cb578182.webp" alt="Hammer, pliers, tape measure and hex keys laid out on wooden boards" loading="lazy" decoding="async"></div></figure>
+          <figure class="step__fig" data-reveal="up"><div class="frame"><img data-primary src="img/un-1567361808960-dec9cb578182.webp" alt="Hammer, pliers, tape measure and hex keys laid out on wooden boards" loading="lazy" decoding="async"></div></figure>
           <div class="step__text">
             <span class="step__num">02</span>
             <h3 class="step__title">Straight price</h3>
@@ -1288,7 +1293,7 @@ figcaption{display:flex;justify-content:space-between;gap:1rem;margin-top:.85rem
           </div>
         </li>
         <li class="step">
-          <figure class="step__fig" data-reveal="up"><div class="frame"><img src="img/un-1504148455328-c376907d081c.webp" alt="A cordless drill resting on a sawdust-covered workbench" loading="lazy" decoding="async"></div></figure>
+          <figure class="step__fig" data-reveal="up"><div class="frame"><img data-primary src="img/un-1504148455328-c376907d081c.webp" alt="A cordless drill resting on a sawdust-covered workbench" loading="lazy" decoding="async"></div></figure>
           <div class="step__text">
             <span class="step__num">03</span>
             <h3 class="step__title">On time, tooled up</h3>
@@ -1327,7 +1332,7 @@ figcaption{display:flex;justify-content:space-between;gap:1rem;margin-top:.85rem
     <div class="work__track" data-cursor="Scroll" tabindex="0" role="region" aria-label="Selected work gallery">
       <div class="work__intro">
         <p class="label">(05) — Selected work</p>
-        <h2 class="work__title display" id="work-title" data-lines>Real rooms.<br>Real jobs.</h2>
+        <h2 class="work__title display" id="work-title" data-lines>Real rooms. <br>Real jobs.</h2>
         <p>Every photo here is a real EZ job from around Columbus, shot on site minutes before the owners moved their things back in.</p>
         <span class="work__hint" aria-hidden="true"><span class="hint-pin">Keep scrolling</span><span class="hint-swipe">Swipe to browse</span> <svg class="arrow" viewBox="0 0 24 24" width="16" height="16"><path d="M4 12h16M14 6l6 6-6 6" fill="none" stroke="currentColor" stroke-width="1.8"/></svg></span>
       </div>
@@ -1335,7 +1340,7 @@ figcaption{display:flex;justify-content:space-between;gap:1rem;margin-top:.85rem
       <figure class="work-card work-card--wide work-card--up">
         <div class="work-card__frame frame has-bp">
           <img class="bp" src="img/tt-570487230627758091.bp.webp" alt="" aria-hidden="true" loading="lazy" decoding="async">
-          <img src="img/tt-570487230627758091.webp"
+          <img data-primary src="img/tt-570487230627758091.webp"
                alt="Three black arched-door sideboards assembled and set side by side as one run in a dining room" loading="lazy" decoding="async" width="1600" height="1200">
         </div>
         <figcaption class="work-card__cap fig"><span class="fig__no" aria-hidden="true"></span><span class="fig__title work-card__title">Arched credenza run</span><span class="fig__meta work-card__meta">Dining room · 3 pieces set as one</span></figcaption>
@@ -1344,7 +1349,7 @@ figcaption{display:flex;justify-content:space-between;gap:1rem;margin-top:.85rem
       <figure class="work-card work-card--tall work-card--down">
         <div class="work-card__frame frame has-bp">
           <img class="bp" src="img/tt-594572736190496772.bp.webp" alt="" aria-hidden="true" loading="lazy" decoding="async">
-          <img src="img/tt-594572736190496772.webp"
+          <img data-primary src="img/tt-594572736190496772.webp"
                alt="White fluted five-drawer dresser with brass pulls, assembled in a bedroom" loading="lazy" decoding="async" width="956" height="2048">
         </div>
         <figcaption class="work-card__cap fig"><span class="fig__no" aria-hidden="true"></span><span class="fig__title work-card__title">Fluted dresser</span><span class="fig__meta work-card__meta">Bedroom · 5 drawers, brass pulls</span></figcaption>
@@ -1353,7 +1358,7 @@ figcaption{display:flex;justify-content:space-between;gap:1rem;margin-top:.85rem
       <figure class="work-card work-card--wide">
         <div class="work-card__frame frame has-bp">
           <img class="bp" src="img/tt-570487231547645957.bp.webp" alt="" aria-hidden="true" loading="lazy" decoding="async">
-          <img src="img/tt-570487231547645957.webp"
+          <img data-primary src="img/tt-570487231547645957.webp"
                alt="Pair of black arched glass-front hutches filled with glassware and dishes" loading="lazy" decoding="async" width="1600" height="1200">
         </div>
         <figcaption class="work-card__cap fig"><span class="fig__no" aria-hidden="true"></span><span class="fig__title work-card__title">Glass-front hutches</span><span class="fig__meta work-card__meta">Living room · Matched pair</span></figcaption>
@@ -1362,7 +1367,7 @@ figcaption{display:flex;justify-content:space-between;gap:1rem;margin-top:.85rem
       <figure class="work-card work-card--tall work-card--up">
         <div class="work-card__frame frame has-bp">
           <img class="bp" src="img/tt-594572738206908417.bp.webp" alt="" aria-hidden="true" loading="lazy" decoding="async">
-          <img src="img/tt-594572738206908417.webp"
+          <img data-primary src="img/tt-594572738206908417.webp"
                alt="Red Adirondack chairs, a patio table and a red umbrella assembled in a fenced backyard" loading="lazy" decoding="async" width="956" height="2048">
         </div>
         <figcaption class="work-card__cap fig"><span class="fig__no" aria-hidden="true"></span><span class="fig__title work-card__title">Backyard set</span><span class="fig__meta work-card__meta">Patio · Chairs, table &amp; umbrella</span></figcaption>
@@ -1371,7 +1376,7 @@ figcaption{display:flex;justify-content:space-between;gap:1rem;margin-top:.85rem
       <figure class="work-card work-card--wide work-card--down">
         <div class="work-card__frame frame has-bp">
           <img class="bp" src="img/tt-575564470452658184.bp.webp" alt="" aria-hidden="true" loading="lazy" decoding="async">
-          <img src="img/tt-575564470452658184.webp"
+          <img data-primary src="img/tt-575564470452658184.webp"
                alt="Grey outdoor sectional sofas around a fire table, assembled on a wooden deck" loading="lazy" decoding="async" width="1600" height="1200">
         </div>
         <figcaption class="work-card__cap fig"><span class="fig__no" aria-hidden="true"></span><span class="fig__title work-card__title">Fire-table sectional</span><span class="fig__meta work-card__meta">Deck · 5-piece outdoor set</span></figcaption>
@@ -1393,7 +1398,7 @@ figcaption{display:flex;justify-content:space-between;gap:1rem;margin-top:.85rem
   <section class="reviews section" id="reviews" data-theme="bone" data-seam aria-labelledby="reviews-title">
     <div class="reviews__head grid">
       <p class="label">(06) — Word of mouth</p>
-      <h2 class="reviews__score" id="reviews-title"><span class="visually-hidden">Rated 4.8 out of 5</span><span aria-hidden="true" data-count="4.8">4.8</span><span class="reviews__of" aria-hidden="true">/5</span></h2>
+      <h2 class="reviews__score" id="reviews-title"><span class="visually-hidden">Reviews: rated 4.8 out of 5</span><span aria-hidden="true" data-count="4.8">4.8</span><span class="reviews__of" aria-hidden="true">/5</span></h2>
       <div class="reviews__meta">
         <div class="stars" aria-hidden="true">
           <svg viewBox="0 0 24 24"><path d="M12 2.5l2.9 6.1 6.6.8-4.9 4.6 1.3 6.6L12 17.3l-5.9 3.3 1.3-6.6L2.5 9.4l6.6-.8z" fill="currentColor"/></svg><svg viewBox="0 0 24 24"><path d="M12 2.5l2.9 6.1 6.6.8-4.9 4.6 1.3 6.6L12 17.3l-5.9 3.3 1.3-6.6L2.5 9.4l6.6-.8z" fill="currentColor"/></svg><svg viewBox="0 0 24 24"><path d="M12 2.5l2.9 6.1 6.6.8-4.9 4.6 1.3 6.6L12 17.3l-5.9 3.3 1.3-6.6L2.5 9.4l6.6-.8z" fill="currentColor"/></svg><svg viewBox="0 0 24 24"><path d="M12 2.5l2.9 6.1 6.6.8-4.9 4.6 1.3 6.6L12 17.3l-5.9 3.3 1.3-6.6L2.5 9.4l6.6-.8z" fill="currentColor"/></svg><svg viewBox="0 0 24 24"><path d="M12 2.5l2.9 6.1 6.6.8-4.9 4.6 1.3 6.6L12 17.3l-5.9 3.3 1.3-6.6L2.5 9.4l6.6-.8z" fill="currentColor"/></svg>
@@ -1460,7 +1465,7 @@ figcaption{display:flex;justify-content:space-between;gap:1rem;margin-top:.85rem
     <div class="grid">
       <div class="faq__aside">
         <p class="label">(07) — FAQ</p>
-        <h2 class="faq__title display" id="faq-title" data-lines>Straight<br>answers</h2>
+        <h2 class="faq__title display" id="faq-title" data-lines>Straight <br>answers</h2>
         <p>Don’t see your question? Send it over on Thumbtack — I usually reply the same day.</p>
       </div>
       <div class="faq__list">
@@ -1695,7 +1700,7 @@ figcaption{display:flex;justify-content:space-between;gap:1rem;margin-top:.85rem
   function wordScrub() {
     $$('[data-words]').forEach(el => {
       SplitText.create(el, {
-        type: 'words', autoSplit: true,
+        type: 'words', autoSplit: true, aria: 'none',
         onSplit: self => gsap.fromTo(self.words, { opacity: 0.13 }, {
           opacity: 1, stagger: 0.1, ease: E.out,
           scrollTrigger: { trigger: el, start: 'top 78%', end: 'bottom 52%', scrub: 1 }
@@ -2087,7 +2092,7 @@ figcaption{display:flex;justify-content:space-between;gap:1rem;margin-top:.85rem
   }
 
   function footer() {
-    const s = SplitText.create('.footer__mark', { type: 'chars', mask: 'chars', charsClass: 'char' });
+    const s = SplitText.create('.footer__mark', { type: 'chars', mask: 'chars', charsClass: 'char', aria: 'none' });
     gsap.from(s.chars, {
       yPercent: 102, stagger: { each: 0.05, from: 'center' }, ease: E.out,
       scrollTrigger: { trigger: '.footer__mark', start: 'top 100%', end: 'bottom 98%', scrub: 1 }

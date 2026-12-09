@@ -44,6 +44,16 @@ class BuildTests(unittest.TestCase):
         self.assertNotIn("DOMContentLoaded", script)
         self.assertLess(out.index("img[data-img"), out.index("<script>1</script>"))
 
+    def test_primary_use_carries_data(self):
+        out = self.run_inline('<img src="img/a.webp"><img data-primary src="img/a.webp">')
+        first, second = build.IMG_TAG.findall(out)
+        self.assertIn('data-dup="a.webp"', first)
+        self.assertIn('data:image/webp;base64,', second)
+        self.assertNotIn('data-primary', out)
+
+    def test_copy_script_clears_the_marker(self):
+        self.assertIn("removeAttribute('data-dup')", build.COPY_SCRIPT)
+
     def test_rejects_external_image(self):
         with self.assertRaises(build.BuildError) as cm:
             self.run_inline('<img src="https://x.test/y.jpg">')
