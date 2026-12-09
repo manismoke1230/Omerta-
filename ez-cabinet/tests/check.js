@@ -667,7 +667,7 @@ const CHECKS = {
       const bad = await page.evaluate(() => [...document.querySelectorAll('.btn[data-cursor], .service__link[data-cursor]')].map(e => `data-cursor=${e.dataset.cursor} on .${e.classList[0]}`));
       out.push(...bad);
       const center = sel => page.evaluate(s => {
-        const el = [...document.querySelectorAll(s)].find(e => { const r = e.getBoundingClientRect(); return r.width && r.height && r.top >= 0 && r.bottom <= innerHeight; });
+        const el = [...document.querySelectorAll(s)].find(e => { const r = e.getBoundingClientRect(); return r.width && r.height && r.top >= 0 && r.bottom <= innerHeight && r.left >= 0 && r.right <= innerWidth; });
         if (!el) return null;
         const r = el.getBoundingClientRect();
         return { x: r.left + r.width / 2, y: r.top + r.height / 2 };
@@ -699,6 +699,18 @@ const CHECKS = {
         await sleep(900);
         const r = await read();
         if (!r.shown || !r.text) out.push('no cursor label over a .work-card');
+      }
+      // the work track labels "Scroll", but a button inside it is still a small disc with no label
+      await page.evaluate(() => { const st = ScrollTrigger.getAll().find(t => t.pin && t.trigger === document.querySelector('.work')); if (st) scrollTo(0, st.start + (st.end - st.start) * 0.99); }); // the pin has slid the outro into view
+      await sleep(900);
+      const o = await center('.work__outro .btn');
+      if (!o) out.push('no .work__outro .btn fully in view');
+      else {
+        await page.mouse.move(o.x, o.y, { steps: 5 });
+        await sleep(900);
+        const r = await read();
+        if (r.shown && r.text) out.push(`label "${r.text}" shows over the work outro .btn`);
+        if (r.scale > 0.6 + 1e-6) out.push(`ring scale ${r.scale.toFixed(2)} over the work outro .btn, want 0.6 or less`);
       }
       return out;
     },

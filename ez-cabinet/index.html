@@ -2250,17 +2250,17 @@ figcaption{display:flex;justify-content:space-between;gap:1rem;margin-top:.85rem
       const labelled = target && target.closest && target.closest('[data-cursor]');
       const interactive = target && target.closest && target.closest('a, button, summary, [role="button"]');
       const small = target && target.closest && target.closest('.btn, .service__link'); // the ring shrinks to a small disc, no label
-      const next = labelled ? 'label:' + labelled.dataset.cursor : small ? 'small' : interactive ? 'link' : '';
+      const next = small ? 'small' : labelled ? 'label:' + labelled.dataset.cursor : interactive ? 'link' : ''; // a button inside the labelled track stays a small disc
       if (next === state) return;
       state = next;
-      if (labelled) {
+      if (small) {
+        c.classList.remove('is-label');
+        gsap.to(ring, { scale: 0.6, duration: 0.6, ease: E.out });
+        gsap.to(dot, { scale: 0, duration: 0.3 });
+      } else if (labelled) {
         label.textContent = labelled.dataset.cursor;
         c.classList.add('is-label');
         gsap.to(ring, { scale: 2.1, duration: 0.6, ease: E.out });
-        gsap.to(dot, { scale: 0, duration: 0.3 });
-      } else if (small) {
-        c.classList.remove('is-label');
-        gsap.to(ring, { scale: 0.6, duration: 0.6, ease: E.out });
         gsap.to(dot, { scale: 0, duration: 0.3 });
       } else if (interactive) {
         c.classList.remove('is-label');
