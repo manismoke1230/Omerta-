@@ -1116,6 +1116,27 @@ const CHECKS = {
       return out;
     },
   },
+  processsweep: { viewports: ['1440x900', '1200x609', '390x844', '375x667'], run: async ({ page }) => {
+    await scrollPin(page, '.process', 0.01);
+    return page.evaluate(() => {
+      const tl = ScrollTrigger.getAll().find(t => t.pin && t.trigger.classList.contains('process')).animation, out = new Set();
+      const bar = document.querySelector('.process__progress').getBoundingClientRect().top;
+      const keep = ['.process__count', '.process__head'].map(s => document.querySelector(s)).filter(Boolean);
+      for (let i = 0; i <= 400; i++) {
+        tl.progress(i / 400);
+        document.querySelectorAll('.step').forEach(step => {
+          if (parseFloat(getComputedStyle(step).opacity) <= 0.05) return;
+          step.querySelectorAll('.step__title, .step__body').forEach(el => {
+            const r = el.getBoundingClientRect();
+            if (r.bottom > bar + 2) out.add(`${el.className} reaches ${Math.round(r.bottom - bar)}px past the progress row`);
+            keep.forEach(k => { const q = k.getBoundingClientRect();
+              if (r.left < q.right && r.right > q.left && r.top < q.bottom && r.bottom > q.top) out.add(`${el.className} overlaps ${k.className}`); });
+          });
+        });
+      }
+      return [...out].slice(0, 10);
+    });
+  } },
   assembly: {
     viewports: ALL,
     run: async ctx => {

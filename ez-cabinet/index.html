@@ -2108,7 +2108,7 @@ figcaption{display:flex;justify-content:space-between;gap:1rem;margin-top:.85rem
     sec.classList.add('process--pin');
     const steps = $$('.step', sec), shots = $$('.process__shot', sec), col = $('.digit-col', sec);
     const fill = $('.process__bar-fill', sec), no = $('.process__no b', sec), ticks = $$('.process__tick', sec), n = steps.length;
-    gsap.set(steps.slice(1), { autoAlpha: 0, yPercent: 35 });
+    gsap.set(steps.slice(1), { autoAlpha: 0, yPercent: 12 });
     gsap.set(shots.slice(1), { clipPath: 'inset(100% 0% 0% 0%)' });
     gsap.set(shots.slice(1).map(s => $('img', s)), { scale: 1.35 });
 
