@@ -122,6 +122,7 @@ These are the inputs a real visitor will hit that no task's main tests cover. Ea
 | After | Built bytes | Change |
 |---|---|---|
 | 19f83ef | 1,919,958 | — |
+| Task 9 (after a98a717) | 1,677,509 | −254,184 vs 1,931,693 at a98a717 |
 
 ## Progress (full-suite counts at each checkpoint)
 

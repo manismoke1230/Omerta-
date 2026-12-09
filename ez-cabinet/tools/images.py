@@ -41,19 +41,25 @@ def _un_width(uid: str) -> int:
     return 1600 if uid == HERO else 1000
 
 
-PHOTOS: dict[str, tuple[str, int]] = {}
+# The two 956x2048 portraits fill at most a 487x698 CSS px work card, so they get a height cap.
+# A global cap would also shrink the 1600x1747 hero.
+TT_MAX_HEIGHT = 1500
+TT_TALL = {"594572736190496772", "594572738206908417"}
+
+PHOTOS: dict[str, tuple[str, int, int | None]] = {}
 for _id in TT_IDS:
-    PHOTOS[f"tt-{_id}.webp"] = (_TT.format(id=_id), 1200)
+    PHOTOS[f"tt-{_id}.webp"] = (_TT.format(id=_id), 1200, TT_MAX_HEIGHT if _id in TT_TALL else None)
 for _id in UN_IDS:
-    PHOTOS[f"un-{_id}.webp"] = (_UN.format(id=_id, w=2 * _un_width(_id)), _un_width(_id))
+    PHOTOS[f"un-{_id}.webp"] = (_UN.format(id=_id, w=2 * _un_width(_id)), _un_width(_id), None)
 
 
-def encode(src: Path, out: Path, max_width: int, quality: int = 62) -> int:
-    """Resize to at most max_width and save as WebP; returns bytes written."""
+def encode(src: Path, out: Path, max_width: int, quality: int = 62, max_height: int | None = None) -> int:
+    """Resize to fit max_width (and max_height if given) and save as WebP; returns bytes written."""
     with Image.open(src) as im:
         im = im.convert("RGB")
-        if im.width > max_width:
-            im = im.resize((max_width, round(im.height * max_width / im.width)), Image.LANCZOS)
+        scale = min(1, max_width / im.width, max_height / im.height if max_height else 1)
+        if scale < 1:
+            im = im.resize((round(im.width * scale), round(im.height * scale)), Image.LANCZOS)
         im.save(out, "WEBP", quality=quality, method=6)
     return out.stat().st_size
 
@@ -61,10 +67,10 @@ def encode(src: Path, out: Path, max_width: int, quality: int = 62) -> int:
 def fetch_all(dest: Path) -> None:
     dest.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory() as tmp:
-        for name, (url, width) in PHOTOS.items():
+        for name, (url, width, height) in PHOTOS.items():
             raw = Path(tmp) / name
             subprocess.run(["curl", "-fsSL", "--retry", "3", "-o", str(raw), url], check=True)
-            size = encode(raw, dest / name, width)
+            size = encode(raw, dest / name, width, max_height=height)
             print(f"{name}: {size:,} bytes")
 
 
