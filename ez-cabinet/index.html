@@ -271,6 +271,7 @@ html:not(.js) img[data-dup]{display:none}
    a figure that also holds a real photo (work cards: .bp twin + primary) stays */
 html:not(.js) figure:has(img[data-dup]:not(.bp)):not(:has(img:not([data-dup]):not(.bp))),
 html:not(.js) .frame:has(img[data-dup]:not(.bp)):not(:has(img:not([data-dup]):not(.bp))):not(figure .frame){display:none}
+[data-ez-prices][hidden]{display:none!important}  /* core.js hides every price when EZ.PRICES is null (R4) */
 .visually-hidden{position:absolute!important;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
 .skip{position:fixed;left:1rem;top:-5rem;z-index:400;background:var(--brass);color:var(--ink);padding:.8rem 1.1rem;font-weight:700;border-radius:999px;transition:transform .4s var(--ease-out)}
 .skip:focus{transform:translateY(6rem)}
@@ -802,6 +803,72 @@ figcaption{display:flex;justify-content:space-between;gap:1rem;margin-top:.85rem
 .landlords__lede{grid-column:7/span 5;font-size:clamp(1.05rem,1.35vw,1.35rem);line-height:1.45}
 .landlords__note{grid-column:7/span 5;font-size:.95rem;line-height:1.5;color:var(--fg-muted)}
 .landlords__note .u-link{display:block;margin-top:.5rem;color:var(--fg);font-weight:700}
+
+/* ---------- Box Count (the job builder, C3): drawing-set sheet, radios as pills, 44 px steppers ---------- */
+.boxcount{padding-block:clamp(4rem,8vw,8rem);background:var(--bg);color:var(--fg)}
+.boxcount__inner{row-gap:1.25rem;border-top:1px solid var(--line);padding-top:2rem}
+.boxcount__label{grid-column:1/-1}
+.boxcount__title{grid-column:1/span 7;font:900 clamp(2.4rem,6vw,6rem)/.9 var(--f-display);text-transform:uppercase;letter-spacing:-.005em}
+.boxcount__lede,.boxcount__nojs{grid-column:1/span 6;font-size:clamp(1.02rem,1.2vw,1.2rem);line-height:1.5}
+.boxcount__nojs a{font-weight:700}
+.boxcount__app{grid-column:1/-1;margin-top:clamp(1rem,3vw,2.5rem)}
+.boxcount [hidden]{display:none!important}
+.bc{display:grid;grid-template-columns:minmax(0,7fr) minmax(0,5fr);gap:clamp(1.5rem,4vw,4rem);align-items:start}
+.bc-form{min-width:0}
+.bc-group{border:0;border-top:1px solid var(--line);padding-top:.9rem;margin-top:1.4rem;min-width:0}
+.bc-group:first-child{margin-top:0;border-top:0;padding-top:0}
+.bc-group>legend{float:left;width:100%;margin-bottom:.7rem;padding:0}
+.bc-group>legend+*{clear:both}
+.bc-form>[data-panel]{margin-top:1.4rem}
+.bc-opts{display:flex;flex-wrap:wrap;gap:.5rem}
+.bc-opt{position:relative;display:inline-flex;min-height:44px}
+.bc-opt input{-webkit-appearance:none;appearance:none;position:absolute;inset:0;z-index:1;width:100%;height:100%;margin:0;border-radius:999px;background:transparent;cursor:pointer}
+.bc-opt input:focus-visible{border-radius:999px}
+.bc-opt span{display:inline-flex;align-items:center;padding:.55rem 1.05rem;border:1px solid var(--fg);border-radius:999px;font-size:.85rem;font-weight:700;letter-spacing:.04em;line-height:1.15;transition:background-color .35s var(--ease-out),color .35s var(--ease-out)}
+.bc-opt input:checked+span{background:var(--ink);color:var(--bone)}
+.bc-steps{display:grid;grid-template-columns:repeat(auto-fill,minmax(15rem,1fr));gap:0 2rem}
+.bc-step{display:flex;align-items:center;justify-content:space-between;gap:.75rem;padding:.25rem 0;border-bottom:1px solid var(--line)}
+.bc-step__name{font-size:.95rem;font-weight:700}
+.bc-step__ctl{display:flex;align-items:center;gap:.15rem}
+.bc-step button{display:grid;place-items:center;width:44px;height:44px;border:1px solid var(--fg);border-radius:50%;font-size:1.35rem;font-weight:700;line-height:1;transition:background-color .35s var(--ease-out),color .35s var(--ease-out)}
+.bc-step button:disabled{color:var(--fg-muted);border-color:var(--line);cursor:default}
+.bc-step button:not(:disabled):active{background:var(--ink);color:var(--bone)}
+.bc-step__n{min-width:2.4ch;text-align:center;font:700 1rem var(--f-mono)}
+.bc-field{display:flex;flex-direction:column;gap:.4rem;margin-top:.9rem}
+.bc-field:first-child{margin-top:0}
+.bc-field>label{font:500 .7rem/1.3 var(--f-mono);letter-spacing:.14em;text-transform:uppercase;color:var(--fg-muted)}
+.bc-input{width:100%;min-height:44px;padding:.6rem .8rem;border:1px solid var(--fg);border-radius:0;background:transparent;color:var(--fg);font:inherit;font-size:1rem}
+textarea.bc-input{min-height:6.5rem;resize:vertical;line-height:1.45}
+.bc-row{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 1.25rem}
+.bc-sub{margin-top:.85rem}
+.bc-sub:first-of-type{margin-top:0}
+.bc-sub>.label{display:block;margin-bottom:.5rem}
+.bc-zipnote{margin-top:.5rem;font-size:.9rem;font-weight:700;color:var(--brass-deep)}
+.bc-zipnote:empty{display:none}
+.bc-sheet{position:relative;min-width:0;padding:clamp(1.1rem,2vw,1.75rem);border:1px solid var(--fg);background-color:var(--bg);background-image:linear-gradient(rgba(13,12,10,.05) 1px,transparent 1px),linear-gradient(90deg,rgba(13,12,10,.05) 1px,transparent 1px);background-size:24px 24px}
+.bc-sheet::before{content:"";position:absolute;inset:5px;border:1px solid var(--line);pointer-events:none}
+.bc-sheet>*{position:relative}
+.bc-hint{font-size:.95rem;line-height:1.5;color:var(--fg-muted)}
+.bc-sheet__title{display:block;padding-bottom:.6rem;margin-bottom:.4rem;border-bottom:1px solid var(--fg)}
+.bc-parts{counter-reset:none}
+.bc-parts li{display:grid;grid-template-columns:2rem minmax(0,1fr);gap:.1rem .5rem;align-items:baseline;padding:.55rem 0;border-bottom:1px solid var(--line)}
+.bc-parts:empty{display:none}
+.bc-part__key{font:700 .8rem/1 var(--f-mono);letter-spacing:.06em}
+.bc-part__text{font-weight:700;overflow-wrap:anywhere}
+.bc-part__note{grid-column:2;font-size:.8rem;color:var(--fg-muted)}
+.bc-estimate{margin-top:1.1rem}
+.bc-tag{display:inline-block;padding:.35rem 1.15rem .35rem .65rem;background:var(--ink);color:var(--bone);font:500 .68rem/1 var(--f-mono);letter-spacing:.14em;text-transform:uppercase;clip-path:polygon(0 0,100% 0,calc(100% - .55rem) 50%,100% 100%,0 100%)}
+.bc-price{display:block;margin-top:.6rem;font:900 clamp(2.2rem,5.4vw,3.6rem)/.95 var(--f-display);letter-spacing:-.005em;overflow-wrap:anywhere}
+.bc-label{margin-top:.5rem;font-size:.9rem;font-weight:700}
+.bc-raises{margin-top:.5rem;font-size:.85rem;line-height:1.5;color:var(--fg-muted)}
+.bc-msg{margin-top:1.4rem}
+.bc-msg .bc-input{font-size:.9rem;font-family:var(--f-mono);min-height:11rem;background:rgba(238,231,219,.6)}
+.bc-msg__note{margin-top:.4rem;font-size:.8rem;color:var(--fg-muted)}
+@media (max-width:899px){
+  .boxcount__title,.boxcount__lede,.boxcount__nojs{grid-column:1/-1}
+  .bc{grid-template-columns:minmax(0,1fr)}
+}
+@media (prefers-reduced-motion:reduce){.bc-opt span,.bc-step button{transition:none}}
 .review__job{margin-top:1.25rem;font:500 .68rem/1.4 var(--f-mono);letter-spacing:.12em;text-transform:uppercase;color:var(--fg-muted)}
 .reviews__feature .review__job{grid-column:2/span 10;margin-top:1.75rem}
 .reviews__feature blockquote{font-size:clamp(1.5rem,2.9vw,3.3rem);line-height:1.12}
@@ -1574,6 +1641,17 @@ figcaption{display:flex;justify-content:space-between;gap:1rem;margin-top:.85rem
     </div>
   </section>
 
+  <!-- ============================== BOX COUNT ============================== -->
+  <section class="boxcount section" id="boxcount" data-theme="bone" aria-labelledby="boxcount-title">
+    <div class="boxcount__inner grid">
+      <p class="label boxcount__label">Box Count</p>
+      <h2 class="boxcount__title" id="boxcount-title">Count your boxes</h2>
+      <p class="boxcount__lede">Pick the job, count what you have and add your ZIP. You get a parts list and a message that is ready to send.</p>
+      <p class="boxcount__nojs">Tell me what you need: <a class="u-link" href="sms:+17078497077" data-ez-sms>text me</a> or <a class="u-link" href="tel:+17078497077" data-ez-tel>call (707) 849-7077</a>.</p>
+      <div class="boxcount__app" id="boxcount-app" hidden></div>
+    </div>
+  </section>
+
   <!-- ============================== PROCESS (pinned) ============================== -->
   <section class="process" id="process" data-theme="ink" data-seam aria-labelledby="process-title">
     <div class="process__inner grid">
@@ -1928,7 +2006,7 @@ figcaption{display:flex;justify-content:space-between;gap:1rem;margin-top:.85rem
  * this block by tests/test_copy.py, so the two cannot drift.
  * window.EZ_OVERRIDES, when set before this script runs, is shallow-merged in. It is for tests only.
  * This file must stay require()-able by Node: touch `document`, `navigator` and `IntersectionObserver` only inside a
- * typeof guard. It also runs the sticky phone bar (C2), so the bar works without the CDN. */
+ * typeof guard. It also runs the sticky phone bar (C2) and Box Count (C3), so both work without the CDN. */
 (function () {
   'use strict';
 
@@ -1980,6 +2058,72 @@ figcaption{display:flex;justify-content:space-between;gap:1rem;margin-top:.85rem
     return href + (/iPhone|iPad|iPod/.test(ua) ? '&' : '?') + 'body=' + encodeURIComponent(body);
   };
 
+  // Box Count's price engine (C3, V18, V19). `lines` is [{ kind, count }]; kind is piece, wardrobe, cabinet, rta or photos;
+  // count is a number or a band [min, max|null]. Each priced line adds count x rate (a band uses its ends), then the
+  // minimum lifts both ends. A band with no top ([21, null]) makes the total open-ended: from: true, high: null.
+  EZ.price = function (lines) {
+    var P = EZ.PRICES, low = 0, high = 0, from = false, photos = false, priced = false;
+    (lines || []).forEach(function (l) {
+      if (l.kind === 'photos') { photos = true; return; }
+      var rate = P && P[l.kind];
+      if (!rate) return;
+      var c = Array.isArray(l.count) ? l.count : [l.count, l.count], min = c[0] || 0, max = c[1];
+      if (!(min > 0 || max > 0)) return;
+      priced = true;
+      low += min * rate[0];
+      if (max === null) from = true; else high += max * rate[1];
+    });
+    if (!priced) return { low: 0, high: 0, from: false, photos: photos };
+    low = Math.max(low, P.minimum || 0);
+    return { low: low, high: from ? null : Math.max(high, P.minimum || 0), from: from, photos: photos };
+  };
+
+  var dollars = function (n) { return '$' + String(Math.round(n)).replace(/\B(?=(\d{3})+(?!\d))/g, ','); };
+  EZ.formatPrice = function (r) {
+    if (!EZ.PRICES || !r) return '';
+    var priced = r.high === null || r.low > 0 || r.high > 0, text = '';
+    if (priced) {
+      text = r.from ? 'from ' + dollars(r.low) : r.low === r.high ? dollars(r.low) : dollars(r.low) + '–' + dollars(r.high);
+      return r.photos ? text + ' + items priced from photos' : text;
+    }
+    return r.photos ? 'Priced from photos' : '';
+  };
+
+  // The message Box Count composes (C3). Every field but `service` is optional; each line is dropped when empty, and a
+  // line that joins two parts with " · " drops the separator with the missing part.
+  EZ.message = function (st) {
+    var join = function (a) { return a.filter(Boolean).join(' · '); };
+    var out = ['Hi Elab, quote request from your website.', 'Job: ' + st.service];
+    var items = (st.items || []).filter(function (i) { return i && i.count > 0; })
+      .map(function (i) { return i.count + ' × ' + i.label; });
+    if (items.length) out.push('Items: ' + items.join(', '));
+    var c = st.cabinets;
+    if (c && c.band) {
+      var p = [c.band + ' boxes'];
+      if (c.type) p.push(c.type);
+      if (c.rta === true) p.push('flat-pack (RTA)'); else if (c.rta === false) p.push('already assembled');
+      if (c.room) p.push(c.room);
+      out.push('Cabinets: ' + p.join(', '));
+    }
+    if (c && c.removeOld) out.push('Remove old cabinets: yes');
+    var from = join([st.store && 'From: ' + st.store, st.model && 'Model/link: ' + st.model]);
+    if (from) out.push(from);
+    if (st.anchor) out.push('Anchor to wall: ' + st.anchor);
+    var where = join([st.zip && 'ZIP: ' + st.zip, st.when && 'When: ' + st.when]);
+    if (where) out.push(where);
+    var who = join([st.name && 'Name: ' + st.name, (st.reply === 'text' || st.reply === 'call') && 'Reply by ' + st.reply]);
+    if (who) out.push(who);
+    if (st.notes && st.notes.trim()) out.push('Notes: ' + st.notes.trim());
+    out.push("I'll attach photos of the boxes/instructions here.");
+    return out.join('\n');
+  };
+
+  // 'in' for any ZIP with part of Franklin County (V6), 'out' for another 5-digit ZIP, else 'invalid'. ZIP+4 is accepted.
+  EZ.inArea = function (zip) {
+    var m = /^(\d{5})(?:-\d{4})?$/.exec(String(zip === undefined || zip === null ? '' : zip).trim());
+    return !m ? 'invalid' : EZ.FRANKLIN_ZIPS.indexOf(m[1]) >= 0 ? 'in' : 'out';
+  };
+
   var root = typeof window !== 'undefined' ? window : globalThis;
   var o = root.EZ_OVERRIDES;
   if (o && typeof o === 'object') {
@@ -1991,7 +2135,7 @@ figcaption{display:flex;justify-content:space-between;gap:1rem;margin-top:.85rem
   // The menu and the Assembly / Process pins hide it in CSS (.menu-open, .pin-active). Without IntersectionObserver
   // (or without JS) it simply never shows.
   if (typeof document !== 'undefined') {
-    var wire = function () {
+    var stickyBar = function () {
       var bar = document.querySelector('.callbar');
       if (!bar) return;
       Array.prototype.forEach.call(document.querySelectorAll('[data-ez-tel]'), function (a) { a.setAttribute('href', EZ.telHref()); });
@@ -2012,7 +2156,199 @@ figcaption{display:flex;justify-content:space-between;gap:1rem;margin-top:.85rem
       watch(document.getElementById('contact'), function (e) { over.contact = e.isIntersecting; }, '0px 0px -64px 0px');
       watch(document.querySelector('.footer'), function (e) { over.footer = e.isIntersecting; }, '0px 0px -64px 0px');
     };
-    if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', wire); else wire();
+
+    // ---- Box Count (C3): the job builder. The static section holds only a no-JS line; this fills `.boxcount__app`.
+    var SERVICES = [
+      { id: 'furniture', name: 'Furniture assembly', panel: 'furniture' }, { id: 'cabinets', name: 'Cabinet installation', panel: 'cabinets' },
+      { id: 'rta', name: 'Cabinet assembly (RTA)', panel: 'cabinets' }, { id: 'outdoor', name: 'Outdoor & playset', panel: 'outdoor' },
+      { id: 'repair', name: 'Repair', panel: 'free', what: 'What is broken?', fallback: 'repair' },
+      { id: 'custom', name: 'Custom/trim', panel: 'free', what: 'What should I build or trim?', fallback: 'custom job' },
+      { id: 'other', name: 'Other', panel: 'free', what: 'What do you need?', fallback: 'other job' }
+    ];
+    // Stepper rows: k is the key, name the stepper's name, label what the message calls it (default: the lower-cased name),
+    // kind the price line (V18: playsets, gazebos and "other" are priced from photos).
+    var STEPS = {
+      furniture: [
+        { k: 'dresser', name: 'Dresser', kind: 'piece' }, { k: 'bed', name: 'Bed', kind: 'piece' },
+        { k: 'wardrobe', name: 'Wardrobe/PAX frame', label: 'wardrobe/PAX frame', kind: 'wardrobe' },
+        { k: 'desk', name: 'Desk', kind: 'piece' }, { k: 'bookcase', name: 'Bookcase', kind: 'piece' }, { k: 'crib', name: 'Crib', kind: 'piece' },
+        { k: 'table', name: 'Table', kind: 'piece' }, { k: 'chair', name: 'Chair', kind: 'piece' },
+        { k: 'furnother', name: 'Other', label: 'other piece', kind: 'photos' }
+      ],
+      outdoor: [
+        { k: 'patio', name: 'Patio piece', kind: 'piece' }, { k: 'gazebo', name: 'Gazebo', kind: 'photos' },
+        { k: 'playset', name: 'Swing set or playset', kind: 'photos' }
+      ]
+    };
+    var BANDS = ['1–5', '6–10', '11–15', '16–20', '21+'];
+    var TYPES = [['Wall', 'wall'], ['Base', 'base'], ['Both', 'wall and base'], ['Tall', 'tall']];
+    var ROOMS = [['Kitchen', 'kitchen'], ['Bathroom', 'bathroom'], ['Laundry room', 'laundry room'], ['Garage', 'garage'], ['Other', 'other']];
+    var STORES = ['IKEA', 'Wayfair', 'Amazon', 'Target', 'Costco', 'Other'];
+    var RAISES = 'Additional charges may apply for complex installations, same-day service, or long-distance travel outside Franklin County. Discounts may be available for multiple items or larger jobs.';
+    var OUTSIDE = 'Outside Franklin County? Text me; a travel charge may apply.';
+
+    // All strings below are fixed copy; anything a visitor types only ever reaches the page through .value or .textContent.
+    var radios = function (name, list) {
+      return list.map(function (o) {
+        var v = typeof o === 'string' ? [o, o] : o;
+        return '<label class="bc-opt"><input type="radio" name="' + name + '" value="' + v[1] + '"' + (v[1] === '' ? ' checked' : '') + '><span>' + v[0] + '</span></label>';
+      }).join('');
+    };
+    var group = function (legend, inner, attrs) {
+      return '<fieldset class="bc-group"' + (attrs || '') + '><legend class="label">' + legend + '</legend>' + inner + '</fieldset>';
+    };
+    var stepper = function (st) {
+      var n = (st.label || st.name.toLowerCase());
+      return '<div class="bc-step"><span class="bc-step__name">' + st.name + '</span><span class="bc-step__ctl">' +
+        '<button type="button" data-step="' + st.k + '" data-dir="-1" aria-label="Remove one ' + n + '" disabled>−</button>' +
+        '<span class="bc-step__n" data-n="' + st.k + '">0</span>' +
+        '<button type="button" data-step="' + st.k + '" data-dir="1" aria-label="Add one ' + n + '">+</button></span></div>';
+    };
+    var select = function (id, label, list) {
+      return '<div class="bc-field"><label for="' + id + '">' + label + '</label><select class="bc-input" id="' + id + '"><option value="">Choose</option>' +
+        list.map(function (o) { var v = typeof o === 'string' ? [o, o] : o; return '<option value="' + v[1] + '">' + v[0] + '</option>'; }).join('') + '</select></div>';
+    };
+    var text = function (id, label, extra) {
+      return '<div class="bc-field"><label for="' + id + '">' + label + '</label><input class="bc-input" type="text" id="' + id + '" ' + (extra || '') + '></div>';
+    };
+
+    var skeleton = function () {
+      var P = '';
+      P += '<div data-panel="furniture" hidden>' + group('Count the pieces', '<div class="bc-steps">' + STEPS.furniture.map(stepper).join('') + '</div>') +
+        group('Where is it from?', select('bc-store', 'Store', STORES) + text('bc-model', 'Model or link (optional)', 'autocomplete="off"')) +
+        group('Anchor to wall?', '<div class="bc-opts">' + radios('bc-anchor', [['Yes', 'yes'], ['No', 'no'], ['Not sure', 'not sure']]) + '</div>') + '</div>';
+      P += '<div data-panel="cabinets" hidden>' + group('How many boxes?', '<div class="bc-opts">' + radios('bc-band', BANDS) + '</div>') +
+        group('Which cabinets?', '<div class="bc-opts">' + radios('bc-type', TYPES) + '</div>') +
+        group('Flat-pack or assembled?', '<div class="bc-opts">' + radios('bc-rta', [['Boxed flat-pack (RTA)', 'yes'], ['Already assembled', 'no']]) + '</div>', ' data-only="cabinets"') +
+        group('Room and old cabinets', select('bc-room', 'Which room?', ROOMS) +
+          '<div class="bc-opts bc-sub" data-only="cabinets"><label class="bc-opt"><input type="checkbox" id="bc-remove"><span>Remove old cabinets</span></label></div>') + '</div>';
+      P += '<div data-panel="outdoor" hidden>' + group('Count the pieces', '<div class="bc-steps">' + STEPS.outdoor.map(stepper).join('') + '</div>') + '</div>';
+      P += '<div data-panel="free" hidden>' + group('Tell me about it', text('bc-what', '<span data-what>What is broken?</span>', 'autocomplete="off"') +
+        '<div class="bc-steps bc-sub">' + stepper({ k: 'free', name: 'How many?', label: 'of these' }) + '</div>') + '</div>';
+      var common = group('Where and when', '<div class="bc-field"><label for="bc-zip">ZIP</label><input class="bc-input" type="text" id="bc-zip" inputmode="numeric" autocomplete="postal-code" maxlength="10"></div>' +
+          '<p class="bc-zipnote" aria-live="polite"></p>' +
+          '<div class="bc-sub"><span class="label">When?</span><div class="bc-opts">' + radios('bc-when', [['ASAP', 'ASAP'], ['This week', 'this week'], ['Next week', 'next week'], ['Flexible', 'flexible']]) + '</div></div>' +
+          '<div class="bc-sub"><span class="label">Weekday or weekend?</span><div class="bc-opts">' + radios('bc-day', [['Any', ''], ['Weekday', 'weekday'], ['Weekend', 'weekend']]) + '</div></div>' +
+          '<div class="bc-sub"><span class="label">Time of day</span><div class="bc-opts">' + radios('bc-part', [['Any', ''], ['Morning', 'morning'], ['Afternoon', 'afternoon'], ['Evening', 'evening']]) + '</div></div>') +
+        group('About you', '<div class="bc-row">' + text('bc-name', 'Name (optional)', 'autocomplete="given-name"') + '<div class="bc-field"><span class="label">Reply by</span><div class="bc-opts">' + radios('bc-reply', [['Text', 'text'], ['Call', 'call']]) + '</div></div></div>' +
+          '<div class="bc-field"><label for="bc-notes">Anything else?</label><textarea class="bc-input" id="bc-notes" rows="3"></textarea></div>');
+      var chips = group('What do you need?', '<div class="bc-opts">' + SERVICES.map(function (v) {
+        return '<label class="bc-opt"><input type="radio" name="bc-service" value="' + v.id + '" data-service="' + v.id + '"><span>' + v.name + '</span></label>';
+      }).join('') + '</div>');
+      var sheet = '<div class="bc-sheet"><span class="label bc-sheet__title">Parts list</span>' +
+        '<p class="bc-hint">Pick a job and count what you have. Your parts list, price and message build here.</p>' +
+        '<div class="bc-sheet__body" hidden><ol class="bc-parts"></ol>' +
+        '<div class="bc-estimate" data-ez-prices><span class="bc-tag" hidden>Typical price</span><output class="bc-price" id="bc-price" aria-live="polite"></output>' +
+        '<p class="bc-label" hidden></p><p class="bc-raises" hidden></p></div>' +
+        '<div class="bc-msg bc-field"><label for="bc-message">Your message</label><textarea class="bc-input" id="bc-message" rows="9"></textarea></div>' +
+        '<p class="bc-msg__note">You can edit the message before you send it. Changing the form above rewrites it.</p></div></div>';
+      return '<div class="bc"><form class="bc-form" onsubmit="return false" novalidate>' + chips + P + common + '</form>' + sheet + '</div>';
+    };
+
+    var boxCount = function () {
+      var host = document.getElementById('boxcount-app');
+      if (!host) return;
+      host.innerHTML = skeleton();
+      host.hidden = false;
+      var nojs = document.querySelector('.boxcount__nojs');
+      if (nojs) nojs.hidden = true;
+      var $ = function (sel) { return host.querySelector(sel); };
+      var checked = function (name) { var i = $('input[name="' + name + '"]:checked'); return i ? i.value : ''; };
+      var counts = {};
+      var count = function (k) { return counts[k] || 0; };
+
+      var gather = function () {
+        var sv = SERVICES.filter(function (v) { return v.id === checked('bc-service'); })[0];
+        if (!sv) return null;
+        var items = [], lines = [], parts = [], st = { service: sv.name };
+        var add = function (text, kind, count) { parts.push({ text: text, photos: kind === 'photos' }); lines.push({ kind: kind, count: count }); };
+        if (sv.panel === 'furniture' || sv.panel === 'outdoor') {
+          STEPS[sv.panel].forEach(function (x) {
+            var n = count(x.k);
+            if (n < 1) return;
+            var label = x.label || x.name.toLowerCase();
+            items.push({ label: label, count: n });
+            add(n + ' × ' + label, x.kind, n);
+          });
+        } else if (sv.panel === 'free') {
+          var what = $('#bc-what').value.replace(/\s+/g, ' ').trim(), n = count('free') || (what ? 1 : 0);
+          if (n > 0) { var label = what || sv.fallback; items.push({ label: label, count: n }); add(n + ' × ' + label, 'photos', n); }
+        } else {
+          var band = checked('bc-band'), rta = sv.id === 'rta' ? true : checked('bc-rta') === 'yes' ? true : checked('bc-rta') === 'no' ? false : undefined;
+          var range = band ? [parseInt(band, 10), /\+$/.test(band) ? null : parseInt(band.split('–')[1], 10)] : null;
+          if (range && sv.id === 'cabinets') add(band + ' cabinet boxes to hang', 'cabinet', range);
+          if (range && rta) add(sv.id === 'rta' ? band + ' flat-pack boxes, assembled' : 'Flat-pack assembly, ' + band + ' boxes', 'rta', range);
+          var remove = sv.id === 'cabinets' && $('#bc-remove').checked;
+          if (remove) add('Remove old cabinets', 'photos', 1);
+          st.cabinets = { band: band, type: checked('bc-type'), rta: rta, room: $('#bc-room').value, removeOld: remove };
+        }
+        if (sv.panel === 'furniture') { st.store = $('#bc-store').value; st.model = $('#bc-model').value.trim(); st.anchor = checked('bc-anchor'); }
+        st.items = items;
+        var zip = $('#bc-zip').value;
+        if (EZ.inArea(zip) !== 'invalid') st.zip = zip.trim().slice(0, 5);
+        st.when = [checked('bc-when'), [checked('bc-day'), checked('bc-part')].filter(Boolean).join(' ')].filter(Boolean).join(', ');
+        st.name = $('#bc-name').value.replace(/\s+/g, ' ').trim();
+        st.reply = checked('bc-reply');
+        st.notes = $('#bc-notes').value;
+        return { service: sv, state: st, lines: lines, parts: parts, zip: zip };
+      };
+
+      var update = function () {
+        var g = gather(), P = EZ.PRICES;
+        $('.bc-hint').hidden = !!g;
+        $('.bc-sheet__body').hidden = !g;
+        Array.prototype.forEach.call(host.querySelectorAll('[data-panel]'), function (el) { el.hidden = !g || el.getAttribute('data-panel') !== g.service.panel; });
+        Array.prototype.forEach.call(host.querySelectorAll('[data-only]'), function (el) { el.hidden = !g || g.service.id !== el.getAttribute('data-only'); });
+        if (!g) return;
+        var what = $('[data-what]');
+        if (g.service.what) what.textContent = g.service.what;
+        var ol = $('.bc-parts');
+        while (ol.firstChild) ol.removeChild(ol.firstChild);
+        g.parts.forEach(function (p, i) {
+          var li = document.createElement('li'), key = document.createElement('span'), t = document.createElement('span');
+          key.className = 'bc-part__key'; key.textContent = String.fromCharCode(65 + i);
+          t.className = 'bc-part__text'; t.textContent = p.text;
+          li.appendChild(key); li.appendChild(t);
+          if (p.photos) { var note = document.createElement('span'); note.className = 'bc-part__note'; note.textContent = 'Priced from photos'; li.appendChild(note); }
+          ol.appendChild(li);
+        });
+        var price = EZ.formatPrice(EZ.price(g.lines));
+        $('.bc-price').textContent = price;
+        $('.bc-tag').hidden = !price;
+        var label = $('.bc-label'), raises = $('.bc-raises');
+        label.textContent = P && P.label ? P.label : '';
+        label.hidden = !price || !label.textContent;
+        raises.textContent = RAISES;
+        raises.hidden = !price;
+        $('.bc-zipnote').textContent = EZ.inArea(g.zip) === 'out' ? OUTSIDE : '';
+        var msg = EZ.message(g.state), ta = $('#bc-message');
+        if (ta.value !== msg) ta.value = msg;
+      };
+
+      host.addEventListener('click', function (e) {
+        var b = e.target.closest ? e.target.closest('[data-step]') : null;
+        if (!b || b.disabled) return;
+        var k = b.getAttribute('data-step'), n = Math.max(0, Math.min(99, count(k) + parseInt(b.getAttribute('data-dir'), 10)));
+        counts[k] = n;
+        $('[data-n="' + k + '"]').textContent = String(n);
+        var less = $('[data-step="' + k + '"][data-dir="-1"]'), more = $('[data-step="' + k + '"][data-dir="1"]');
+        less.disabled = n === 0;
+        more.disabled = n === 99;
+        if (b.disabled) (b === less ? more : less).focus();   // the button just used went inert: keep focus on its pair
+        update();
+      });
+      var changed = function (e) { if (e.target.id !== 'bc-message') update(); };
+      host.addEventListener('input', changed);
+      host.addEventListener('change', changed);
+      update();
+    };
+
+    var hidePrices = function () {
+      if (EZ.PRICES) return;
+      Array.prototype.forEach.call(document.querySelectorAll('[data-ez-prices]'), function (el) { el.hidden = true; });
+    };
+    var start = function () { hidePrices(); boxCount(); stickyBar(); };
+    if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start); else start();
   }
 
   if (typeof module !== 'undefined' && module.exports) module.exports = EZ;

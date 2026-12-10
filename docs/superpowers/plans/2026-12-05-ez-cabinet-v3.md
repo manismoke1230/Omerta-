@@ -130,6 +130,7 @@ These are the inputs a real visitor will hit that no task's main tests cover. Ea
 | Task 16 | 1,743,179 | +6,838 vs 1,736,341 at dc3f252 (js/core.js inlined, 50 ZIPs included; FAQ entries, price markup and copy in index.html) |
 | Task 17 | 1,750,238 | +7,059 vs 1,743,179 at a0c7ea4 (installer block, landlords block, guarantee and credentials lines, longer review excerpts and job-detail lines, Lori R.'s paired quote and its reveal, CSS) |
 | Task 18 | 1,756,020 | +5,782 vs 1,750,238 at 81099ae (the sticky bar's CSS, markup and logic in js/core.js; the header number, contact links and the pin-active toggles in index.html) |
+| Task 19 | 1,780,504 | +24,484 vs 1,756,020 at f98ac3c (Box Count: the price engine, message, ZIP check and builder wiring in js/core.js; the section markup and CSS in index.html) |
 
 ## Progress (full-suite counts at each checkpoint)
 

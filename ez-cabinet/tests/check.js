@@ -46,7 +46,7 @@ async function scrollPin(page, sectionSelector, progress) {
 }
 
 /** C2 sticky bar run: `pins` also asserts it hides while the Assembly and Process pins are active. */
-async function stickyBarRun({ page }, pins, sections = ['#about', '#services', '#work', '#reviews', '#faq']) {
+async function stickyBarRun({ page }, pins, sections = ['#about', '#services', '#boxcount', '#work', '#reviews', '#faq']) {
   const out = [];
   const state = () => page.evaluate(() => {
     const b = document.querySelector('.callbar');
@@ -112,6 +112,96 @@ async function stickyBarRun({ page }, pins, sections = ['#about', '#services', '
     if (!pins && s && s.tf !== 'none') out.push(`bar transform is ${s.tf} under reduced motion, expected none`);
   }
   return out;
+}
+
+
+/** C3 Box Count, driven by the keyboard alone: chips, steppers, ZIP. `price` false is the PRICES = null run (no "$" digits anywhere). */
+async function boxCountRun(ctx, { price = true, cdn = true } = {}) {
+  const { page, requests, consoleErrors } = ctx;
+  const out = [];
+  const active = () => page.evaluate(() => { const a = document.activeElement; return a ? (a.dataset.step ? `step:${a.dataset.step}:${a.dataset.dir}` : a.id || a.name + ':' + a.value) : ''; });
+  const tabTo = async (want, max = 60) => {
+    for (let i = 0; i < max; i++) { await page.keyboard.press('Tab'); if ((await active()) === want) return true; }
+    return false;
+  };
+  await page.evaluate(() => document.querySelector('#landlords a').focus());
+  await page.keyboard.press('Tab');
+  if ((await active()) !== 'bc-service:furniture') { out.push(`Tab from the landlords link reached "${await active()}", expected the Furniture assembly chip`); return out; }
+  await page.keyboard.press('Space');
+  for (const [want, n] of [['step:dresser:1', 2], ['step:bed:1', 1]]) {
+    if (!(await tabTo(want))) { out.push(`Tab never reached ${want}`); return out; }
+    for (let i = 0; i < n; i++) await page.keyboard.press('Enter');
+  }
+  if (!(await tabTo('bc-zip'))) { out.push('Tab never reached the ZIP field'); return out; }
+  await page.keyboard.type('43068');
+  await sleep(200);
+  const read = () => page.evaluate(() => ({
+    price: document.querySelector('#boxcount output').textContent.trim(),
+    parts: Array.from(document.querySelectorAll('#boxcount .bc-parts li')).map(li => ({ key: (li.querySelector('.bc-part__key') || {}).textContent, text: li.textContent })),
+    label: (document.querySelector('#boxcount .bc-label') || {}).textContent || '', labelShown: !!document.querySelector('#boxcount .bc-label') && document.querySelector('#boxcount .bc-label').getClientRects().length > 0,
+    raises: (document.querySelector('#boxcount .bc-raises') || {}).textContent || '', raisesShown: !!document.querySelector('#boxcount .bc-raises') && document.querySelector('#boxcount .bc-raises').getClientRects().length > 0,
+    msg: (document.querySelector('#bc-message') || {}).value || '',
+    note: (document.querySelector('#boxcount .bc-zipnote') || {}).textContent || '',
+    live: document.querySelector('#boxcount output').getAttribute('aria-live'),
+    prices: window.EZ.PRICES && window.EZ.PRICES.label,
+  }));
+  let s = await read();
+  if (s.live !== 'polite') out.push(`<output> aria-live is ${s.live}`);
+  if (price) {
+    if (s.price !== '$225–$450') out.push(`<output> reads "${s.price}", expected "$225–$450"`);
+    if (!s.labelShown || s.label.trim() !== s.prices) out.push(`price label reads "${s.label.trim()}", expected PRICES.label`);
+    if (!s.raisesShown || s.raises.trim() !== 'Additional charges may apply for complex installations, same-day service, or long-distance travel outside Franklin County. Discounts may be available for multiple items or larger jobs.') out.push(`"what raises the price" reads "${s.raises.trim()}"`);
+  } else {
+    if (s.price !== '') out.push(`<output> reads "${s.price}" with PRICES null`);
+    if (s.labelShown || s.raisesShown) out.push('the price label or the raises line shows with PRICES null');
+  }
+  if (s.parts.length !== 2) out.push(`${s.parts.length} lettered parts, expected 2`);
+  else {
+    if (s.parts[0].key !== 'A' || !/dresser/i.test(s.parts[0].text)) out.push(`part A reads "${s.parts[0].key}" "${s.parts[0].text}"`);
+    if (s.parts[1].key !== 'B' || !/bed/i.test(s.parts[1].text)) out.push(`part B reads "${s.parts[1].key}" "${s.parts[1].text}"`);
+  }
+  if (!s.msg.includes('2 × dresser')) out.push('the message lacks "2 × dresser"');
+  if (!s.msg.includes('1 × bed')) out.push('the message lacks "1 × bed"');
+  if (!s.msg.includes('ZIP: 43068')) out.push('the message lacks "ZIP: 43068"');
+  if (s.note) out.push(`ZIP note "${s.note}" shows for an in-area ZIP`);
+  // an outside ZIP
+  await page.locator('#bc-zip').fill('');
+  await page.keyboard.type('43015');
+  await sleep(200);
+  s = await read();
+  if (s.note.trim() !== 'Outside Franklin County? Text me; a travel charge may apply.') out.push(`outside ZIP note reads "${s.note.trim()}"`);
+  // typed text is text, never markup
+  await page.locator('#bc-notes').fill('<img src=x onerror="window.__xss=1"> & <b>bold</b>');
+  await sleep(200);
+  const x = await page.evaluate(() => ({ imgs: document.querySelectorAll('#boxcount img, #boxcount b').length, xss: !!window.__xss, msg: document.querySelector('#bc-message').value }));
+  if (x.imgs || x.xss) out.push('notes were injected as markup');
+  if (!x.msg.includes('<img src=x onerror="window.__xss=1"> & <b>bold</b>')) out.push('the message does not carry the notes verbatim');
+  await page.locator('#bc-zip').fill('43068');
+  // geometry: steppers 44 px, no overflow, no images, no section number
+  const g = await page.evaluate(() => {
+    const sec = document.querySelector('#boxcount');
+    const small = Array.from(sec.querySelectorAll('.bc-step button')).filter(b => b.getClientRects().length).map(b => b.getBoundingClientRect()).filter(r => r.width < 43.5 || r.height < 43.5).length;
+    const se = document.scrollingElement;
+    return { small, steppers: Array.from(sec.querySelectorAll('.bc-step button')).filter(b => b.getClientRects().length).length, over: Math.max(0, Math.round(Math.max(...Array.from(sec.querySelectorAll('*')).map(e => e.getBoundingClientRect().right)) - innerWidth), innerWidth < 900 ? se.scrollWidth - innerWidth : 0), // desktop: the page's pinned Work track widens scrollWidth on its own, so judge this section imgs: sec.querySelectorAll('img').length,
+      label: (sec.querySelector('.boxcount__label') || {}).textContent || '', email: sec.querySelectorAll('a[href^="mailto:" i]').length };
+  });
+  if (!g.steppers) out.push('no visible stepper buttons');
+  if (g.small) out.push(`${g.small} stepper buttons are under 44 px`);
+  if (g.over > 0) out.push(`horizontal overflow of ${g.over} px`);
+  if (g.imgs) out.push(`${g.imgs} <img> in Box Count`);
+  if (!g.label.trim() || /\d/.test(g.label)) out.push(`label "${g.label.trim()}" is empty or numbered`);
+  if (g.email) out.push('an email link in Box Count');
+  if (!price) {
+    const t = await page.evaluate(() => document.body.innerText + '\n' + document.querySelector('#bc-message').value);
+    const m = t.match(/\$\d/);
+    if (m) out.push(`price text "${t.slice(Math.max(0, m.index - 20), m.index + 20).replace(/\n/g, ' ')}" shows with PRICES null`);
+  }
+  for (const u of requests) {
+    if (u.startsWith('data:') || u.startsWith('blob:')) continue;
+    const h = new URL(u).hostname;
+    if (h !== '127.0.0.1' && h !== 'localhost' && !ALLOWED_HOSTS.includes(h)) out.push(`disallowed host: ${u}`);
+  }
+  return out.concat(consoleErrors.filter(e => cdn || !/cdn\.jsdelivr\.net|ERR_FAILED/.test(e)).map(e => `console: ${e}`));
 }
 
 /** Step down the whole page, then step every horizontal scroller through its scrollLeft. */
@@ -2416,6 +2506,33 @@ const CHECKS = {
   stickybarrm: { viewports: ['390x844', '375x667'], reducedMotion: true, run: ctx => stickyBarRun(ctx, false) },
   // without the CDN there is no GSAP and no pins; the bar's show/hide logic lives in core.js
   stickybarnocdn: { viewports: ['390x844'], blockCdn: true, run: ctx => stickyBarRun(ctx, false, ['#services']) },
+  // C3: Box Count. The keyboard-only pass (chips, steppers, ZIP) gives the range, the lettered parts, the label, the raises line and the message.
+  boxcount: { viewports: ['390x844', '375x667', '1440x900'], run: ctx => boxCountRun(ctx) },
+  boxcountrm: { viewports: ['390x844', '1440x900'], reducedMotion: true, run: ctx => boxCountRun(ctx) },
+  // R4: with PRICES null there is no "$<digit>" anywhere (the static price lines hide, the result shows no figure)
+  boxcountnoprice: { viewports: ['390x844'], initScript: () => { window.EZ_OVERRIDES = { PRICES: null }; }, run: ctx => boxCountRun(ctx, { price: false }) },
+  boxcountnocdn: { viewports: ['390x844'], blockCdn: true, run: ctx => boxCountRun(ctx, { cdn: false }) },
+  // without JS: a short line with plain sms and tel links, and no builder
+  boxcountnojs: {
+    viewports: ['390x844'],
+    noJs: true,
+    run: async ({ page }) => {
+      const out = [];
+      const r = await page.evaluate(() => {
+        const sec = document.querySelector('#boxcount');
+        if (!sec) return null;
+        const vis = a => a.getClientRects().length > 0 && getComputedStyle(a).visibility !== 'hidden';
+        const app = sec.querySelector('.boxcount__app');
+        return { sms: Array.from(sec.querySelectorAll('a[href^="sms:"]')).filter(vis).length, tel: Array.from(sec.querySelectorAll('a[href^="tel:"]')).filter(vis).length,
+          app: !!app && app.getClientRects().length > 0 };
+      });
+      if (!r) return ['no #boxcount'];
+      if (!r.sms) out.push('no visible sms: link in #boxcount without JS');
+      if (!r.tel) out.push('no visible tel: link in #boxcount without JS');
+      if (r.app) out.push('the builder shows without JS');
+      return out;
+    },
+  },
   // C2: direct contact (a tel or sms link wherever a visitor decides), and never an email address
   contactlinks: {
     viewports: ['1440x900', '390x844'],

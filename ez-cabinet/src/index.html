@@ -271,6 +271,7 @@ html:not(.js) img[data-dup]{display:none}
    a figure that also holds a real photo (work cards: .bp twin + primary) stays */
 html:not(.js) figure:has(img[data-dup]:not(.bp)):not(:has(img:not([data-dup]):not(.bp))),
 html:not(.js) .frame:has(img[data-dup]:not(.bp)):not(:has(img:not([data-dup]):not(.bp))):not(figure .frame){display:none}
+[data-ez-prices][hidden]{display:none!important}  /* core.js hides every price when EZ.PRICES is null (R4) */
 .visually-hidden{position:absolute!important;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
 .skip{position:fixed;left:1rem;top:-5rem;z-index:400;background:var(--brass);color:var(--ink);padding:.8rem 1.1rem;font-weight:700;border-radius:999px;transition:transform .4s var(--ease-out)}
 .skip:focus{transform:translateY(6rem)}
@@ -802,6 +803,72 @@ figcaption{display:flex;justify-content:space-between;gap:1rem;margin-top:.85rem
 .landlords__lede{grid-column:7/span 5;font-size:clamp(1.05rem,1.35vw,1.35rem);line-height:1.45}
 .landlords__note{grid-column:7/span 5;font-size:.95rem;line-height:1.5;color:var(--fg-muted)}
 .landlords__note .u-link{display:block;margin-top:.5rem;color:var(--fg);font-weight:700}
+
+/* ---------- Box Count (the job builder, C3): drawing-set sheet, radios as pills, 44 px steppers ---------- */
+.boxcount{padding-block:clamp(4rem,8vw,8rem);background:var(--bg);color:var(--fg)}
+.boxcount__inner{row-gap:1.25rem;border-top:1px solid var(--line);padding-top:2rem}
+.boxcount__label{grid-column:1/-1}
+.boxcount__title{grid-column:1/span 7;font:900 clamp(2.4rem,6vw,6rem)/.9 var(--f-display);text-transform:uppercase;letter-spacing:-.005em}
+.boxcount__lede,.boxcount__nojs{grid-column:1/span 6;font-size:clamp(1.02rem,1.2vw,1.2rem);line-height:1.5}
+.boxcount__nojs a{font-weight:700}
+.boxcount__app{grid-column:1/-1;margin-top:clamp(1rem,3vw,2.5rem)}
+.boxcount [hidden]{display:none!important}
+.bc{display:grid;grid-template-columns:minmax(0,7fr) minmax(0,5fr);gap:clamp(1.5rem,4vw,4rem);align-items:start}
+.bc-form{min-width:0}
+.bc-group{border:0;border-top:1px solid var(--line);padding-top:.9rem;margin-top:1.4rem;min-width:0}
+.bc-group:first-child{margin-top:0;border-top:0;padding-top:0}
+.bc-group>legend{float:left;width:100%;margin-bottom:.7rem;padding:0}
+.bc-group>legend+*{clear:both}
+.bc-form>[data-panel]{margin-top:1.4rem}
+.bc-opts{display:flex;flex-wrap:wrap;gap:.5rem}
+.bc-opt{position:relative;display:inline-flex;min-height:44px}
+.bc-opt input{-webkit-appearance:none;appearance:none;position:absolute;inset:0;z-index:1;width:100%;height:100%;margin:0;border-radius:999px;background:transparent;cursor:pointer}
+.bc-opt input:focus-visible{border-radius:999px}
+.bc-opt span{display:inline-flex;align-items:center;padding:.55rem 1.05rem;border:1px solid var(--fg);border-radius:999px;font-size:.85rem;font-weight:700;letter-spacing:.04em;line-height:1.15;transition:background-color .35s var(--ease-out),color .35s var(--ease-out)}
+.bc-opt input:checked+span{background:var(--ink);color:var(--bone)}
+.bc-steps{display:grid;grid-template-columns:repeat(auto-fill,minmax(15rem,1fr));gap:0 2rem}
+.bc-step{display:flex;align-items:center;justify-content:space-between;gap:.75rem;padding:.25rem 0;border-bottom:1px solid var(--line)}
+.bc-step__name{font-size:.95rem;font-weight:700}
+.bc-step__ctl{display:flex;align-items:center;gap:.15rem}
+.bc-step button{display:grid;place-items:center;width:44px;height:44px;border:1px solid var(--fg);border-radius:50%;font-size:1.35rem;font-weight:700;line-height:1;transition:background-color .35s var(--ease-out),color .35s var(--ease-out)}
+.bc-step button:disabled{color:var(--fg-muted);border-color:var(--line);cursor:default}
+.bc-step button:not(:disabled):active{background:var(--ink);color:var(--bone)}
+.bc-step__n{min-width:2.4ch;text-align:center;font:700 1rem var(--f-mono)}
+.bc-field{display:flex;flex-direction:column;gap:.4rem;margin-top:.9rem}
+.bc-field:first-child{margin-top:0}
+.bc-field>label{font:500 .7rem/1.3 var(--f-mono);letter-spacing:.14em;text-transform:uppercase;color:var(--fg-muted)}
+.bc-input{width:100%;min-height:44px;padding:.6rem .8rem;border:1px solid var(--fg);border-radius:0;background:transparent;color:var(--fg);font:inherit;font-size:1rem}
+textarea.bc-input{min-height:6.5rem;resize:vertical;line-height:1.45}
+.bc-row{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 1.25rem}
+.bc-sub{margin-top:.85rem}
+.bc-sub:first-of-type{margin-top:0}
+.bc-sub>.label{display:block;margin-bottom:.5rem}
+.bc-zipnote{margin-top:.5rem;font-size:.9rem;font-weight:700;color:var(--brass-deep)}
+.bc-zipnote:empty{display:none}
+.bc-sheet{position:relative;min-width:0;padding:clamp(1.1rem,2vw,1.75rem);border:1px solid var(--fg);background-color:var(--bg);background-image:linear-gradient(rgba(13,12,10,.05) 1px,transparent 1px),linear-gradient(90deg,rgba(13,12,10,.05) 1px,transparent 1px);background-size:24px 24px}
+.bc-sheet::before{content:"";position:absolute;inset:5px;border:1px solid var(--line);pointer-events:none}
+.bc-sheet>*{position:relative}
+.bc-hint{font-size:.95rem;line-height:1.5;color:var(--fg-muted)}
+.bc-sheet__title{display:block;padding-bottom:.6rem;margin-bottom:.4rem;border-bottom:1px solid var(--fg)}
+.bc-parts{counter-reset:none}
+.bc-parts li{display:grid;grid-template-columns:2rem minmax(0,1fr);gap:.1rem .5rem;align-items:baseline;padding:.55rem 0;border-bottom:1px solid var(--line)}
+.bc-parts:empty{display:none}
+.bc-part__key{font:700 .8rem/1 var(--f-mono);letter-spacing:.06em}
+.bc-part__text{font-weight:700;overflow-wrap:anywhere}
+.bc-part__note{grid-column:2;font-size:.8rem;color:var(--fg-muted)}
+.bc-estimate{margin-top:1.1rem}
+.bc-tag{display:inline-block;padding:.35rem 1.15rem .35rem .65rem;background:var(--ink);color:var(--bone);font:500 .68rem/1 var(--f-mono);letter-spacing:.14em;text-transform:uppercase;clip-path:polygon(0 0,100% 0,calc(100% - .55rem) 50%,100% 100%,0 100%)}
+.bc-price{display:block;margin-top:.6rem;font:900 clamp(2.2rem,5.4vw,3.6rem)/.95 var(--f-display);letter-spacing:-.005em;overflow-wrap:anywhere}
+.bc-label{margin-top:.5rem;font-size:.9rem;font-weight:700}
+.bc-raises{margin-top:.5rem;font-size:.85rem;line-height:1.5;color:var(--fg-muted)}
+.bc-msg{margin-top:1.4rem}
+.bc-msg .bc-input{font-size:.9rem;font-family:var(--f-mono);min-height:11rem;background:rgba(238,231,219,.6)}
+.bc-msg__note{margin-top:.4rem;font-size:.8rem;color:var(--fg-muted)}
+@media (max-width:899px){
+  .boxcount__title,.boxcount__lede,.boxcount__nojs{grid-column:1/-1}
+  .bc{grid-template-columns:minmax(0,1fr)}
+}
+@media (prefers-reduced-motion:reduce){.bc-opt span,.bc-step button{transition:none}}
 .review__job{margin-top:1.25rem;font:500 .68rem/1.4 var(--f-mono);letter-spacing:.12em;text-transform:uppercase;color:var(--fg-muted)}
 .reviews__feature .review__job{grid-column:2/span 10;margin-top:1.75rem}
 .reviews__feature blockquote{font-size:clamp(1.5rem,2.9vw,3.3rem);line-height:1.12}
@@ -1571,6 +1638,17 @@ figcaption{display:flex;justify-content:space-between;gap:1rem;margin-top:.85rem
       <h2 class="landlords__title" id="landlords-title">Landlords &amp; property managers</h2>
       <p class="landlords__lede">Turnovers, multiple units, residential or commercial: I build, hang and assemble it, and you get an invoice.</p>
       <p class="landlords__note">Discounts may be available for multiple items or larger jobs. <a class="u-link" href="sms:+17078497077">Text me about your units</a></p>
+    </div>
+  </section>
+
+  <!-- ============================== BOX COUNT ============================== -->
+  <section class="boxcount section" id="boxcount" data-theme="bone" aria-labelledby="boxcount-title">
+    <div class="boxcount__inner grid">
+      <p class="label boxcount__label">Box Count</p>
+      <h2 class="boxcount__title" id="boxcount-title">Count your boxes</h2>
+      <p class="boxcount__lede">Pick the job, count what you have and add your ZIP. You get a parts list and a message that is ready to send.</p>
+      <p class="boxcount__nojs">Tell me what you need: <a class="u-link" href="sms:+17078497077" data-ez-sms>text me</a> or <a class="u-link" href="tel:+17078497077" data-ez-tel>call (707) 849-7077</a>.</p>
+      <div class="boxcount__app" id="boxcount-app" hidden></div>
     </div>
   </section>
 
