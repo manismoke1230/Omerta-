@@ -2883,17 +2883,17 @@ const CHECKS = {
       await sleep(1500);
       want(await read(), /^left over: 4$/i, 'back at the top');
       // the overlaps: the tag clears every button, heading and paragraph wherever the page stops
-      const stops = [['top', () => scrollTo(0, 0)], ['#services', () => document.querySelector('#services').scrollIntoView()], ['#boxcount', () => document.querySelector('#boxcount').scrollIntoView()], ['#reviews', () => document.querySelector('#reviews').scrollIntoView()], ['#faq', () => document.querySelector('#faq').scrollIntoView()], ['#contact', () => document.querySelector('#contact').scrollIntoView()]];
+      const stops = [['top', () => scrollTo(0, 0)], ['#services', () => document.querySelector('#services').scrollIntoView()], ['the marquee', () => scrollTo(0, scrollY + document.querySelector('.marquee').getBoundingClientRect().top - innerHeight * 0.3)], ['the marquee, lower', () => scrollTo(0, scrollY + document.querySelector('.marquee').getBoundingClientRect().top - innerHeight * 0.6)], ['#boxcount', () => document.querySelector('#boxcount').scrollIntoView()], ['#reviews', () => document.querySelector('#reviews').scrollIntoView()], ['#faq', () => document.querySelector('#faq').scrollIntoView()], ['#contact', () => document.querySelector('#contact').scrollIntoView()]];
       for (const [name, fn] of stops) {
         await page.evaluate(fn);
         await sleep(1100);
-        const hits = (await overlaps(page, ['.screws', '.btn', 'h1', 'h2', 'h3', 'h4', 'p'])).filter(m => m.includes('.screws'));
+        const hits = (await overlaps(page, ['.screws', '.btn', 'h1', 'h2', 'h3', 'h4', 'p', '.marquee__item'])).filter(m => m.includes('.screws'));
         hits.forEach(m => out.push(`at ${name}: ${m}`));
       }
       for (const [sel, p, name] of [['.process', 0.5, 'the Process pin'], ['.work', 0.5, 'the Work track']]) {
         if (viewport.mobile && sel === '.work') continue;
         await scrollPin(page, sel, p);
-        (await overlaps(page, ['.screws', '.btn', 'h1', 'h2', 'h3', 'h4', 'p'])).filter(m => m.includes('.screws')).forEach(m => out.push(`in ${name}: ${m}`));
+        (await overlaps(page, ['.screws', '.btn', 'h1', 'h2', 'h3', 'h4', 'p', '.marquee__item'])).filter(m => m.includes('.screws')).forEach(m => out.push(`in ${name}: ${m}`));
         if (!viewport.mobile && sel === '.work') {
           const hit = await page.evaluate(() => {
             const el = document.querySelector('.screws'), cs = getComputedStyle(el);
@@ -2940,6 +2940,28 @@ const CHECKS = {
         await sleep(1000);
         s = await read();
         if (s && s.shown) out.push('.screws is shown while the menu is open');
+      }
+      return out;
+    },
+  },
+  // D2: the tag is hidden while the menu (phones) or the Box Count sheet is open, opened the real way
+  screwsopen: {
+    viewports: ['1440x900', '390x844'],
+    run: async ({ page, viewport }) => {
+      const out = [];
+      await sleep(1200);
+      const shown = () => page.evaluate(() => { const t = document.querySelector('.screws'), cs = getComputedStyle(t); return cs.display !== 'none' && cs.visibility !== 'hidden' && parseFloat(cs.opacity) > 0.05; });
+      if (!await shown()) out.push('the tag is not shown before the sheet opens');
+      await page.evaluate(() => window.EZ.openBox());
+      await sleep(1200);
+      if (!await page.evaluate(() => document.querySelector('#boxsheet').open)) out.push('EZ.openBox() did not open the sheet');
+      else if (await shown()) out.push('the tag is shown while the Box Count sheet is open');
+      await page.evaluate(() => document.querySelector('#boxsheet').close());
+      await sleep(800);
+      if (viewport.mobile) {
+        await page.click('.menu-btn');
+        await sleep(1000);
+        if (await shown()) out.push('the tag is shown while the menu is open');
       }
       return out;
     },

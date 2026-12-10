@@ -397,7 +397,7 @@ html:not(.js) .header{position:absolute}
 @keyframes screw-tick{from{opacity:.2;transform:translateY(-.5em)}to{opacity:1;transform:none}}
 @media (prefers-reduced-motion:reduce){.screws__n.is-tick{animation:none}.screws{transition:none}}
 .menu-open .screws,.sheet-open .screws{visibility:hidden;opacity:0;transition-delay:0s}
-.work-pin .screws{visibility:hidden;opacity:0;transition-delay:0s}
+.work-pin .screws,.screws-away .screws{visibility:hidden;opacity:0;transition-delay:0s}
 @media (max-height:499px){.screws-on .screws{display:none}}
 @media (max-width:899px){
   /* phones: in the header, tucked under the brand row */
@@ -2306,6 +2306,7 @@ textarea.bc-input{min-height:6.5rem;resize:vertical;line-height:1.45}
     if (!tag) return;
     const pre = $('.screws__pre', tag), num = $('.screws__n', tag), post = $('.screws__post', tag);
     const stops = ['#services', '#process', '#work', '#reviews'].map(q => $(q)).filter(Boolean);
+    const band = $('.marquee'), hero = $('.hero');
     let taken = 0, bagged = false, shown = -1;
     const render = () => {
       const left = SCREW_TOTAL - taken, key = bagged ? -1 : left;
@@ -2317,6 +2318,12 @@ textarea.bc-input{min-height:6.5rem;resize:vertical;line-height:1.45}
     };
     screwsSync = () => {
       const mid = innerHeight / 2, asm = $('#assembly');
+      if (band) { // the full-bleed marquee runs under the margin: the tag steps aside while the band is level with it
+        const b = band.getBoundingClientRect(), t = tag.getBoundingClientRect();
+        let away = b.top < t.bottom && b.bottom > t.top;
+        if (!away && hero && matchMedia('(max-width:899px)').matches) away = scrollY > 4 && hero.getBoundingClientRect().bottom > t.top; // phones: the hero title slides under the header
+        html.classList.toggle('screws-away', away);
+      }
       let f = 0;
       if (asmTl) for (let i = 0; i < SCREW_FLIGHTS; i++) if (asmTl.time() >= (asmTl.labels['land' + i] ?? Infinity) - 1e-6) f++;
       if (asm && asm.getBoundingClientRect().bottom <= mid) f = SCREW_FLIGHTS;
