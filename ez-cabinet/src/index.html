@@ -407,14 +407,20 @@ html:not(.js) .header{position:absolute}
 .menu__foot .btn{min-height:3.5rem;justify-content:center}
 .menu__foot{display:flex;align-items:center;justify-content:space-between;gap:1rem;margin-top:2rem;font-size:.75rem;font-weight:700;letter-spacing:.14em;text-transform:uppercase}
 
-/* 900-1099 px: the nav, the number and the quote button must all clear each other */
-@media (min-width:900px) and (max-width:1099px){
+/* 900-1279 px: the nav, the number and the quote button must all clear each other */
+@media (min-width:900px) and (max-width:1279px){
   .brand{grid-column:1/span 3}
   .nav{grid-column:4/span 5;gap:.85rem;letter-spacing:.06em;font-size:.7rem}
   .header__act{gap:.8rem}
   .header__tel{font-size:.66rem;letter-spacing:.02em}
   .header__cta{padding:.8rem .95rem;gap:.5rem}
   .brand__name{letter-spacing:.08em}
+}
+/* 900-999 px: the wordmark text is decorative (aria-hidden); the EZ mark alone keeps the nav, number and button clear, even on fallback fonts */
+@media (min-width:900px) and (max-width:999px){
+  .brand{grid-column:1/span 2}
+  .brand__name{display:none}
+  .nav{grid-column:3/span 6}
 }
 
 /* ---------- Hero ---------- */

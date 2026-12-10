@@ -2165,7 +2165,7 @@ const CHECKS = {
       if (!viewport.mobile) {
         // the longer nav must still fit on one line beside the brand and the CTA down to the 900 px breakpoint,
         // with a clear gap before the quote button
-        for (const [w, h] of [[900, 700], [960, 700], [1024, 768]]) {
+        for (const [w, h] of [[900, 700], [960, 700], [1000, 768], [1024, 768], [1100, 768], [1150, 768], [1200, 800], [1280, 800]]) {
           const at = `header @${w}x${h}`;
           await page.setViewportSize({ width: w, height: h });
           await page.evaluate(() => window.scrollTo(0, 0));
