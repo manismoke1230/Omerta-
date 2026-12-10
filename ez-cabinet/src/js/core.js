@@ -123,6 +123,25 @@
     return !m ? 'invalid' : EZ.FRANKLIN_ZIPS.indexOf(m[1]) >= 0 ? 'in' : 'out';
   };
 
+  // "<Weekday> 4:00 pm in Reynoldsburg. I’m on the tools till 10 pm." in HOURS.tz while open (open <= local time < close),
+  // else "11:30 pm in Reynoldsburg. Back on at 8 am." Empty when HOURS is null (D3).
+  EZ.toolsLine = function (date) {
+    var H = EZ.HOURS;
+    if (!H) return '';
+    var p = {};
+    new Intl.DateTimeFormat('en-US', { timeZone: H.tz, weekday: 'long', hour: 'numeric', minute: '2-digit', hourCycle: 'h23' })
+      .formatToParts(date || new Date()).forEach(function (x) { p[x.type] = x.value; });
+    var clock = function (h, m) { return (h % 12 || 12) + (m ? ':' + (m < 10 ? '0' : '') + m : '') + (h < 12 ? ' am' : ' pm'); };
+    var hm = function (t) { var a = t.split(':'); return [+a[0], +a[1]]; };
+    var o = hm(H.open), c = hm(H.close), h = +p.hour % 24, m = +p.minute, t = h * 60 + m;
+    var day = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'].indexOf(p.weekday);
+    var now = (h % 12 || 12) + ':' + p.minute + (h < 12 ? ' am' : ' pm');
+    if (t >= o[0] * 60 + o[1] && t < c[0] * 60 + c[1] && H.days.indexOf(day) >= 0) {
+      return p.weekday + ' ' + now + ' in Reynoldsburg. I\u2019m on the tools till ' + clock(c[0], c[1]) + '.';
+    }
+    return now + ' in Reynoldsburg. Back on at ' + clock(o[0], o[1]) + '.';
+  };
+
   // Opens Box Count as a sheet with that service chosen (C3). core.js replaces this once the page can show the sheet.
   EZ.openBox = function () {};
 
@@ -565,7 +584,24 @@
       if (EZ.PRICES) return;
       Array.prototype.forEach.call(document.querySelectorAll('[data-ez-prices]'), function (el) { el.hidden = true; });
     };
-    var start = function () { hidePrices(); boxCount(); sheet(); didnt(); stickyBar(); };
+    // every .tools-line says the time in Reynoldsburg: once a minute (on the minute), and when the tab comes back
+    var renderTools = function () {
+      Array.prototype.forEach.call(document.querySelectorAll('.tools-line'), function (el) {
+        var text = EZ.toolsLine(new Date());
+        el.hidden = !text;
+        if (!text && el.parentNode && el.parentNode.nodeName === 'DD') el.parentNode.parentNode.hidden = true;   // the Hours row
+        else if (text && el.textContent !== text) el.textContent = text;
+      });
+    };
+    EZ.renderTools = renderTools;
+    var tools = function () {
+      renderTools();
+      if (!EZ.HOURS) return;
+      var tick = function () { renderTools(); setTimeout(tick, 60000 - Date.now() % 60000 + 50); };
+      setTimeout(tick, 60000 - Date.now() % 60000 + 50);
+      document.addEventListener('visibilitychange', function () { if (!document.hidden) renderTools(); });
+    };
+    var start = function () { hidePrices(); boxCount(); sheet(); didnt(); stickyBar(); tools(); };
     if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start); else start();
   }
 

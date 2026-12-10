@@ -2770,6 +2770,56 @@ const CHECKS = {
       return r.b <= r.h + 0.5 ? [] : [`hero foot at ${Math.round(r.b)} > ${r.h}`];
     },
   },
+  // D3, V13: the hero line and the Hours row say the time in Reynoldsburg whatever the browser's zone is
+  ontools: {
+    viewports: ['390x844', '1440x900'],
+    timezoneId: 'America/Los_Angeles',
+    clockTime: '2026-12-06T21:00:00Z',
+    run: async ctx => {
+      const out = [];
+      const want = "Sunday 4:00 pm in Reynoldsburg. I'm on the tools till 10 pm.";
+      // the hero fades in with the intro: wait for it to land (a timeout is reported below as opacity)
+      await ctx.page.waitForFunction(() => { const e = document.querySelector('.hero__foot .tools-line'); return e && getComputedStyle(e).opacity > 0.99; }, null, { timeout: 12000 }).catch(() => {});
+      await sleep(1300);   // and for its 24px rise to settle
+      const r = await ctx.page.evaluate(() => {
+        const box = el => { const b = el.getBoundingClientRect(); return { l: b.left, r: b.right, t: b.top, b: b.bottom, h: b.height, vw: innerWidth, sw: el.scrollWidth, cw: el.clientWidth, lh: parseFloat(getComputedStyle(el).lineHeight) || 0 }; };
+        const lines = [...document.querySelectorAll('.tools-line')].map(el => ({ text: el.textContent.replace(/’/g, "'"), inHero: !!el.closest('.hero__foot'), live: !!el.closest('[aria-live]') || el.hasAttribute('aria-live'), hidden: el.hidden, box: box(el), op: getComputedStyle(el).opacity, disp: getComputedStyle(el).display }));
+        const foot = document.querySelector('.hero__foot').getBoundingClientRect();
+        return { lines, foot: { l: foot.left, r: foot.right, b: foot.bottom }, ih: innerHeight, free: /free today/i.test(document.body.textContent + document.body.innerText), cue: !!document.querySelector('.scroll-cue') };
+      });
+      if (r.lines.length !== 2) out.push(`expected a tools line in the hero and in the Hours row, found ${r.lines.length}`);
+      for (const l of r.lines) {
+        const where = l.inHero ? 'hero' : 'Hours row';
+        if (l.text !== want) out.push(`${where} line is "${l.text}", expected "${want}"`);
+        if (l.live) out.push(`${where} line is an aria-live region`);
+        if (l.hidden || l.disp === 'none') out.push(`${where} line is not displayed`);
+      }
+      const hero = r.lines.find(l => l.inHero);
+      if (hero) {
+        if (+hero.op < 0.99) out.push(`hero line opacity ${hero.op} after the intro`);
+        if (hero.box.l < r.foot.l - 0.5 || hero.box.r > r.foot.r + 0.5) out.push(`hero line spills out of the hero foot (${Math.round(hero.box.l)}-${Math.round(hero.box.r)} vs ${Math.round(r.foot.l)}-${Math.round(r.foot.r)})`);
+        if (hero.box.sw > hero.box.cw + 1) out.push('hero line overflows its own box');
+        if (hero.box.b > r.ih + 0.5) out.push(`hero line bottom ${Math.round(hero.box.b)} below the fold ${r.ih}`);
+        if (hero.box.lh && hero.box.h > hero.box.lh * 2.5) out.push(`hero line wraps to more than two lines (${Math.round(hero.box.h)}px)`);
+      }
+      if (r.free) out.push('"free today" appears on the page');
+      if (r.cue) out.push('the Scroll cue is still in the page');
+      return out;
+    },
+  },
+  // D3: with HOURS null every tools line is hidden, with no placeholder and no orphaned "Hours" label
+  ontoolsnull: {
+    viewports: ['390x844'],
+    initScript: () => { window.EZ_OVERRIDES = { HOURS: null }; },
+    run: async ctx => {
+      const r = await ctx.page.evaluate(() => [...document.querySelectorAll('.tools-line')].map(el => ({ shown: !!el.offsetParent || el.getClientRects().length > 0, row: el.closest('.cta__info > div') ? el.closest('.cta__info > div').getClientRects().length > 0 : null })));
+      const out = [];
+      if (r.length !== 2) out.push(`expected 2 tools lines, found ${r.length}`);
+      if (r.some(l => l.shown)) out.push('a tools line is visible with HOURS null');
+      if (r.some(l => l.row)) out.push('the Hours row is still visible with HOURS null');
+      return out;
+    },
+  },
   // C2: the sticky phone bar (phones only). Visible = opacity >= 0.99, pointer-events auto, inside the viewport.
   stickybar: { viewports: ['390x844', '375x667'], run: ctx => stickyBarRun(ctx, true) },
   stickybarrm: { viewports: ['390x844', '375x667'], reducedMotion: true, run: ctx => stickyBarRun(ctx, false) },
@@ -3143,8 +3193,11 @@ async function runCheck(browser, base, target, name, check, vpName) {
     hasTouch: !!vp.hasTouch,
     reducedMotion: check.reducedMotion ? 'reduce' : 'no-preference',
     javaScriptEnabled: !check.noJs,
+    ...(check.timezoneId ? { timezoneId: check.timezoneId } : {}),
   });
   const page = await context.newPage();
+  // Date starts at this instant and keeps running (setFixedTime freezes GSAP's ticker, so the intro never plays)
+  if (check.clockTime) await page.clock.install({ time: new Date(check.clockTime) });
   const requests = [], consoleErrors = [], consoleWarnings = [];
   page.on('request', r => requests.push(r.url()));
   page.on('console', m => { if (m.type() === 'error') consoleErrors.push(m.text()); });

@@ -31,3 +31,26 @@ test('worked examples: item lines', () => {
 });
 test('notes keep their lines', () => assert.match(EZ.message({ service: 'Repair', items: [{ label: 'drawer', count: 1 }], notes: 'Gate code: 4#2 & leave by the shed?\nThanks 🙂' }),
   /\nNotes: Gate code: 4#2 & leave by the shed\?\nThanks 🙂\nI'll attach photos/));
+const at = iso => EZ.toolsLine(new Date(iso)).replace(/’/g, "'");
+test('tools line: Sunday 16:00 ET', () => assert.equal(at('2026-12-06T21:00:00Z'), "Sunday 4:00 pm in Reynoldsburg. I'm on the tools till 10 pm."));
+test('tools line: 23:30 ET', () => assert.equal(at('2026-12-07T04:30:00Z'), '11:30 pm in Reynoldsburg. Back on at 8 am.'));
+test('tools line: 07:59 ET', () => assert.equal(at('2026-12-07T12:59:00Z'), '7:59 am in Reynoldsburg. Back on at 8 am.'));
+test('tools line: 08:00 ET', () => assert.match(at('2026-12-07T13:00:00Z'), /^Monday 8:00 am in Reynoldsburg\. I'm on the tools/));
+test('tools line: daylight saving', () => assert.match(at('2027-03-14T12:30:00Z'), /^Sunday 8:30 am in Reynoldsburg/));
+test('tools line: 21:59 is in hours, 22:00 is not', () => {
+  assert.equal(at('2026-12-08T02:59:00Z'), "Monday 9:59 pm in Reynoldsburg. I'm on the tools till 10 pm.");
+  assert.equal(at('2026-12-08T03:00:00Z'), '10:00 pm in Reynoldsburg. Back on at 8 am.');
+});
+test('tools line: 12:05 am and 12:00 pm', () => {
+  assert.equal(at('2026-12-07T05:05:00Z'), '12:05 am in Reynoldsburg. Back on at 8 am.');
+  assert.equal(at('2026-12-07T17:00:00Z'), "Monday 12:00 pm in Reynoldsburg. I'm on the tools till 10 pm.");
+});
+test('tools line: hours come from EZ.HOURS, none means no line', () => {
+  const was = EZ.HOURS;
+  EZ.HOURS = { tz: 'America/New_York', open: '09:30', close: '18:00', days: [0, 1, 2, 3, 4, 5, 6] };
+  assert.equal(at('2026-12-07T13:00:00Z'), '8:00 am in Reynoldsburg. Back on at 9:30 am.');
+  assert.equal(at('2026-12-07T15:00:00Z'), "Monday 10:00 am in Reynoldsburg. I'm on the tools till 6 pm.");
+  EZ.HOURS = null;
+  assert.equal(EZ.toolsLine(new Date()), '');
+  EZ.HOURS = was;
+});
