@@ -385,6 +385,8 @@ html:not(.js) .header{position:absolute}
 .brand{grid-column:1/span 4;display:flex;align-items:center;gap:.8rem;justify-self:start}
 .brand__mark{display:grid;place-items:center;width:2.75rem;height:2.75rem;border-radius:50%;box-shadow:inset 0 0 0 1.5px currentColor;font:900 1.35rem/1 var(--f-display);letter-spacing:-.02em;transition:background-color .5s var(--ease-out),color .5s var(--ease-out)}
 .brand:hover .brand__mark,.brand:focus-visible .brand__mark{background:var(--brass);color:var(--ink);box-shadow:none}
+.level{flex:none;width:3.5rem;height:1rem;overflow:visible;color:var(--brass)}
+.ohio-tag{display:inline-block;padding:.35rem 1.15rem .35rem .65rem;background:var(--brass);color:var(--ink);font:500 .68rem/1 var(--f-mono);letter-spacing:.14em;text-transform:uppercase;clip-path:polygon(0 0,100% 0,88% 50%,100% 100%,0 100%)}
 .brand__name{font-size:.68rem;line-height:1.2;font-weight:700;letter-spacing:.14em;text-transform:uppercase}
 .nav{grid-column:5/span 4;display:flex;justify-content:center;gap:clamp(1.1rem,2.2vw,2.5rem);font-size:.74rem;font-weight:500;letter-spacing:.14em;text-transform:uppercase}
 .header__act{grid-column:9/span 4;justify-self:end;display:flex;align-items:center;gap:clamp(1rem,1.8vw,1.75rem)}
@@ -462,10 +464,6 @@ html:not(.js) .header{position:absolute}
 .scroll-cue__line::after{content:"";position:absolute;inset:0;background:var(--brass);transform-origin:top;animation:cue 2.2s var(--ease-in-out) infinite}
 @keyframes cue{0%{transform:scaleY(0);transform-origin:top}45%{transform:scaleY(1);transform-origin:top}55%{transform:scaleY(1);transform-origin:bottom}100%{transform:scaleY(0);transform-origin:bottom}}
 
-.badge{grid-column:10/span 2;grid-row:2;align-self:start;justify-self:center;position:relative;width:clamp(6.5rem,10vw,10rem);aspect-ratio:1;margin-top:2vh;color:var(--bone)}
-.badge svg{width:100%;height:100%;overflow:visible}
-.badge text{font:700 13.5px var(--f-body);letter-spacing:.16em;fill:currentColor;text-transform:uppercase}
-.badge__core{position:absolute;inset:0;display:grid;place-items:center;font:900 clamp(1.6rem,2.6vw,2.6rem)/1 var(--f-display);color:var(--brass)}
 
 /* ---------- Velocity marquee ---------- */
 .marquee{position:relative;padding-block:clamp(3.5rem,7vw,7rem) clamp(5rem,10vw,10rem);overflow:hidden;background:var(--ink)}
@@ -496,7 +494,7 @@ html:not(.js) .header{position:absolute}
 main{counter-reset:fig}
 /* drawing-set captions: FIG. 01 · Title, numbered by counter */
 .fig{counter-increment:fig;display:grid;grid-template-columns:auto 1fr;column-gap:1rem;row-gap:.25rem;align-items:baseline;margin-top:.85rem;font:500 .68rem/1.4 var(--f-mono);letter-spacing:.14em;text-transform:uppercase;color:var(--fg-muted)}
-.fig__no{grid-row:1/span 2;color:var(--fg)}
+.fig__no{grid-row:1/span 2;padding:.25rem 1.1rem .25rem .5rem;background:var(--fg);color:var(--bg);clip-path:polygon(0 0,100% 0,88% 50%,100% 100%,0 100%)}
 .fig__no::before{content:"FIG. " counter(fig,decimal-leading-zero)}
 .fig__title{color:var(--fg)}
 .fig__meta{grid-column:2}
@@ -679,7 +677,7 @@ figcaption{display:flex;justify-content:space-between;gap:1rem;margin-top:.85rem
 .work-card__frame{aspect-ratio:4/5}
 .work-card__frame img{position:absolute;top:0;left:-10%;width:120%;height:100%;object-fit:cover}
 .work-card__cap{margin-top:1rem;overflow:hidden}
-.work-card__cap .fig__no{color:var(--brass);align-self:start}
+.work-card__cap .fig__no{background:var(--brass);color:var(--ink);align-self:start}
 .work-card__cap .work-card__title{font:900 clamp(1.6rem,2.3vw,2.6rem)/.95 var(--f-display);text-transform:uppercase;letter-spacing:-.005em}
 .work-card__cap .work-card__meta{color:var(--fg-muted)}
 .work__outro{flex:0 0 80vw;scroll-snap-align:center;display:flex;flex-direction:column;justify-content:center;align-items:flex-start;gap:2rem}
@@ -862,7 +860,7 @@ textarea.bc-input{min-height:6.5rem;resize:vertical;line-height:1.45}
 .bc-part__text{font-weight:700;overflow-wrap:anywhere}
 .bc-part__note{grid-column:2;font-size:.8rem;color:var(--fg-muted)}
 .bc-estimate{margin-top:1.1rem}
-.bc-tag{display:inline-block;padding:.35rem 1.15rem .35rem .65rem;background:var(--ink);color:var(--bone);font:500 .68rem/1 var(--f-mono);letter-spacing:.14em;text-transform:uppercase;clip-path:polygon(0 0,100% 0,calc(100% - .55rem) 50%,100% 100%,0 100%)}
+.bc-tag{display:inline-block;padding:.35rem 1.15rem .35rem .65rem;background:var(--ink);color:var(--bone);font:500 .68rem/1 var(--f-mono);letter-spacing:.14em;text-transform:uppercase;clip-path:polygon(0 0,100% 0,88% 50%,100% 100%,0 100%)}
 .bc-price{display:block;margin-top:.6rem;font:900 clamp(2.2rem,5.4vw,3.6rem)/.95 var(--f-display);letter-spacing:-.005em;overflow-wrap:anywhere}
 .bc-label{margin-top:.5rem;font-size:.9rem;font-weight:700}
 .bc-raises{margin-top:.5rem;font-size:.85rem;line-height:1.5;color:var(--fg-muted)}
@@ -926,6 +924,7 @@ textarea.bc-input{min-height:6.5rem;resize:vertical;line-height:1.45}
 .footer__col:nth-child(3){grid-column:7/span 3}
 .footer__col:nth-child(4){grid-column:10/span 3;align-items:flex-end;justify-content:flex-end}
 .footer__col a{align-self:flex-start}
+.footer__col .ohio-tag{align-self:flex-end}
 .footer a.u-link::before{content:"";position:absolute;inset:-.67rem -.8rem}/* a 44px hit area; the column gap below keeps neighbours' areas edge to edge *//* ::after draws the underline */
 .footer__totop{display:inline-flex;align-items:center;min-height:2.75rem;gap:.7rem;font-size:.74rem;font-weight:700;letter-spacing:.14em;text-transform:uppercase}
 .footer__totop .arrow{width:1rem;height:1rem;transform:rotate(-90deg);transition:transform .7s var(--ease-out)}
@@ -968,7 +967,6 @@ textarea.bc-input{min-height:6.5rem;resize:vertical;line-height:1.45}
   .hero__foot > *:nth-child(3){grid-column:4/span 3;justify-self:end}
   .hero__foot > *:nth-child(4){display:none}
   .hero__foot > *:nth-child(5){display:none}
-  .badge{grid-column:5/span 2;grid-row:1;align-self:start;justify-self:end;margin-top:0;width:5.25rem}
 
   .intro__label{grid-column:1/-1;margin-bottom:1.5rem;padding-top:0}
   .intro__statement{grid-column:1/-1}
@@ -1105,6 +1103,7 @@ textarea.bc-input{min-height:6.5rem;resize:vertical;line-height:1.45}
   <a class="brand" href="#top" aria-label="EZ Cabinet Assembly and Installation, back to top">
     <span class="brand__mark" aria-hidden="true">EZ</span>
     <span class="brand__name" aria-hidden="true">Cabinet Assembly<br>&amp; Installation</span>
+    <svg class="level" viewBox="0 0 56 16" aria-hidden="true" focusable="false"><rect x=".75" y=".75" width="54.5" height="14.5" rx="7.25" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M21 3.5v9M35 3.5v9" stroke="currentColor" stroke-width="1" opacity=".6"/><ellipse class="level__bubble" cx="28" cy="8" rx="5" ry="3.2" fill="var(--brass)"/></svg>
   </a>
   <nav class="nav" aria-label="Primary">
     <a class="u-link" href="#assembly">Assembly</a>
@@ -1164,14 +1163,6 @@ textarea.bc-input{min-height:6.5rem;resize:vertical;line-height:1.45}
         <span class="hero__line hero__line--2" aria-hidden="true"><span class="hero__line-inner">it look</span></span>
         <span class="hero__line hero__line--3" aria-hidden="true"><span class="hero__line-inner">EZ.</span></span>
       </h1>
-
-      <div class="badge" aria-hidden="true">
-        <svg viewBox="0 0 200 200">
-          <defs><path id="badge-circle" d="M100,100 m-80,0 a80,80 0 1,1 160,0 a80,80 0 1,1 -160,0"/></defs>
-          <text><textPath href="#badge-circle" textLength="500" lengthAdjust="spacing">Precision · Quality · Craftsmanship ·</textPath></text>
-        </svg>
-        <span class="badge__core">EZ</span>
-      </div>
 
       <div class="hero__aside">
         <p data-hero-fade>Cabinets hung dead level. Furniture built square. Flat-pack turned into the piece in the photo, usually in a single visit.</p>
@@ -2008,6 +1999,7 @@ textarea.bc-input{min-height:6.5rem;resize:vertical;line-height:1.45}
       </div>
       <div class="footer__col">
         <a class="footer__totop" href="#top" data-scroll-top>Back to top<svg class="arrow" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h16M14 6l6 6-6 6" fill="none" stroke="currentColor" stroke-width="1.8"/></svg></a>
+        <span class="ohio-tag">Built in Ohio</span>
       </div>
     </div>
     <p class="footer__mark" aria-hidden="true">EZ Cabinet<span class="b">.</span></p>
@@ -3136,7 +3128,6 @@ textarea.bc-input{min-height:6.5rem;resize:vertical;line-height:1.45}
     gsap.set(['.hero__img', '.hero__bp'], { scale: 1.5 });
     gsap.set('.hero__img', { clipPath: 'inset(0% 0% 100% 0%)' }); // photo wipes in over the blueprint
     gsap.set('.hero__media', { '--ov': 0.2 }); // gradient eased back while the drawing is the picture
-    gsap.set('.badge', { scale: 0, rotation: -120 });
     gsap.set('.header', { autoAlpha: 0 });
   }
 
@@ -3156,7 +3147,6 @@ textarea.bc-input{min-height:6.5rem;resize:vertical;line-height:1.45}
       .to(heroSplit.chars, { yPercent: 0, duration: 1.45, stagger: 0.04 }, 0.55)
       .to('[data-hero-fade]', { autoAlpha: 1, y: 0, duration: 1.2, stagger: 0.07 }, 1.05)
       .to('.header', { autoAlpha: 1, duration: 1 }, 1.1)
-      .to('.badge', { scale: 1, rotation: 0, duration: 1.8 }, 1.15)
       .then();
   }
 
@@ -3843,7 +3833,7 @@ textarea.bc-input{min-height:6.5rem;resize:vertical;line-height:1.45}
   }
 
   /* =================================================== PER-FRAME SYSTEMS */
-  // Velocity marquee + badge spin + header theme,
+  // Velocity marquee + dead-level bubble + header theme,
   // all driven from one ticker that reads real DOM positions (pins included).
   function frameSystems() {
     const header = $('.header');
@@ -3860,10 +3850,16 @@ textarea.bc-input{min-height:6.5rem;resize:vertical;line-height:1.45}
       ScrollTrigger.create({ trigger: band, start: 'top bottom', end: 'bottom top', onToggle: s => { m.visible = s.isActive; } });
       return m;
     });
-    const badgeSvg = $('.badge svg');
-    const setBadge = badgeSvg && !reduce ? gsap.quickSetter(badgeSvg, 'rotation', 'deg') : null;
+    // the dead-level bubble drifts with the smoothed scroll velocity and settles centre; a hovered quote button holds it there
+    const bubble = reduce ? null : $('.level__bubble');
+    let bx = 0, holdLevel = false;
+    if (bubble) {
+      const hold = on => e => { if (e.target.closest && e.target.closest('[data-box]')) holdLevel = on; };
+      document.addEventListener('pointerover', hold(true));
+      document.addEventListener('pointerout', hold(false));
+    }
 
-    let dirty = true, lastY = getScroll(), vel = 0, rot = 0;
+    let dirty = true, lastY = getScroll(), vel = 0;
     ScrollTrigger.addEventListener('refresh', () => { dirty = true; bands.forEach(m => { m.w = m.group.offsetWidth; }); });
     addEventListener('resize', () => { dirty = true; });
 
@@ -3886,7 +3882,12 @@ textarea.bc-input{min-height:6.5rem;resize:vertical;line-height:1.45}
         m.setX(m.x);
         m.skew(gsap.utils.clamp(-16, 16, -vel * 0.4));
       }
-      if (setBadge) { rot += (0.2 + Math.min(Math.abs(vel) * 0.35, 18)) * (dir || 1) * f; setBadge(rot); }
+      if (bubble && (bx !== 0 || vel)) {
+        const goal = holdLevel ? 0 : gsap.utils.clamp(-14, 14, vel * 0.5);
+        bx += (goal - bx) * Math.min(0.25 * f, 1);
+        if (Math.abs(bx) < 0.02 && Math.abs(goal) < 0.02) bx = 0;
+        bubble.style.transform = bx ? `translateX(${bx.toFixed(2)}px)` : '';
+      }
 
       if (!moved && !dirty) return;
       dirty = false;
@@ -4200,7 +4201,7 @@ textarea.bc-input{min-height:6.5rem;resize:vertical;line-height:1.45}
     } catch (err) {
       console.error(err);
       html.classList.remove('js', 'motion-ok');
-      gsap.set(['.header', '[data-hero-fade]', '.hero__reveal', '.hero__img', '.hero__bp', '.hero__media', '.badge', '.has-bp img'], { clearProps: 'all' });
+      gsap.set(['.header', '[data-hero-fade]', '.hero__reveal', '.hero__img', '.hero__bp', '.hero__media', '.has-bp img'], { clearProps: 'all' });
       if (heroSplit) heroSplit.revert();
       finish();
       return;

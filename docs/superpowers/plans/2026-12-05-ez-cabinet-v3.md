@@ -132,6 +132,7 @@ These are the inputs a real visitor will hit that no task's main tests cover. Ea
 | Task 18 | 1,756,020 | +5,782 vs 1,750,238 at 81099ae (the sticky bar's CSS, markup and logic in js/core.js; the header number, contact links and the pin-active toggles in index.html) |
 | Task 19 | 1,780,504 | +24,484 vs 1,756,020 at f98ac3c (Box Count: the price engine, message, ZIP check and builder wiring in js/core.js; the section markup and CSS in index.html) |
 | Task 20 | 1,795,567 | +14,912 vs 1,780,655 at 3f2f2d5 (Box Count sending: buttons, QR, clipboard, "Didn't open?" panel and the sheet in js/core.js; the dialog, the CTA block, the quote-button wording and CSS in index.html) |
+| Task 21 | 1,795,888 | +321 vs 1,795,567 at 99e87cc (the level vial and bubble ticker, three swallowtail clip-paths and the footer tag, less the badge markup, CSS and spin) |
 
 ## Progress (full-suite counts at each checkpoint)
 

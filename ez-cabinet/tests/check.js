@@ -706,7 +706,7 @@ async function fallbackFailures(page) {
     };
     const loader = document.querySelector('.loader');
     if (loader && shown(loader) > 0.05) o.push('loader still visible');
-    document.querySelectorAll('.header, .hero__title, [data-hero-fade], .badge, [data-reveal], [data-lines], [data-words], .step, .work-card, .review, .fig')
+    document.querySelectorAll('.header, .hero__title, [data-hero-fade], .level, [data-reveal], [data-lines], [data-words], .step, .work-card, .review, .fig')
       .forEach(el => { if (el.getClientRects().length && shown(el) < 0.99) o.push(`hidden: ${el.tagName.toLowerCase()}.${el.className}`); });
     const rgba = c => (c.match(/[\d.]+/g) || []).map(Number);
     const lum = c => c.slice(0, 3).map(v => (v /= 255) <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4)
@@ -2529,7 +2529,7 @@ const CHECKS = {
           await page.setViewportSize({ width: w, height: h });
           await page.evaluate(() => window.scrollTo(0, 0));
           await sleep(1200);
-          (await overlaps(page, ['.brand', '.nav a', '.header__tel', '.header__cta'])).forEach(m => out.push(`${at}: ${m}`));
+          (await overlaps(page, ['.brand', '.level', '.nav a', '.header__tel', '.header__cta'])).forEach(m => out.push(`${at}: ${m}`));
           const nav = await page.evaluate(() => {
             const as = Array.from(document.querySelectorAll('.nav a'));
             return {
@@ -2792,6 +2792,84 @@ const CHECKS = {
     viewports: ['1440x900'],
     frame: { width: 390, height: 844 },
     run: ctx => boxSendFrameRun({ ...ctx, frameName: 'phone' }),
+  },
+  // D1, V21: the dead-level vial replaces the rotating badge; the bubble follows scroll speed and settles; swallowtail tags
+  level: {
+    viewports: ['1440x900', '390x844'],
+    run: async ({ page }) => {
+      const out = [];
+      await sleep(1500);
+      const bx = () => page.evaluate(() => {
+        const b = document.querySelector('.level__bubble');
+        if (!b) return null;
+        const t = getComputedStyle(b).transform;
+        return t === 'none' ? 0 : new DOMMatrix(t).m41;
+      });
+      if (await page.locator('.badge').count()) out.push('.badge is still in the page');
+      const lv = await page.evaluate(() => {
+        const l = document.querySelector('.level'), h = document.querySelector('.header');
+        return l ? { hidden: l.getAttribute('aria-hidden'), inHeader: !!h && h.contains(l), shown: l.getClientRects().length > 0 } : null;
+      });
+      if (!lv) return out.concat('no .level in the page');
+      if (lv.hidden !== 'true') out.push('.level is not aria-hidden');
+      if (!lv.inHeader) out.push('.level is not in the header');
+      if (!lv.shown) out.push('.level is not displayed');
+      const idle = await bx();
+      if (idle === null) return out.concat('no .level__bubble');
+      if (Math.abs(idle) >= 0.5) out.push(`at rest the bubble sits ${idle.toFixed(2)} px off centre`);
+      await page.evaluate(() => window.scrollBy(0, 600));
+      let peak = 0;
+      for (let i = 0; i < 6; i++) { peak = Math.max(peak, Math.abs(await bx())); await sleep(15); }
+      if (!(peak > 1)) out.push(`within 100 ms of a scroll the bubble moved only ${peak.toFixed(2)} px`);
+      await sleep(1000);
+      const after = await bx();
+      if (Math.abs(after) >= 0.5) out.push(`1 s after scrolling stopped the bubble sits ${after.toFixed(2)} px off centre`);
+      const clip = await page.evaluate(() => { const f = document.querySelector('.fig__no'); return f ? getComputedStyle(f).clipPath : ''; });
+      if (!/polygon/.test(clip)) out.push(`.fig__no clip-path is "${clip}", expected a polygon`);
+      const bc = await page.evaluate(() => { const f = document.querySelector('.bc-tag'); return f ? getComputedStyle(f).clipPath : ''; });
+      if (!/polygon/.test(bc)) out.push(`.bc-tag clip-path is "${bc}", expected a polygon`);
+      const ohio = await page.evaluate(() => { const f = document.querySelector('.footer .ohio-tag'); return f ? { t: f.textContent.trim(), c: getComputedStyle(f).clipPath } : null; });
+      if (!ohio) out.push('no .ohio-tag in the footer');
+      else {
+        if (ohio.t !== 'Built in Ohio') out.push(`the footer tag reads "${ohio.t}"`);
+        if (!/polygon/.test(ohio.c)) out.push(`.ohio-tag clip-path is "${ohio.c}", expected a polygon`);
+      }
+      // hovering the quote button centres the bubble even while the page moves
+      if (await page.locator('.header__cta').isVisible()) {
+        await page.evaluate(() => scrollTo(0, 0));
+        await sleep(600);
+        await page.hover('.header__cta');
+        await page.evaluate(() => window.scrollBy(0, 400));
+        let hp = 0;
+        for (let i = 0; i < 6; i++) { hp = Math.max(hp, Math.abs(await bx())); await sleep(15); }
+        if (hp >= 0.5) out.push(`hovering the quote button, the bubble still moved ${hp.toFixed(2)} px`);
+      }
+      return out;
+    },
+  },
+  // under reduced motion the vial is a still picture
+  levelrm: {
+    viewports: ['1440x900', '390x844'],
+    reducedMotion: true,
+    run: async ({ page }) => {
+      const out = [];
+      await sleep(1500);
+      const bx = () => page.evaluate(() => {
+        const b = document.querySelector('.level__bubble');
+        if (!b) return null;
+        const t = getComputedStyle(b).transform;
+        return t === 'none' ? 0 : new DOMMatrix(t).m41;
+      });
+      const a = await bx();
+      if (a === null) return ['no .level__bubble'];
+      let moved = 0;
+      for (let i = 0; i < 3; i++) {
+        await page.evaluate(() => window.scrollBy(0, 500));
+        for (let k = 0; k < 4; k++) { moved = Math.max(moved, Math.abs((await bx()) - a)); await sleep(30); }
+      }
+      if (moved > 0) out.push(`the bubble moved ${moved.toFixed(2)} px under reduced motion`);
+      return out;
+    },
   },
   // C4, V26: the one primary action in #contact and the vocabulary of every quote button
   cta: { viewports: ['1440x900', '390x844'], run: ctx => ctaRun(ctx) },
