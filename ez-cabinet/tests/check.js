@@ -2235,12 +2235,22 @@ const CHECKS = {
         const o = await overlaps(page, ['.process__head', '.step__title', '.step__body', '.step__fig', '.step__num']);
         return o.map(m => `list layout: ${m}`);
       }
+      // D9: one counter (the big digit), one vocabulary (Send / Price / Build / Walkthrough) for titles and ticks
+      const vocab = await page.evaluate(() => ({ no: document.querySelectorAll('.process__no').length,
+        titles: [...document.querySelectorAll('.step__title')].map(e => e.textContent.trim()).join('/'), ticks: [...document.querySelectorAll('.process__tick')].map(e => e.textContent.trim()).join('/') }));
+      if (vocab.no) out.push('.process__no is still in the page');
+      if (vocab.titles !== 'Send/Price/Build/Walkthrough') out.push(`step titles read ${vocab.titles}`);
+      if (vocab.ticks !== 'Send/Price/Build/Walkthrough') out.push(`ticks read ${vocab.ticks}`);
       for (let k = 0; k < processSteps; k++) {
         await scrollPin(page, '.process', (k + 0.5) / processSteps);
+        // D9: the shots carry no captions; exactly one shot is the one on top of the frame, and it is this step's
         const caps = await page.evaluate(() => document.querySelectorAll('.process__frame figcaption').length);
-        let visible = 0;
-        for (let c = 1; c <= caps; c++) if (await visibleAt(page, `.process__shot:nth-child(${c}) figcaption`)) visible++;
-        if (visible !== 1) out.push(`step ${k + 1}: ${visible} captions visible, expected 1`);
+        if (caps) out.push(`${caps} process captions in the page, expected none`);
+        const shotsAll = await page.evaluate(() => document.querySelectorAll('.process__shot').length);
+        const onTop = [];
+        for (let c = 1; c <= shotsAll; c++) if (await visibleAt(page, `.process__shot:nth-child(${c})`)) onTop.push(c);
+        if (onTop.length !== 1) out.push(`step ${k + 1}: ${onTop.length} shots on top, expected 1`);
+        else if (onTop[0] !== k + 1) out.push(`step ${k + 1}: shot ${onTop[0]} is on top, expected shot ${k + 1}`);
         const shots = await page.evaluate(() => Array.from(document.querySelectorAll('.process__shot')).map((sh, i) => {
           const bg = getComputedStyle(sh).backgroundColor.match(/[\d.]+/g).map(Number);
           const a = bg.length > 3 ? bg[3] : 1;
@@ -2283,6 +2293,7 @@ const CHECKS = {
     run: async ctx => {
       const { page, viewport } = ctx;
       const out = [];
+      if (await page.locator('.assembly__no').count()) out.push('.assembly__no is still in the page (the big count is the one counter)');
       const d = await page.evaluate(() => {
         const svg = document.querySelector('#assembly .assembly__svg');
         if (!svg) return null;
@@ -2840,7 +2851,7 @@ const CHECKS = {
       if (!hrefs.includes('#assembly')) out.push(`${list} has no #assembly link`);
       if (viewport.mobile) {
         const nums = await page.$$eval('.menu__list a small', s => s.map(e => e.textContent.trim()).join(','));
-        if (nums !== '01,02,03,04,05,06') out.push(`menu numbers ${nums}`);
+        if (nums !== '02,03,04,05,06,08') out.push(`menu numbers ${nums}`); // D9: each link shows its section's number; menunumbers reads them live
       }
       const order = await page.evaluate(hs => hs.slice().sort((a, b) =>
         document.querySelector(a).compareDocumentPosition(document.querySelector(b)) & Node.DOCUMENT_POSITION_FOLLOWING ? -1 : 1), hrefs);
@@ -3770,6 +3781,163 @@ const CHECKS = {
       return out;
     },
   },
+  // D9 mobile work layout: the intro above the track (no photo at section entry), 82vw cards with a 9vw peek, an "01 / 05" counter
+  // that counts the real .work-card elements, and a progress hairline
+  workmobile: {
+    viewports: ['390x844', '375x667', '844x390'],
+    run: async ({ page, viewport }) => {
+      const out = [];
+      await page.evaluate(() => scrollTo(0, document.querySelector('.work').getBoundingClientRect().top + scrollY));
+      await sleep(1200);
+      const read = () => page.evaluate(() => {
+        const sec = document.querySelector('.work'), track = sec.querySelector('.work__track'), cards = [...sec.querySelectorAll('.work-card')];
+        const intro = sec.querySelector('.work__intro'), hud = sec.querySelector('.work__hud'), count = hud && hud.querySelector('span'), bar = sec.querySelector('.work__hud-bar'), fill = sec.querySelector('.work__hud-fill');
+        const vw = innerWidth, vh = innerHeight;
+        const ratio = i => { const r = i.getBoundingClientRect(); const w = Math.max(0, Math.min(r.right, vw) - Math.max(r.left, 0)), h = Math.max(0, Math.min(r.bottom, vh) - Math.max(r.top, 0)); return r.width && r.height ? (w * h) / (r.width * r.height) : 0; };
+        const c0 = cards[0].getBoundingClientRect(), c1 = cards[1].getBoundingClientRect();
+        const cs = hud && getComputedStyle(hud), b = bar && bar.getBoundingClientRect();
+        return {
+          top: sec.getBoundingClientRect().top, n: cards.length, vw,
+          introIn: !!intro && track.contains(intro), introBottom: intro && intro.getBoundingClientRect().bottom, trackTop: track.getBoundingClientRect().top,
+          best: Math.max(...cards.flatMap(c => [...c.querySelectorAll('img')]).map(ratio)),
+          w0: c0.width, peek: vw - c1.left, left0: c0.left,
+          hud: !!hud, shown: !!hud && cs.display !== 'none' && cs.visibility !== 'hidden', aria: hud && hud.getAttribute('aria-hidden'),
+          text: count ? count.textContent.replace(/\s+/g, ' ').trim() : null,
+          barW: b ? b.width : 0, fill: fill ? (new DOMMatrix(getComputedStyle(fill).transform).a) : -1,
+        };
+      });
+      let m = await read();
+      if (Math.abs(m.top) > 2) out.push(`.work top is ${m.top.toFixed(0)}, expected 0`);
+      if (m.introIn) out.push('the intro is inside the track, expected above it');
+      else if (m.introBottom > m.trackTop + 1) out.push(`the intro ends at ${m.introBottom.toFixed(0)}, below the track's top ${m.trackTop.toFixed(0)}`);
+      if (m.best < 0.5) out.push(`best card photo is ${(m.best * 100).toFixed(0)}% in view at section entry, want 50%+`);
+      if (Math.abs(m.w0 - m.vw * 0.82) > 1.5) out.push(`card is ${m.w0.toFixed(1)}px wide, want 82vw (${(m.vw * 0.82).toFixed(1)})`);
+      if (Math.abs(m.peek - m.vw * 0.09) > 2) out.push(`next card peeks ${m.peek.toFixed(1)}px, want 9vw (${(m.vw * 0.09).toFixed(1)})`);
+      const pad = String(m.n).padStart(2, '0');
+      if (!m.hud || !m.shown) out.push('the counter is not displayed');
+      else {
+        if (m.aria !== 'true') out.push('the counter is not aria-hidden="true"');
+        if (m.text !== `01 / ${pad}`) out.push(`counter reads "${m.text}", expected "01 / ${pad}"`);
+        if (!(m.barW > 20)) out.push(`the progress hairline is ${m.barW.toFixed(0)}px wide`);
+        if (!(m.fill > 0.05 && m.fill < 1)) out.push(`the hairline fill is ${m.fill} at card 1, expected a share of the bar`);
+      }
+      const first = m.fill;
+      await page.evaluate(() => { const t = document.querySelector('.work__track'), c = document.querySelectorAll('.work-card'); t.scrollTo({ left: c[1].offsetLeft - c[0].offsetLeft, behavior: 'instant' }); });
+      await sleep(900);
+      m = await read();
+      if (m.text !== `02 / ${pad}`) out.push(`after snapping to card 2 the counter reads "${m.text}", expected "02 / ${pad}"`);
+      if (!(m.fill > first + 0.05)) out.push(`the hairline fill went ${first} -> ${m.fill} on card 2, expected it to grow`);
+      return out;
+    },
+  },
+  // D9 type tiers: L (services, work, FAQ) is clamp(4rem,9vw,9.5rem); the pinned titles are 0.6 x L and never under 56 px
+  typescale: {
+    viewports: ['1440x900', '1200x609'],
+    run: async ({ page }) => {
+      const out = [];
+      const s = await page.evaluate(() => {
+        const px = sel => { const e = document.querySelector(sel); return e ? parseFloat(getComputedStyle(e).fontSize) : NaN; };
+        return { L: px('.services__title'), work: px('.work__title'), faq: px('.faq__title'), asm: px('.assembly__title'), proc: px('.process__title') };
+      });
+      if (!(s.L >= 64 && s.L <= 152)) out.push(`L (.services__title) is ${s.L}px, expected 64-152`);
+      for (const k of ['work', 'faq']) if (!(Math.abs(s[k] - s.L) <= 1)) out.push(`.${k}__title is ${s[k]}px, expected L (${s.L}px)`);
+      for (const [k, n] of [['asm', 'assembly'], ['proc', 'process']]) {
+        if (!(s[k] >= 56)) out.push(`.${n}__title is ${s[k]}px, expected 56px or more`);
+        if (!(Math.abs(s[k] - 0.6 * s.L) <= 1)) out.push(`.${n}__title is ${s[k]}px, expected 0.6 x L (${(0.6 * s.L).toFixed(1)}px)`);
+      }
+      return out;
+    },
+  },
+  // D9 hero hand-off: by hero progress 0.35 the aside and buttons are gone, so none shows through the header from 0.4 to 0.8 of a viewport
+  heroheader: {
+    viewports: ['1440x900', '1200x609'],
+    run: async ({ page }) => {
+      const out = [];
+      for (const k of [0.4, 0.5, 0.6, 0.7, 0.8]) {
+        await page.evaluate(f => scrollTo(0, innerHeight * f), k);
+        await sleep(1800); // the scrub trails the scroll by 0.8s
+        const bad = await page.evaluate(() => {
+          const h = document.querySelector('.header').getBoundingClientRect(), res = [];
+          document.querySelectorAll('.hero .btn, .hero__aside, .hero__aside *, .hero__top, .hero__top *, .hero__foot, .hero__foot *').forEach(el => {
+            const r = el.getBoundingClientRect();
+            if (!r.width || !r.height || r.right <= h.left || r.left >= h.right || r.bottom <= h.top || r.top >= h.bottom) return;
+            let op = 1, hidden = false;
+            for (let n = el; n && n.nodeType === 1; n = n.parentElement) { const cs = getComputedStyle(n); op *= parseFloat(cs.opacity); if (cs.visibility === 'hidden') hidden = true; }
+            if (!hidden && op > 0.1) res.push(`${el.getAttribute('class') || el.tagName} opacity ${op.toFixed(2)}`);
+          });
+          return res;
+        });
+        bad.slice(0, 4).forEach(b => out.push(`at ${k} vh: ${b} under the header`));
+      }
+      return out;
+    },
+  },
+  // D9 services hover: the preview keeps clear of the name you hover, tilts at most 4 degrees, and the cursor shows no label
+  serviceshover: {
+    viewports: ['1440x900'],
+    run: async ({ page }) => {
+      const out = [];
+      const n = await page.evaluate(() => document.querySelectorAll('.service__name').length);
+      for (let i = 0; i < n; i++) {
+        await page.mouse.move(5, 5);
+        await sleep(500);
+        const c = await page.evaluate(k => {
+          const el = document.querySelectorAll('.service__name')[k];
+          el.scrollIntoView({ block: 'center', behavior: 'instant' });
+          const r = el.getBoundingClientRect(), t = document.createRange();
+          t.selectNodeContents(el);
+          const q = t.getBoundingClientRect();
+          return { x: q.left + Math.min(q.width, r.width) / 2, y: q.top + q.height / 2 };
+        }, i);
+        await sleep(900);
+        await page.mouse.move(c.x, c.y, { steps: 6 });
+        await sleep(1700);
+        const r = await page.evaluate(k => {
+          const name = document.querySelectorAll('.service__name')[k].getBoundingClientRect(), pv = document.querySelector('.svc-preview'), p = pv.getBoundingClientRect();
+          return { name: [name.left, name.top, name.right, name.bottom], pv: [p.left, p.top, p.right, p.bottom], op: parseFloat(getComputedStyle(pv).opacity), rot: gsap.getProperty(pv, 'rotation'), vw: innerWidth,
+            label: document.querySelector('.cursor').classList.contains('is-label') };
+        }, i);
+        const [a, b] = [r.name, r.pv], w = Math.min(a[2], b[2]) - Math.max(a[0], b[0]), h = Math.min(a[3], b[3]) - Math.max(a[1], b[1]);
+        if (!(r.op > 0.9)) out.push(`service ${i + 1}: the preview is not showing (opacity ${r.op})`);
+        if (w > 0 && h > 0) out.push(`service ${i + 1}: the preview covers the hovered name by ${w.toFixed(0)}x${h.toFixed(0)}px`);
+        if (Math.abs(r.rot) > 4 + 1e-6) out.push(`service ${i + 1}: the preview is rotated ${r.rot.toFixed(1)} degrees, at most 4`);
+        if (r.pv[2] > r.vw + 0.5) out.push(`service ${i + 1}: the preview runs off the right edge (${r.pv[2].toFixed(0)} of ${r.vw})`);
+        if (r.label) out.push(`service ${i + 1}: the cursor shows a label`);
+      }
+      return out;
+    },
+  },
+  // D9 assembly step text: the steps cross-fade, so some step is always at half opacity or more (no empty gap at the doors)
+  stepgap: {
+    viewports: ['1440x900'],
+    run: async ({ page }) => page.evaluate(() => {
+      const tl = __asmTl(), steps = [...document.querySelectorAll('.assembly__step')], out = [];
+      for (let t = 5.6; t <= 6.3 + 1e-9; t += 0.02) {
+        tl.seek(t, false);
+        const ops = steps.map(s => parseFloat(getComputedStyle(s).opacity) * (getComputedStyle(s).visibility === 'hidden' ? 0 : 1));
+        if (Math.max(...ops) < 0.5) out.push(`at t=${t.toFixed(2)} the best step is at ${Math.max(...ops).toFixed(2)} opacity`);
+      }
+      return out.slice(0, 5);
+    }),
+  },
+  // D9 menu numbers: each link carries its section's number, read live from that section's label
+  menunumbers: {
+    viewports: ['390x844'],
+    run: async ({ page }) => {
+      const r = await page.evaluate(() => [...document.querySelectorAll('.menu__list a')].map(a => {
+        const sec = document.querySelector(a.getAttribute('href')), lab = sec && sec.querySelector('.label'), m = lab && lab.textContent.match(/\((\d\d)\)/);
+        return { name: a.textContent, small: a.querySelector('small') && a.querySelector('small').textContent.trim(), want: m && m[1] };
+      }));
+      const out = [];
+      if (r.length !== 6) out.push(`${r.length} menu links, expected 6`);
+      for (const l of r) {
+        if (!l.want) out.push(`${l.name}: no (NN) in its section label`);
+        else if (l.small !== l.want) out.push(`${l.name}: shows "${l.small}", its section is (${l.want})`);
+      }
+      return out;
+    },
+  },
+
   size: {
     viewports: ['1440x900'],
     distOnly: true,

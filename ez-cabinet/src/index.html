@@ -234,6 +234,9 @@ window.ezCount = 0;
   --f-mono:"JetBrains Mono",ui-monospace,monospace;
 
   --margin:clamp(1.25rem,4vw,4rem);
+  /* display type, three tiers: XL (hero, CTA) as written where used; L (services, work, FAQ); pinned (assembly, process) is 0.6 x L, never under 56px */
+  --t-l:clamp(4rem,9vw,9.5rem);
+  --t-pin:max(56px,calc(var(--t-l) * .6));
   --gutter:clamp(.75rem,1.4vw,1.5rem);
   --ease-out:cubic-bezier(.19,1,.22,1);
   --ease-in-out:cubic-bezier(.77,0,.18,1);
@@ -386,6 +389,9 @@ html:not(.js) .header{position:absolute}
 .brand__mark{display:grid;place-items:center;width:2.75rem;height:2.75rem;border-radius:50%;box-shadow:inset 0 0 0 1.5px currentColor;font:900 1.35rem/1 var(--f-display);letter-spacing:-.02em;transition:background-color .5s var(--ease-out),color .5s var(--ease-out)}
 .brand:hover .brand__mark,.brand:focus-visible .brand__mark{background:var(--brass);color:var(--ink);box-shadow:none}
 .level{flex:none;width:3.5rem;height:1rem;overflow:visible;color:var(--brass)}
+/* brass on bone is 1.9:1 and on brass 1:1; the lines need 3:1 against whatever the header is over */
+.header[data-theme="bone"] .level{color:var(--brass-deep)}
+.header[data-theme="brass"] .level,.menu-open .header .level{color:var(--ink)}
 .ohio-tag{display:inline-block;padding:.35rem 1.15rem .35rem .65rem;background:var(--brass);color:var(--ink);font:500 .68rem/1 var(--f-mono);letter-spacing:.14em;text-transform:uppercase;clip-path:polygon(0 0,100% 0,88% 50%,100% 100%,0 100%)}
 .screws{display:none}
 .screws-on .screws{display:block}
@@ -406,7 +412,7 @@ html:not(.js) .header{position:absolute}
   .screws__in{transform:none}
   .header.is-hidden + .screws{visibility:hidden;opacity:0}
 }
-.screw-btn{position:relative;display:inline-flex;align-items:center;justify-content:center;width:2.75rem;height:2.75rem;margin-left:.4rem;vertical-align:middle;color:var(--brass);border-radius:50%}
+.screw-btn{position:relative;display:inline-flex;align-items:center;justify-content:center;width:2.75rem;height:2.75rem;color:var(--brass);border-radius:50%}
 .screw-btn svg{width:1.5rem;height:1.5rem;transition:transform .6s var(--ease-out),opacity .6s var(--ease-out)}
 .screw-btn:hover svg,.screw-btn:focus-visible svg{transform:rotate(90deg)}
 .screw-btn.is-bagged svg{transform:translateY(.5rem) rotate(180deg);opacity:.35}
@@ -486,6 +492,12 @@ html:not(.screws-on) .screw-btn{display:none}
 .hero__foot .star{width:.9em;height:.9em;color:var(--brass);vertical-align:-.1em;margin-right:.35em}
 .hero__foot > .tools-line{grid-column:10/span 3;justify-self:end;text-align:right;letter-spacing:.02em;text-transform:none;font-size:.8rem;line-height:1.4}
 .tools-line[hidden]{display:none}
+/* wide enough, the line stays on one: it keeps its cell's right edge and grows leftward into the free space the item before it
+   gives up by shrinking to its words */
+@media (min-width:1440px){
+  .hero__foot > *:nth-child(4){justify-self:start}
+  .hero__foot > .tools-line{width:max-content;white-space:nowrap}
+}
 
 
 /* ---------- Velocity marquee ---------- */
@@ -517,7 +529,7 @@ html:not(.screws-on) .screw-btn{display:none}
 main{counter-reset:fig}
 /* drawing-set captions: FIG. 01 · Title, numbered by counter */
 .fig{counter-increment:fig;display:grid;grid-template-columns:auto 1fr;column-gap:1rem;row-gap:.25rem;align-items:baseline;margin-top:.85rem;font:500 .68rem/1.4 var(--f-mono);letter-spacing:.14em;text-transform:uppercase;color:var(--fg-muted)}
-.fig__no{grid-row:1/span 2;padding:.25rem 1.1rem .25rem .5rem;background:var(--fg);color:var(--bg);clip-path:polygon(0 0,100% 0,88% 50%,100% 100%,0 100%)}
+.fig__no{grid-row:1/span 2;margin-left:-.5rem;padding:.25rem 1.1rem .25rem .5rem;background:var(--fg);color:var(--bg);clip-path:polygon(0 0,100% 0,88% 50%,100% 100%,0 100%)}
 .fig__no::before{content:"FIG. " counter(fig,decimal-leading-zero)}
 .fig__title{color:var(--fg)}
 .fig__meta{grid-column:2}
@@ -549,7 +561,7 @@ figcaption{display:flex;justify-content:space-between;gap:1rem;margin-top:.85rem
 .services{padding-bottom:clamp(6rem,10vw,10rem)}
 .services__head{row-gap:1.5rem;margin-bottom:clamp(3rem,6vw,6rem)}
 .services__head .label{grid-column:1/-1}
-.services__title{grid-column:1/span 8;font-size:clamp(4.2rem,13vw,14.5rem)}
+.services__title{grid-column:1/span 8;font-size:var(--t-l)}
 .services__lede{grid-column:9/span 4;align-self:end;max-width:26rem;font-size:clamp(1.02rem,1.2vw,1.2rem);padding-bottom:.6vw}
 .services__list{border-bottom:1px solid var(--line)}
 .service{position:relative}
@@ -560,7 +572,7 @@ figcaption{display:flex;justify-content:space-between;gap:1rem;margin-top:.85rem
 .service__link:focus-visible::after{transform:scaleY(1)}
 .service__link:focus-visible{outline-offset:-4px}
 .service__num{grid-column:1/span 1;font-size:.75rem;font-weight:700;letter-spacing:.14em}
-.service__name{grid-column:2/span 6;display:block;font:900 clamp(2.6rem,6.3vw,6.8rem)/.86 var(--f-display);text-transform:uppercase;letter-spacing:-.01em;transition:transform .8s var(--ease-out),color .55s var(--ease-out)}
+.service__name{grid-column:2/span 6;justify-self:start;display:block;font:900 clamp(2.6rem,6.3vw,6.8rem)/.86 var(--f-display);text-transform:uppercase;letter-spacing:-.01em;transition:transform .8s var(--ease-out),color .55s var(--ease-out)}
 .service__name-inner{display:block}
 .service__link:focus-visible .service__name{transform:translateX(1.4vw);color:var(--brass)}
 .service__desc{grid-column:8/span 4;font-size:.95rem;line-height:1.5;color:var(--fg-muted);transition:color .55s var(--ease-out)}
@@ -593,7 +605,7 @@ figcaption{display:flex;justify-content:space-between;gap:1rem;margin-top:.85rem
 .process{position:relative}
 .process__inner{padding-block:clamp(6rem,12vw,12rem)}
 .process__head{grid-column:1/-1;display:flex;flex-direction:column;gap:1.25rem}
-.process__title{font-size:clamp(3.5rem,10vw,10.5rem)}
+.process__title{font-size:var(--t-pin)}
 .process__count,.process__stage,.process__progress{display:none}
 .process__steps{grid-column:1/-1;display:grid;gap:clamp(3.5rem,7vw,6rem);margin-top:clamp(3rem,6vw,5rem)}
 .step__fig{margin-bottom:1.5rem}
@@ -604,7 +616,6 @@ figcaption{display:flex;justify-content:space-between;gap:1rem;margin-top:.85rem
 
 .process--pin .process__inner{height:100vh;height:100svh;padding-block:clamp(5.5rem,12vh,8rem) clamp(1.5rem,4vh,2.75rem);grid-template-rows:auto minmax(0,1fr) auto auto;row-gap:1rem}
 .process--pin .process__head{grid-column:1/span 5;grid-row:1}
-.process--pin .process__title{font-size:clamp(2.2rem,4.4vw,4.6rem)}
 .process--pin .process__count{display:flex;grid-column:1/span 5;grid-row:2;align-self:center;font:900 min(21vw,23vh,23rem)/.86 var(--f-display);letter-spacing:-.03em;color:var(--brass)}
 .digit-roll{display:block;height:.86em;overflow:hidden}
 .digit-col{display:block}
@@ -618,11 +629,8 @@ figcaption{display:flex;justify-content:space-between;gap:1rem;margin-top:.85rem
 .process__shot{position:absolute;inset:0;overflow:hidden;background:var(--walnut)}
 /* 120% tall, offset -6%: after the outgoing yPercent:-10 drift (-12% of the frame) the bottom edge still sits at 102% */
 .process__shot img{position:absolute;left:0;top:-6%;width:100%;height:120%;object-fit:cover}
-.process__shot figcaption{position:absolute;left:1.1rem;bottom:1rem;margin:0;color:var(--bone);text-shadow:0 1px 12px rgba(0,0,0,.5)}
 .process--pin .process__progress{display:flex;flex-direction:column;gap:.9rem;grid-column:1/span 5;grid-row:4}
 .process__row{display:flex;align-items:center;gap:1rem}
-.process__no{font:500 .66rem/1 var(--f-mono);letter-spacing:.14em;color:var(--muted-ink)}
-.process__no b{color:var(--bone);font-weight:500}
 .process__bar{position:relative;flex:1;height:1px;background:rgba(238,231,219,.2)}
 .process__bar-fill{position:absolute;inset:0;background:var(--brass);transform:scaleX(0);transform-origin:left}
 .process__ticks{display:flex;justify-content:space-between;font-size:.66rem;font-weight:700;letter-spacing:.16em;text-transform:uppercase;color:var(--muted-ink)}
@@ -633,11 +641,11 @@ figcaption{display:flex;justify-content:space-between;gap:1rem;margin-top:.85rem
 .assembly{position:relative}
 .assembly__inner{padding-block:clamp(6rem,12vw,12rem);grid-template-rows:auto 1fr;row-gap:clamp(2rem,4vw,3.5rem);align-items:start}
 .assembly__head{grid-column:1/span 4;display:flex;flex-direction:column;gap:1.25rem}
-.assembly__title{font-size:clamp(2.4rem,4.2vw,4.6rem)}
+.assembly__title{font-size:var(--t-pin)}
+.nb{white-space:nowrap} /* the pinned title is large: break before "flat-pack", never inside it */
 .assembly__cue,.assembly__count{display:none}
 .assembly__steps{grid-column:1/span 4;grid-row:2;display:grid;gap:1.75rem;counter-reset:none}
 .assembly__name{display:flex;align-items:baseline;gap:.7rem;font:900 clamp(1.7rem,2.4vw,2.5rem)/.9 var(--f-display);text-transform:uppercase;letter-spacing:-.005em;margin-bottom:.55rem}
-.assembly__no{font:500 .7rem/1 var(--f-mono);letter-spacing:.14em;color:var(--brass)}
 .assembly__step p{max-width:24rem;color:var(--fg-muted);font-size:clamp(.95rem,1.05vw,1.05rem);line-height:1.5}
 .assembly__stage{grid-column:5/span 8;grid-row:1/span 2}
 .assembly__frame{position:relative}
@@ -710,7 +718,7 @@ figcaption{display:flex;justify-content:space-between;gap:1rem;margin-top:.85rem
 .assembly--turn.assembly--pin .assembly__photo{visibility:hidden}
 .assembly--turn:not(.assembly--pin) .assembly__photo{display:none}
 .assembly--turn:not(.assembly--pin) .assembly__inner{padding-bottom:0}
-.assembly--turn:not(.assembly--pin) .assembly__svg{aspect-ratio:4/3;max-width:calc((100svh - 9rem) * 4 / 3)}
+.assembly--turn:not(.assembly--pin) .assembly__svg{aspect-ratio:4/3;max-width:calc((100svh - 9rem) * 4 / 3);margin-inline:auto} /* the whole viewBox needs no left nudge: centred */
 .assembly--turn .assembly__svg,.assembly--turn .assembly__gl,.assembly--play .assembly__svg .callout{opacity:1!important}
 .assembly--play .assembly__svg .callout.is-placed,.assembly--play .assembly__dims{opacity:0!important}
 @media (max-width:1023px){.yourturn__board{min-height:6rem}}
@@ -724,28 +732,49 @@ figcaption{display:flex;justify-content:space-between;gap:1rem;margin-top:.85rem
 .work__track{display:flex;gap:1.25rem;overflow-x:auto;scroll-snap-type:x mandatory;padding:0 var(--margin) 1.5rem;scrollbar-width:none;overscroll-behavior-x:contain;scroll-padding-inline:var(--margin)}
 .work__track::-webkit-scrollbar{display:none}
 .work__intro{flex:0 0 84vw;scroll-snap-align:start;display:flex;flex-direction:column;justify-content:center;gap:1.5rem;padding-right:1rem}
-.work__title{font-size:clamp(4rem,9vw,10rem)}
+.work__title{font-size:var(--t-l)}
 .work__intro p{max-width:24rem;color:var(--fg-muted)}
 .work__hint{display:inline-flex;align-items:center;gap:.6rem;font-size:.7rem;font-weight:700;letter-spacing:.16em;text-transform:uppercase}
 .work-card{flex:0 0 78vw;scroll-snap-align:start;display:flex;flex-direction:column}
 .work-card__frame{aspect-ratio:4/5}
-.work-card__frame img{position:absolute;top:0;left:-10%;width:120%;height:100%;object-fit:cover}
+/* img{max-width:100%} cuts the 120% to 100%, so the -10% overscan the desktop parallax travels in (the .motion-ok rule below) would leave a bare strip on the right of a card that does not move */
+.work-card__frame img{position:absolute;top:0;left:0;width:120%;height:100%;object-fit:cover}
 /* the sideboard shows twice (the assembly shot is the left two cabinets): here it closes in on the right-hand cabinet, photo and blueprint alike.
    Desktop pins read --zoom for their parallax scale (GSAP owns transform there); everywhere else this scale holds as written. */
 .work-card__frame--recrop{--zoom:1.22}
 .work-card__frame--recrop img{object-position:88% 72%;transform-origin:88% 72%;transform:scale(var(--zoom))}
-.work-card__cap{margin-top:1rem;overflow:hidden}
+.work-card__cap{margin-top:1rem;overflow-x:visible;overflow-y:clip} /* the tag's 0.5rem hang stays visible */
 .work-card__cap .fig__no{background:var(--brass);color:var(--ink);align-self:start}
 .work-card__cap .work-card__title{font:900 clamp(1.6rem,2.3vw,2.6rem)/.95 var(--f-display);text-transform:uppercase;letter-spacing:-.005em}
 .work-card__cap .work-card__meta{color:var(--fg-muted)}
-.work__outro{flex:0 0 80vw;scroll-snap-align:center;display:flex;flex-direction:column;justify-content:center;align-items:flex-start;gap:2rem}
+.work__outro{flex:0 0 80vw;scroll-snap-align:start;display:flex;flex-direction:column;justify-content:center;align-items:flex-start;gap:2rem}
 .work__outro-title{font-size:clamp(3.5rem,8vw,9rem)}
 .work__ghost,.work__hud{display:none}
 .hint-pin{display:none}
+.work__hud b{color:var(--bone);font-weight:700}
+.work__hud-bar{position:relative;flex:1;height:1px;background:rgba(238,231,219,.18)}
+.work__hud-fill{position:absolute;inset:0;background:var(--brass);transform:scaleX(0);transform-origin:left}
 
-/* A landscape phone is short: a 4:5 photo would be taller than the screen */
+/* D9, phones: the script lifts the intro out of the track (.work--swipe), so the section opens on words, then the photos.
+   Cards are 82vw with the next one peeking 9vw (the gap is what is left after the margin), and a counter with a hairline
+   shows where you are. Without the script the track keeps its intro as the first slide. */
+@media (max-width:899px){
+  .work{padding-block:clamp(3.5rem,12vw,5rem) 6.5rem}
+  .work__track{gap:max(.75rem,calc(9vw - var(--margin)))}
+  .work-card,.work__outro{flex-basis:82vw}
+  .work--swipe .work__intro{padding:0 var(--margin);margin-bottom:2rem}
+  .work--swipe .work__hud{display:flex;align-items:center;gap:1rem;padding:.25rem var(--margin) 0;font:500 .68rem/1 var(--f-mono);letter-spacing:.14em;text-transform:uppercase;color:var(--muted-ink)}
+  .work--swipe .work__hud > :last-child{display:none}
+}
+/* A landscape phone is short: the intro sits in two columns and the photos are wide, so a photo is on screen as the section opens */
 @media (max-width:899px) and (max-height:499px){
-  .work-card__frame{aspect-ratio:16/9}
+  .work{padding-block:1.5rem 5rem}
+  .work-card__frame{aspect-ratio:2.2/1}
+  .work--swipe .work__intro{display:grid;grid-template-columns:auto 1fr;gap:1rem 2.5rem;align-items:end;margin-bottom:1rem}
+  .work--swipe .work__intro .label{grid-column:1/-1}
+  .work--swipe .work__intro .work__title{grid-row:2;grid-column:1}
+  .work--swipe .work__intro p:not(.label){grid-row:2;grid-column:2}
+  .work--swipe .work__hint{display:none}
 }
 
 /* Desktop sizes for the native carousel (reduced motion / no JS) */
@@ -765,6 +794,7 @@ figcaption{display:flex;justify-content:space-between;gap:1rem;margin-top:.85rem
   .motion-ok .work__intro{flex:0 0 34vw;padding-right:0}
   .motion-ok .work-card{flex:none}
   .motion-ok .work-card__frame{width:auto}
+  .motion-ok .work-card__frame img{left:-10%}
   .motion-ok .work-card--wide .work-card__frame{height:50vh;height:50svh;aspect-ratio:4/3}
   .motion-ok .work-card--tall .work-card__frame{height:62vh;height:62svh;aspect-ratio:3/4.3}
   .motion-ok .work-card__cap{width:0;min-width:100%}
@@ -775,9 +805,6 @@ figcaption{display:flex;justify-content:space-between;gap:1rem;margin-top:.85rem
   .motion-ok .hint-swipe{display:none}
   .motion-ok .work__ghost{display:block;position:absolute;left:0;bottom:-3.2vw;font:900 31vw/.8 var(--f-display);text-transform:uppercase;white-space:nowrap;letter-spacing:-.02em;color:transparent;-webkit-text-stroke:1px rgba(238,231,219,.12);pointer-events:none}
   .motion-ok .work__hud{display:flex;position:absolute;left:var(--margin);right:var(--margin);bottom:clamp(1.25rem,3.5vh,2.25rem);align-items:center;gap:1.5rem;font-family:var(--f-mono);font-size:.68rem;font-weight:500;letter-spacing:.14em;text-transform:uppercase;color:var(--muted-ink)}
-  .work__hud b{color:var(--bone);font-weight:700}
-  .work__hud-bar{position:relative;flex:1;height:1px;background:rgba(238,231,219,.18)}
-  .work__hud-fill{position:absolute;inset:0;background:var(--brass);transform:scaleX(0);transform-origin:left}
 }
 
 /* ---------- Reviews ---------- */
@@ -826,7 +853,7 @@ figcaption{display:flex;justify-content:space-between;gap:1rem;margin-top:.85rem
 .siteplan__zip{margin-top:.75rem;max-width:20rem}
 .siteplan__status{min-height:1.5rem;margin-top:.4rem;font-weight:700;color:var(--brass-deep)}
 html:not(.js) .siteplan__zip{display:none}
-.faq__title{font-size:clamp(3.5rem,8vw,9rem)}
+.faq__title{font-size:var(--t-l)}
 .faq__aside p{max-width:20rem;color:var(--fg-muted)}
 .faq__list{grid-column:6/span 7;border-top:1px solid var(--line)}
 .faq__item{border-bottom:1px solid var(--line)}
@@ -1019,7 +1046,7 @@ textarea.bc-input{min-height:6.5rem;resize:vertical;line-height:1.45}
 .footer__col:nth-child(3){grid-column:7/span 3}
 .footer__col:nth-child(4){grid-column:10/span 3;align-items:flex-end;justify-content:flex-end}
 .footer__col a{align-self:flex-start}
-.footer__col .ohio-tag{align-self:flex-end}
+.footer__col:nth-child(4) a,.footer__col .ohio-tag{align-self:flex-end} /* the right-hand column: its link and its tag share one edge */
 .footer a.u-link::before{content:"";position:absolute;inset:-.67rem -.8rem}/* a 44px hit area; the column gap below keeps neighbours' areas edge to edge *//* ::after draws the underline */
 .footer__totop{display:inline-flex;align-items:center;min-height:2.75rem;gap:.7rem;font-size:.74rem;font-weight:700;letter-spacing:.14em;text-transform:uppercase}
 .footer__totop .arrow{width:1rem;height:1rem;transform:rotate(-90deg);transition:transform .7s var(--ease-out)}
@@ -1221,12 +1248,12 @@ textarea.bc-input{min-height:6.5rem;resize:vertical;line-height:1.45}
 <div class="menu" id="menu" hidden>
   <nav aria-label="Mobile">
     <ul class="menu__list">
-      <li><a href="#assembly"><span>Assembly</span><small>01</small></a></li>
-      <li><a href="#services"><span>Services</span><small>02</small></a></li>
-      <li><a href="#process"><span>Process</span><small>03</small></a></li>
-      <li><a href="#work"><span>Work</span><small>04</small></a></li>
-      <li><a href="#reviews"><span>Reviews</span><small>05</small></a></li>
-      <li><a href="#contact"><span>Contact</span><small>06</small></a></li>
+      <li><a href="#assembly"><span>Assembly</span><small>02</small></a></li>
+      <li><a href="#services"><span>Services</span><small>03</small></a></li>
+      <li><a href="#process"><span>Process</span><small>04</small></a></li>
+      <li><a href="#work"><span>Work</span><small>05</small></a></li>
+      <li><a href="#reviews"><span>Reviews</span><small>06</small></a></li>
+      <li><a href="#contact"><span>Contact</span><small>08</small></a></li>
     </ul>
   </nav>
   <div class="menu__foot">
@@ -1382,17 +1409,17 @@ textarea.bc-input{min-height:6.5rem;resize:vertical;line-height:1.45}
     <div class="assembly__inner grid">
       <div class="assembly__head">
         <p class="label">(02) — Assembly</p>
-        <h2 class="assembly__title display" id="assembly-title" data-lines>From flat-pack <br>to finished.</h2>
+        <h2 class="assembly__title display" id="assembly-title" data-lines>From <span class="nb">flat-pack</span> <br>to finished.</h2>
         <p class="assembly__cue"><span class="assembly__cue-line" aria-hidden="true"></span>Scroll to build it</p>
       </div>
 
       <p class="assembly__count" aria-hidden="true"><b>01</b> / 04</p>
 
       <ol class="assembly__steps">
-        <li class="assembly__step"><h3 class="assembly__name"><span class="assembly__no">01</span> Parts</h3><p>Every panel, cam and dowel counted before the first turn of a screw.</p></li>
-        <li class="assembly__step"><h3 class="assembly__name"><span class="assembly__no">02</span> Frame</h3><p>Sides, top and back squared up and locked.</p></li>
-        <li class="assembly__step"><h3 class="assembly__name"><span class="assembly__no">03</span> Doors</h3><p>Hinges set, arched doors hung and lined up to the gap.</p></li>
-        <li class="assembly__step"><h3 class="assembly__name"><span class="assembly__no">04</span> Done</h3><p>Level, tight, clean — then the photo.</p></li>
+        <li class="assembly__step"><h3 class="assembly__name">Parts</h3><p>Every panel, cam and dowel counted before the first turn of a screw.</p></li>
+        <li class="assembly__step"><h3 class="assembly__name">Frame</h3><p>Sides, top and back squared up and locked.</p></li>
+        <li class="assembly__step"><h3 class="assembly__name">Doors</h3><p>Hinges set, arched doors hung and lined up to the gap.</p></li>
+        <li class="assembly__step"><h3 class="assembly__name">Done</h3><p>Level, tight, clean — then the photo.</p></li>
       </ol>
 
       <div class="assembly__stage">
@@ -1818,7 +1845,7 @@ textarea.bc-input{min-height:6.5rem;resize:vertical;line-height:1.45}
           <figure class="step__fig" data-reveal="up"><div class="frame"><img data-primary src="img/un-1503387762-592deb58ef4e.webp" alt="A carpenter sketching a cabinet layout on paper" loading="lazy" decoding="async"></div></figure>
           <div class="step__text">
             <span class="step__num">01</span>
-            <h3 class="step__title">Send it over</h3>
+            <h3 class="step__title">Send</h3>
             <p class="step__body">Snap a photo of the box, the room or the broken drawer. Model numbers and instructions help — I review everything before we talk price. <a class="u-link" href="sms:+17078497077" data-ez-sms>Text it to (707) 849-7077</a>.</p>
           </div>
         </li>
@@ -1826,7 +1853,7 @@ textarea.bc-input{min-height:6.5rem;resize:vertical;line-height:1.45}
           <figure class="step__fig" data-reveal="up"><div class="frame"><img data-primary src="img/un-1567361808960-dec9cb578182.webp" alt="Hammer, pliers, tape measure and hex keys laid out on wooden boards" loading="lazy" decoding="async"></div></figure>
           <div class="step__text">
             <span class="step__num">02</span>
-            <h3 class="step__title">Straight price</h3>
+            <h3 class="step__title">Price</h3>
             <p class="step__body">A clear, upfront estimate based on the size and type of the job. No hidden fees, and a break when you bundle several pieces together.</p>
           </div>
         </li>
@@ -1834,7 +1861,7 @@ textarea.bc-input{min-height:6.5rem;resize:vertical;line-height:1.45}
           <figure class="step__fig" data-reveal="up"><div class="frame"><img data-primary src="img/un-1504148455328-c376907d081c.webp" alt="A cordless drill resting on a sawdust-covered workbench" loading="lazy" decoding="async"></div></figure>
           <div class="step__text">
             <span class="step__num">03</span>
-            <h3 class="step__title">On time, tooled up</h3>
+            <h3 class="step__title">Build</h3>
             <p class="step__body">I show up when I said I would, with pro-grade tools and the patience to read the instructions so you never have to.</p>
           </div>
         </li>
@@ -1842,23 +1869,23 @@ textarea.bc-input{min-height:6.5rem;resize:vertical;line-height:1.45}
           <figure class="step__fig" data-reveal="up"><div class="frame"><img src="img/tt-570487230627758091.webp" alt="Three black arched sideboards assembled and lined up in a dining room" loading="lazy" decoding="async"></div></figure>
           <div class="step__text">
             <span class="step__num">04</span>
-            <h3 class="step__title">Level. Tight. Clean.</h3>
-            <p class="step__body">Doors aligned, shelves level, every box broken down. We walk it together before I leave — then it’s all yours.</p>
+            <h3 class="step__title">Walkthrough</h3>
+            <p class="step__body">Level. Tight. Clean. Doors aligned, shelves level, every box broken down. We walk it together before I leave — then it’s all yours.</p>
           </div>
         </li>
       </ol>
 
       <div class="process__stage crop" aria-hidden="true">
       <div class="process__frame">
-        <figure class="process__shot"><img src="img/un-1503387762-592deb58ef4e.webp" alt="" loading="lazy" decoding="async"><figcaption>01 — Plan</figcaption></figure>
-        <figure class="process__shot"><img src="img/un-1567361808960-dec9cb578182.webp" alt="" loading="lazy" decoding="async"><figcaption>02 — Quote</figcaption></figure>
-        <figure class="process__shot"><img src="img/un-1504148455328-c376907d081c.webp" alt="" loading="lazy" decoding="async"><figcaption>03 — Build</figcaption></figure>
-        <figure class="process__shot"><img src="img/tt-570487230627758091.webp" alt="" loading="lazy" decoding="async"><figcaption>04 — Done</figcaption></figure>
+        <figure class="process__shot"><img src="img/un-1503387762-592deb58ef4e.webp" alt="" loading="lazy" decoding="async"></figure>
+        <figure class="process__shot"><img src="img/un-1567361808960-dec9cb578182.webp" alt="" loading="lazy" decoding="async"></figure>
+        <figure class="process__shot"><img src="img/un-1504148455328-c376907d081c.webp" alt="" loading="lazy" decoding="async"></figure>
+        <figure class="process__shot"><img src="img/tt-570487230627758091.webp" alt="" loading="lazy" decoding="async"></figure>
       </div>
       </div>
 
       <div class="process__progress" aria-hidden="true">
-        <div class="process__row"><span class="process__no"><b>01</b> / 04</span><div class="process__bar"><span class="process__bar-fill"></span></div></div>
+        <div class="process__row"><div class="process__bar"><span class="process__bar-fill"></span></div></div>
         <div class="process__ticks"><span class="process__tick is-active">Send</span><span class="process__tick">Price</span><span class="process__tick">Build</span><span class="process__tick">Walkthrough</span></div>
       </div>
     </div>
@@ -1927,7 +1954,7 @@ textarea.bc-input{min-height:6.5rem;resize:vertical;line-height:1.45}
       </div>
     </div>
     <div class="work__hud" aria-hidden="true">
-      <span><b class="work__index">01</b> / 05</span>
+      <span><b class="work__index">01</b> / <span class="work__total">05</span></span>
       <span class="work__hud-bar"><span class="work__hud-fill"></span></span>
       <span>Photographed on site</span>
     </div>
@@ -2284,14 +2311,16 @@ textarea.bc-input{min-height:6.5rem;resize:vertical;line-height:1.45}
   }
 
   function heroScroll(desktop) {
-    gsap.timeline({ scrollTrigger: { trigger: '.hero', start: 'top top', end: 'bottom top', scrub: 0.8 } })
+    // one unit is the whole hero scroll, so a tween's duration is the share of the hero it spans
+    gsap.timeline({ defaults: { duration: 1 }, scrollTrigger: { trigger: '.hero', start: 'top top', end: 'bottom top', scrub: 0.8 } })
       .to('.hero__line--1', { xPercent: desktop ? -16 : -8, ease: 'none' }, 0)
       .to('.hero__line--2', { xPercent: desktop ? 10 : 6, ease: 'none' }, 0)
       .to('.hero__line--3', { scale: 1.32, yPercent: -24, transformOrigin: '100% 100%', ease: E.in }, 0)
       .to('.hero__title', { autoAlpha: 0, ease: E.in }, 0)
       .fromTo('.hero__media', { clipPath: 'inset(0% 0% 0% 0%)' }, { clipPath: desktop ? 'inset(14% 4% 14% 4%)' : 'inset(9% 0% 9% 0%)', ease: E.inOut, immediateRender: false }, 0)
       .to('.hero__parallax', { yPercent: 14, scale: 1.12, ease: 'none' }, 0)
-      .to(['.hero__top', '.hero__aside', '.hero__foot'], { autoAlpha: 0, y: -48, ease: E.in, stagger: 0.02 }, 0);
+      // D9: gone by 0.35 of the hero, before the header (0.4 to 0.8 of a screen) comes to sit over them
+      .to(['.hero__top', '.hero__aside', '.hero__foot'], { autoAlpha: 0, y: -48, duration: 0.35, ease: E.in }, 0);
   }
 
   /* ======================================================= GENERIC REVEALS */
@@ -2378,20 +2407,27 @@ textarea.bc-input{min-height:6.5rem;resize:vertical;line-height:1.45}
 
     if (!desktop || !fine) return;
     const pv = $('.svc-preview'), imgs = $$('img', pv), list = $('.services__list'), links = $$('.service__link');
-    gsap.set(pv, { xPercent: -50, yPercent: -50, scale: 0.5, autoAlpha: 0 });
+    gsap.set(pv, { yPercent: -50, scale: 0.5, autoAlpha: 0 });
     const xTo = gsap.quickTo(pv, 'x', { duration: 0.8, ease: E.out });
     const yTo = gsap.quickTo(pv, 'y', { duration: 0.8, ease: E.out });
     const rTo = gsap.quickTo(pv, 'rotation', { duration: 1, ease: E.out });
+    // D9: the preview's left edge sits 48px past the pointer, or past the end of the name being read when that is further, so it
+    // never covers the words; it leans at most 4 degrees with the pointer's speed
     let lastX = 0, current = -1, z = 1, placed = false;
+    const aimX = e => {
+      const name = e.target.closest && e.target.closest('.service__link') && $('.service__name', e.target.closest('.service__link'));
+      const past = Math.max(e.clientX, name ? name.getBoundingClientRect().right : 0) + 48;
+      return Math.min(past, innerWidth - pv.offsetWidth - 8);
+    };
     listen(bag, list, 'pointermove', e => {
-      if (!placed) { gsap.set(pv, { x: e.clientX, y: e.clientY }); placed = true; }
-      xTo(e.clientX); yTo(e.clientY);
-      rTo(gsap.utils.clamp(-9, 9, (e.clientX - lastX) * 0.5));
+      if (!placed) { gsap.set(pv, { x: aimX(e), y: e.clientY }); placed = true; }
+      xTo(aimX(e)); yTo(e.clientY);
+      rTo(gsap.utils.clamp(-4, 4, (e.clientX - lastX) * 0.5));
       lastX = e.clientX;
     });
     listen(bag, list, 'pointerenter', e => {
       // rows can slide under a still cursor while scrolling, so place the preview at the pointer first
-      if (!placed) { gsap.set(pv, { x: e.clientX, y: e.clientY }); xTo(e.clientX, e.clientX); yTo(e.clientY, e.clientY); placed = true; lastX = e.clientX; }
+      if (!placed) { gsap.set(pv, { x: aimX(e), y: e.clientY }); xTo(aimX(e), aimX(e)); yTo(e.clientY, e.clientY); placed = true; lastX = e.clientX; }
       gsap.to(pv, { autoAlpha: 1, scale: 1, duration: 0.7, ease: E.out, overwrite: 'auto' });
     });
     listen(bag, list, 'pointerleave', () => { current = -1; placed = false; gsap.to(pv, { autoAlpha: 0, scale: 0.5, duration: 0.5, ease: E.out, overwrite: 'auto' }); });
@@ -2653,9 +2689,10 @@ textarea.bc-input{min-height:6.5rem;resize:vertical;line-height:1.45}
     g(G, { draw: 1, duration: 1 }, 0);
     g(G, { cam: 1 / 3, duration: marks[0] - 1, ease: E.inOut }, 1);
 
+    // a cross-fade: the next step starts to show while the last is still leaving, so the text never leaves an empty gap
     const swap = (from, to, at) => tl
       .to(steps[from], { autoAlpha: 0, yPercent: -30, duration: 0.3, ease: E.in }, at)
-      .to(steps[to], { autoAlpha: 1, yPercent: 0, duration: 0.4, ease: E.out }, at + 0.4);
+      .to(steps[to], { autoAlpha: 1, yPercent: 0, duration: 0.4, ease: E.out }, at + 0.1);
     swap(0, 1, 1.6);
     if (!ASSEMBLY_FLIGHTS.some(f => f.includes('hinges'))) throw new Error('assembly: no hinges flight');
     let t = 1.95;
@@ -3029,7 +3066,7 @@ textarea.bc-input{min-height:6.5rem;resize:vertical;line-height:1.45}
     const sec = $('.process');
     sec.classList.add('process--pin');
     const steps = $$('.step', sec), shots = $$('.process__shot', sec), col = $('.digit-col', sec);
-    const fill = $('.process__bar-fill', sec), no = $('.process__no b', sec), ticks = $$('.process__tick', sec), n = steps.length;
+    const fill = $('.process__bar-fill', sec), ticks = $$('.process__tick', sec), n = steps.length;
     gsap.set(steps.slice(1), { autoAlpha: 0, yPercent: 12 });
     gsap.set(shots.slice(1), { clipPath: 'inset(100% 0% 0% 0%)' });
     gsap.set(shots.slice(1).map(s => $('img', s)), { scale: 1.35 });
@@ -3042,8 +3079,6 @@ textarea.bc-input{min-height:6.5rem;resize:vertical;line-height:1.45}
         onUpdate: self => {
           const idx = Math.min(n - 1, Math.floor(self.progress * n * 1.05));
           ticks.forEach((t, k) => t.classList.toggle('is-active', k <= idx));
-          const label = String(idx + 1).padStart(2, '0');
-          if (no.textContent !== label) no.textContent = label;
         }
       }
     });
@@ -3063,6 +3098,35 @@ textarea.bc-input{min-height:6.5rem;resize:vertical;line-height:1.45}
   }
 
   /* ================================================================ WORK */
+  // D9, phones: the intro is lifted out of the track (so the section opens on the words, not on a photo) and the counter
+  // follows the track's own scroll. It runs with or without motion, and follows the breakpoint both ways (desktop keeps
+  // the intro as the track's first slide, where the pin and the native carousel expect it).
+  function workLayout() {
+    const sec = $('.work'), track = $('.work__track', sec), intro = $('.work__intro', sec), cards = $$('.work-card', sec);
+    const idx = $('.work__index', sec), total = $('.work__total', sec), fill = $('.work__hud-fill', sec);
+    const pad = n => String(n).padStart(2, '0');
+    const phone = matchMedia('(max-width: 899px)');
+    total.textContent = pad(cards.length);
+    const update = () => {
+      if (!phone.matches || cards.length < 2) return;
+      const step = cards[1].offsetLeft - cards[0].offsetLeft, at = gsap.utils.clamp(0, cards.length - 1, track.scrollLeft / step);
+      const label = pad(Math.round(at) + 1);
+      if (idx.textContent !== label) idx.textContent = label;
+      gsap.set(fill, { scaleX: (at + 1) / cards.length });
+    };
+    const place = () => {
+      if (phone.matches) { if (intro.parentNode === track) sec.insertBefore(intro, track); }
+      else if (intro.parentNode !== track) track.prepend(intro);
+      sec.classList.toggle('work--swipe', phone.matches);
+      update();
+    };
+    track.addEventListener('scroll', update, { passive: true });
+    addEventListener('resize', update);
+    phone.addEventListener('change', place);
+    place();
+  }
+  workLayout();
+
   let workTl = null; // the desktop container animation, read by blueprints()
   function work(desktop, bag) {
     workTl = null;
@@ -3242,8 +3306,7 @@ textarea.bc-input{min-height:6.5rem;resize:vertical;line-height:1.45}
       const m = {
         band, track, group, x: 0, last: 1, visible: true, w: group.offsetWidth,
         base: parseFloat(band.dataset.speed || 1), dir: parseFloat(band.dataset.dir || 1),
-        setX: gsap.quickSetter(track, 'x', 'px'),
-        skew: gsap.quickTo(track, 'skewX', { duration: 0.6, ease: E.out })
+        setX: gsap.quickSetter(track, 'x', 'px')
       };
       ScrollTrigger.create({ trigger: band, start: 'top bottom', end: 'bottom top', onToggle: s => { m.visible = s.isActive; } });
       return m;
@@ -3278,7 +3341,6 @@ textarea.bc-input{min-height:6.5rem;resize:vertical;line-height:1.45}
         if (m.x <= -m.w) m.x += m.w;
         else if (m.x > 0) m.x -= m.w;
         m.setX(m.x);
-        m.skew(gsap.utils.clamp(-16, 16, -vel * 0.4));
       }
       if (bubble && (bx !== 0 || vel)) {
         const goal = holdLevel ? 0 : gsap.utils.clamp(-14, 14, vel * 0.5);
@@ -3445,7 +3507,8 @@ textarea.bc-input{min-height:6.5rem;resize:vertical;line-height:1.45}
     const pin = anchorPin(target);
     if (lenis) {
       lenis.start(); // the menu stops Lenis; start it now so the page scrolls while the menu wipes away
-      lenis.scrollTo(pin ? pin.start : target, { duration: 1.2, easing: easeInOutQuint });
+      // a plain section lands on a whole pixel at or above its top (Lenis rounds a fractional target up, past the label)
+      lenis.scrollTo(pin ? pin.start : Math.floor(target.getBoundingClientRect().top + getScroll()), { duration: 1.2, easing: easeInOutQuint });
     } else if (pin) window.scrollTo({ top: pin.start, behavior: reduce ? 'auto' : 'smooth' });
     else target.scrollIntoView({ behavior: reduce ? 'auto' : 'smooth' });
     closeMenu();
