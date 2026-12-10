@@ -2772,7 +2772,7 @@ const CHECKS = {
   },
   // D3, V13: the hero line and the Hours row say the time in Reynoldsburg whatever the browser's zone is
   ontools: {
-    viewports: ['390x844', '1440x900'],
+    viewports: ['390x844', '375x667', '1440x900', '1200x609', '1024x768'],
     timezoneId: 'America/Los_Angeles',
     clockTime: '2026-12-06T21:00:00Z',
     run: async ctx => {
@@ -2785,7 +2785,8 @@ const CHECKS = {
         const box = el => { const b = el.getBoundingClientRect(); return { l: b.left, r: b.right, t: b.top, b: b.bottom, h: b.height, vw: innerWidth, sw: el.scrollWidth, cw: el.clientWidth, lh: parseFloat(getComputedStyle(el).lineHeight) || 0 }; };
         const lines = [...document.querySelectorAll('.tools-line')].map(el => ({ text: el.textContent.replace(/’/g, "'"), inHero: !!el.closest('.hero__foot'), live: !!el.closest('[aria-live]') || el.hasAttribute('aria-live'), hidden: el.hidden, box: box(el), op: getComputedStyle(el).opacity, disp: getComputedStyle(el).display }));
         const foot = document.querySelector('.hero__foot').getBoundingClientRect();
-        return { lines, foot: { l: foot.left, r: foot.right, b: foot.bottom }, ih: innerHeight, free: /free today/i.test(document.body.textContent + document.body.innerText), cue: !!document.querySelector('.scroll-cue') };
+        const sib = [...document.querySelectorAll('.hero__foot > :not(.hero__guarantee):not(.tools-line)')].filter(e => e.getClientRects().length).map(e => { const b = e.getBoundingClientRect(); return { l: b.left, r: b.right, t: b.top, b: b.bottom }; });
+        return { sib, lines, foot: { l: foot.left, r: foot.right, b: foot.bottom }, ih: innerHeight, free: /free today/i.test(document.body.textContent + document.body.innerText), cue: !!document.querySelector('.scroll-cue') };
       });
       if (r.lines.length !== 2) out.push(`expected a tools line in the hero and in the Hours row, found ${r.lines.length}`);
       for (const l of r.lines) {
@@ -2798,6 +2799,13 @@ const CHECKS = {
       if (hero) {
         if (+hero.op < 0.99) out.push(`hero line opacity ${hero.op} after the intro`);
         if (hero.box.l < r.foot.l - 0.5 || hero.box.r > r.foot.r + 0.5) out.push(`hero line spills out of the hero foot (${Math.round(hero.box.l)}-${Math.round(hero.box.r)} vs ${Math.round(r.foot.l)}-${Math.round(r.foot.r)})`);
+        // on a desktop the line shares the row of the other foot items and clears them
+        if (ctx.viewport.width >= 900) {
+          for (const o of r.sib) {
+            if (hero.box.b <= o.t || hero.box.t >= o.b) out.push(`hero line (${Math.round(hero.box.t)}-${Math.round(hero.box.b)}) is not in the row of a foot item (${Math.round(o.t)}-${Math.round(o.b)})`);
+            if (hero.box.l < o.r && hero.box.r > o.l) out.push(`hero line (${Math.round(hero.box.l)}-${Math.round(hero.box.r)}) overlaps a foot item (${Math.round(o.l)}-${Math.round(o.r)})`);
+          }
+        }
         if (hero.box.sw > hero.box.cw + 1) out.push('hero line overflows its own box');
         if (hero.box.b > r.ih + 0.5) out.push(`hero line bottom ${Math.round(hero.box.b)} below the fold ${r.ih}`);
         if (hero.box.lh && hero.box.h > hero.box.lh * 2.5) out.push(`hero line wraps to more than two lines (${Math.round(hero.box.h)}px)`);
