@@ -2847,6 +2847,171 @@ const CHECKS = {
       return out;
     },
   },
+  // D2: "zero leftover screws". The tag counts 12 down to 0 (8 flights, then 4 sections), never back up
+  screws: {
+    viewports: ['1440x900', '1200x609', '390x844'],
+    run: async ({ page, viewport }) => {
+      const out = [];
+      const read = () => page.evaluate(() => {
+        const t = document.querySelector('.screws');
+        if (!t) return null;
+        const cs = getComputedStyle(t), r = t.getBoundingClientRect();
+        return { text: t.textContent.replace(/\s+/g, ' ').trim(), hidden: t.getAttribute('aria-hidden'), shown: cs.display !== 'none' && cs.visibility !== 'hidden' && parseFloat(cs.opacity) > 0.5 && r.width > 0 && r.height > 0, r: [r.left, r.top, r.right, r.bottom], vh: innerHeight, vw: innerWidth };
+      });
+      const waitFor = async (re, ms = 5000) => {
+        let s = null;
+        for (let t = 0; t < ms; t += 250) { s = await read(); if (s && re.test(s.text)) return s; await sleep(250); }
+        return s;
+      };
+      const want = (s, re, what) => { if (!s) out.push(`${what}: no .screws`); else if (!re.test(s.text)) out.push(`${what}: the tag reads "${s.text}", expected ${re}`); };
+      let s = await waitFor(/^left over: 12$/i, 3000);
+      if (!s) return ['no .screws'];
+      want(s, /^left over: 12$/i, 'at the top');
+      if (s.hidden !== 'true') out.push('.screws is not aria-hidden');
+      if (!s.shown) out.push('.screws is not shown at the top');
+      else if (s.r[0] < 0 || s.r[2] > s.vw || s.r[1] < 0 || s.r[3] > s.vh) out.push(`.screws sits off screen at ${s.r.map(Math.round)}`);
+      // part-way through the frame some, but not all, of the first eight are home
+      await scrollPin(page, '.assembly', 0.35);
+      s = await read();
+      const mid = s && /(\d+)$/.exec(s.text);
+      if (!mid || !(+mid[1] < 12 && +mid[1] > 4)) out.push(`35% through the assembly the tag reads "${s && s.text}", expected between 5 and 11`);
+      await scrollPin(page, '.assembly', 1);
+      s = await waitFor(/^left over: 4$/i);
+      want(s, /^left over: 4$/i, 'after the assembly pin');
+      // scrolling back never puts a screw back
+      await page.evaluate(() => scrollTo(0, 0));
+      await sleep(1500);
+      want(await read(), /^left over: 4$/i, 'back at the top');
+      // the overlaps: the tag clears every button, heading and paragraph wherever the page stops
+      const stops = [['top', () => scrollTo(0, 0)], ['#services', () => document.querySelector('#services').scrollIntoView()], ['#boxcount', () => document.querySelector('#boxcount').scrollIntoView()], ['#reviews', () => document.querySelector('#reviews').scrollIntoView()], ['#faq', () => document.querySelector('#faq').scrollIntoView()], ['#contact', () => document.querySelector('#contact').scrollIntoView()]];
+      for (const [name, fn] of stops) {
+        await page.evaluate(fn);
+        await sleep(1100);
+        const hits = (await overlaps(page, ['.screws', '.btn', 'h1', 'h2', 'h3', 'h4', 'p'])).filter(m => m.includes('.screws'));
+        hits.forEach(m => out.push(`at ${name}: ${m}`));
+      }
+      for (const [sel, p, name] of [['.process', 0.5, 'the Process pin'], ['.work', 0.5, 'the Work track']]) {
+        if (viewport.mobile && sel === '.work') continue;
+        await scrollPin(page, sel, p);
+        (await overlaps(page, ['.screws', '.btn', 'h1', 'h2', 'h3', 'h4', 'p'])).filter(m => m.includes('.screws')).forEach(m => out.push(`in ${name}: ${m}`));
+        if (!viewport.mobile && sel === '.work') {
+          const hit = await page.evaluate(() => {
+            const el = document.querySelector('.screws'), cs = getComputedStyle(el);
+            if (cs.visibility === 'hidden' || parseFloat(cs.opacity) < 0.05) return 0; // stepping aside is the fix
+            const t = el.getBoundingClientRect();
+            return [...document.querySelectorAll('.work__track img, .work__track figure, canvas')].filter(e => { const r = e.getBoundingClientRect(); return r.width > 0 && Math.min(r.right, t.right) - Math.max(r.left, t.left) > 2 && Math.min(r.bottom, t.bottom) - Math.max(r.top, t.top) > 2; }).map(e => e.tagName.toLowerCase()).length;
+          });
+          if (hit) out.push(`the tag covers ${hit} Work track element(s)`);
+        }
+      }
+      // #contact: all accounted for in the bag, one screw in the footer
+      await page.evaluate(() => document.querySelector('#contact').scrollIntoView());
+      s = await waitFor(/^0 left over$/i);
+      want(s, /^0 left over$/i, 'at #contact');
+      await page.evaluate(() => scrollTo(0, document.documentElement.scrollHeight));
+      await sleep(1100);
+      const btn = await page.evaluate(() => {
+        const b = document.querySelector('.footer .screw-btn');
+        if (!b) return null;
+        const r = b.getBoundingClientRect();
+        return { tag: b.tagName, name: (b.getAttribute('aria-label') || b.textContent).trim(), w: r.width, h: r.height, type: b.getAttribute('type') };
+      });
+      if (!btn) out.push('no .screw-btn in the footer');
+      else {
+        if (btn.tag !== 'BUTTON' || btn.type !== 'button') out.push(`the footer screw is a ${btn.tag} (type ${btn.type}), expected button type=button`);
+        if (!/screw/i.test(btn.name)) out.push(`the footer screw is named "${btn.name}"`);
+        if (btn.w < 43.5 || btn.h < 43.5) out.push(`the footer screw is ${btn.w.toFixed(0)}x${btn.h.toFixed(0)}`);
+        if (viewport.mobile) await page.tap('.footer .screw-btn');
+        else { await page.focus('.footer .screw-btn'); await page.keyboard.press('Enter'); } // keyboard-operable
+        s = await waitFor(/^all accounted for$/i, 3000);
+        want(s, /^all accounted for$/i, 'after the footer screw is tapped');
+        await sleep(700);
+        s = await read();
+        if (s && !s.shown) out.push('the tag is not shown after the tap');
+        if (!viewport.mobile) {
+          const hits = (await overlaps(page, ['.screws', '.btn', 'h1', 'h2', 'h3', 'h4', 'p', 'a', 'button', 'span'])).filter(m => m.includes('.screws['));
+          hits.forEach(m => out.push(`in the footer: ${m}`));
+        }
+      }
+      if (viewport.mobile) {
+        await page.evaluate(() => scrollTo(0, 0));
+        await sleep(600);
+        await page.click('.menu-btn');
+        await sleep(1000);
+        s = await read();
+        if (s && s.shown) out.push('.screws is shown while the menu is open');
+      }
+      return out;
+    },
+  },
+  // D2: a reload part-way down shows the count for that position, and no more screws are taken than were passed
+  screwshash: {
+    viewports: ['1440x900', '390x844'],
+    path: '#process',
+    run: async ({ page }) => {
+      const out = [];
+      await sleep(1500);
+      const read = () => page.evaluate(() => { const t = document.querySelector('.screws'); return t ? t.textContent.replace(/\s+/g, ' ').trim() : null; });
+      let s = null;
+      for (let i = 0; i < 20; i++) { s = await read(); if (/^left over: 2$/i.test(s || '')) break; await sleep(250); }
+      if (!/^left over: 2$/i.test(s || '')) out.push(`landing on #process the tag reads "${s}", expected "Left over: 2"`);
+      await page.evaluate(() => scrollTo(0, 0));
+      await sleep(1200);
+      const after = await read();
+      if (!/^left over: 2$/i.test(after || '')) out.push(`after scrolling back to the top the tag reads "${after}", expected it to stay at 2`);
+      return out;
+    },
+  },
+  screwscontact: {
+    viewports: ['1440x900', '390x844'],
+    path: '#contact',
+    run: async ({ page }) => {
+      await sleep(1500);
+      let s = null;
+      for (let i = 0; i < 20; i++) { s = await page.evaluate(() => { const t = document.querySelector('.screws'); return t ? t.textContent.replace(/\s+/g, ' ').trim() : null; }); if (/^0 left over$/i.test(s || '')) break; await sleep(250); }
+      return /^0 left over$/i.test(s || '') ? [] : [`landing on #contact the tag reads "${s}", expected "0 left over"`];
+    },
+  },
+  // D2 under reduced motion: no pins, so the count follows the sections; the numbers change at once
+  screwsrm: {
+    viewports: ['1440x900', '390x844'],
+    reducedMotion: true,
+    run: async ({ page }) => {
+      const out = [];
+      await sleep(1200);
+      const read = () => page.evaluate(() => {
+        const t = document.querySelector('.screws');
+        if (!t) return null;
+        const live = e => getComputedStyle(e).animationName !== 'none' || (parseFloat(getComputedStyle(e).transitionDuration) > 0 && /transform|opacity|all/.test(getComputedStyle(e).transitionProperty));
+        return { text: t.textContent.replace(/\s+/g, ' ').trim(), anim: [...t.querySelectorAll('*'), t].some(live) };
+      });
+      let s = await read();
+      if (!s) return ['no .screws'];
+      if (!/^left over: 12$/i.test(s.text)) out.push(`at the top the tag reads "${s.text}"`);
+      await page.evaluate(() => document.querySelector('#contact').scrollIntoView());
+      await sleep(600);
+      s = await read();
+      if (!/^0 left over$/i.test(s.text)) out.push(`at #contact the tag reads "${s.text}"`);
+      if (s.anim) out.push('the tag animates under reduced motion');
+      return out;
+    },
+  },
+  // D2: the tag is decorative and needs JS; without it (or without the CDN) it is not shown, never a broken count
+  screwsstatic: {
+    viewports: ['1440x900'],
+    noJs: true,
+    run: async ({ page }) => page.evaluate(() => [...document.querySelectorAll('.screws, .screw-btn')].filter(e => e.getClientRects().length).map(e => `${e.className} is shown without JS`)),
+  },
+  screwsnocdn: {
+    viewports: ['1440x900'],
+    blockCdn: true,
+    run: async ({ page }) => { await sleep(3000); return page.evaluate(() => [...document.querySelectorAll('.screws, .screw-btn')].filter(e => e.getClientRects().length).map(e => `${e.className} is shown without the CDN`)); },
+  },
+  // D2: short screens get no tag
+  screwsshort: {
+    viewports: ['844x390'],
+    run: async ({ page }) => { await sleep(1200); return page.evaluate(() => [...document.querySelectorAll('.screws')].filter(e => e.getClientRects().length).map(() => '.screws is shown on a screen under 500 px tall')); },
+  },
   // under reduced motion the vial is a still picture
   levelrm: {
     viewports: ['1440x900', '390x844'],

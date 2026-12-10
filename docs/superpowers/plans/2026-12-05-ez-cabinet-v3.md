@@ -133,6 +133,7 @@ These are the inputs a real visitor will hit that no task's main tests cover. Ea
 | Task 19 | 1,780,504 | +24,484 vs 1,756,020 at f98ac3c (Box Count: the price engine, message, ZIP check and builder wiring in js/core.js; the section markup and CSS in index.html) |
 | Task 20 | 1,795,567 | +14,912 vs 1,780,655 at 3f2f2d5 (Box Count sending: buttons, QR, clipboard, "Didn't open?" panel and the sheet in js/core.js; the dialog, the CTA block, the quote-button wording and CSS in index.html) |
 | Task 21 | 1,795,888 | +321 vs 1,795,567 at 99e87cc (the level vial and bubble ticker, three swallowtail clip-paths and the footer tag, less the badge markup, CSS and spin) |
+| Task 22 | 1,802,131 | +6,243 vs 1,795,888 at 0a15654 (the screws tag and footer screw button, their CSS and the count script in index.html, the `land0`-`land7` labels; the footer wordmark's padding became a margin) |
 
 ## Progress (full-suite counts at each checkpoint)
 

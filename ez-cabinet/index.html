@@ -387,6 +387,31 @@ html:not(.js) .header{position:absolute}
 .brand:hover .brand__mark,.brand:focus-visible .brand__mark{background:var(--brass);color:var(--ink);box-shadow:none}
 .level{flex:none;width:3.5rem;height:1rem;overflow:visible;color:var(--brass)}
 .ohio-tag{display:inline-block;padding:.35rem 1.15rem .35rem .65rem;background:var(--brass);color:var(--ink);font:500 .68rem/1 var(--f-mono);letter-spacing:.14em;text-transform:uppercase;clip-path:polygon(0 0,100% 0,88% 50%,100% 100%,0 100%)}
+.screws{display:none}
+.screws-on .screws{display:block}
+.screws{position:fixed;z-index:61;left:6px;bottom:1rem;box-sizing:border-box;width:1.7rem;padding:1.4rem .15rem 1.55rem;background:var(--ink);color:var(--bone);font:500 .62rem/1.2 var(--f-mono);letter-spacing:.12em;text-transform:uppercase;white-space:nowrap;pointer-events:none;clip-path:polygon(0 0,100% 0,100% 100%,50% 91%,0 100%);writing-mode:vertical-rl;transition:opacity .4s var(--ease-out),visibility 0s}
+.screws::before{content:"";position:absolute;top:.5rem;left:50%;width:.55rem;height:.55rem;margin-left:-.275rem;border-radius:50%;background:linear-gradient(135deg,transparent 44%,var(--ink) 44% 56%,transparent 56%),var(--brass)}
+.screws__in{display:block;transform:rotate(180deg);text-align:center}
+.screws__n{display:inline-block;font-weight:700;color:var(--brass)}
+.screws__n.is-tick{animation:screw-tick .6s var(--ease-out)}
+@keyframes screw-tick{from{opacity:.2;transform:translateY(-.5em)}to{opacity:1;transform:none}}
+@media (prefers-reduced-motion:reduce){.screws__n.is-tick{animation:none}.screws{transition:none}}
+.menu-open .screws,.sheet-open .screws{visibility:hidden;opacity:0;transition-delay:0s}
+.work-pin .screws{visibility:hidden;opacity:0;transition-delay:0s}
+@media (max-height:499px){.screws-on .screws{display:none}}
+@media (max-width:899px){
+  /* phones: in the header, tucked under the brand row */
+  .screws{left:var(--margin);right:auto;top:calc(1.1rem + 2.75rem + .15rem);bottom:auto;width:auto;height:1.3rem;padding:0 1.1rem 0 1.4rem;line-height:1.3rem;writing-mode:horizontal-tb;clip-path:polygon(0 0,100% 0,92% 50%,100% 100%,0 100%)}
+  .screws::before{top:50%;left:.55rem;margin:-.275rem 0 0}
+  .screws__in{transform:none}
+  .header.is-hidden + .screws{visibility:hidden;opacity:0}
+}
+.screw-btn{position:relative;display:inline-flex;align-items:center;justify-content:center;width:2.75rem;height:2.75rem;margin-left:.4rem;vertical-align:middle;color:var(--brass);border-radius:50%}
+.screw-btn svg{width:1.5rem;height:1.5rem;transition:transform .6s var(--ease-out),opacity .6s var(--ease-out)}
+.screw-btn:hover svg,.screw-btn:focus-visible svg{transform:rotate(90deg)}
+.screw-btn.is-bagged svg{transform:translateY(.5rem) rotate(180deg);opacity:.35}
+html:not(.screws-on) .screw-btn{display:none}
+@media (prefers-reduced-motion:reduce){.screw-btn svg{transition:none}}
 .brand__name{font-size:.68rem;line-height:1.2;font-weight:700;letter-spacing:.14em;text-transform:uppercase}
 .nav{grid-column:5/span 4;display:flex;justify-content:center;gap:clamp(1.1rem,2.2vw,2.5rem);font-size:.74rem;font-weight:500;letter-spacing:.14em;text-transform:uppercase}
 .header__act{grid-column:9/span 4;justify-self:end;display:flex;align-items:center;gap:clamp(1rem,1.8vw,1.75rem)}
@@ -929,7 +954,7 @@ textarea.bc-input{min-height:6.5rem;resize:vertical;line-height:1.45}
 .footer__totop{display:inline-flex;align-items:center;min-height:2.75rem;gap:.7rem;font-size:.74rem;font-weight:700;letter-spacing:.14em;text-transform:uppercase}
 .footer__totop .arrow{width:1rem;height:1rem;transform:rotate(-90deg);transition:transform .7s var(--ease-out)}
 .footer__totop:hover .arrow,.footer__totop:focus-visible .arrow{transform:rotate(-90deg) translate(.15rem,0)}
-.footer__mark{margin-top:clamp(4rem,8vw,7rem);padding-inline:var(--margin);font:900 19.6vw/.8 var(--f-display);text-transform:uppercase;letter-spacing:-.03em;white-space:nowrap;text-align:center;color:var(--bone)}
+.footer__mark{margin:clamp(4rem,8vw,7rem) var(--margin) 0;font:900 19.6vw/.8 var(--f-display);text-transform:uppercase;letter-spacing:-.03em;white-space:nowrap;text-align:center;color:var(--bone)}
 .footer__mark .b{color:var(--brass)}
 .footer__base{padding-block:1.5rem;margin-top:1.5rem;border-top:1px solid rgba(238,231,219,.14);row-gap:.6rem;font-size:.68rem;font-weight:500;letter-spacing:.14em;text-transform:uppercase;color:var(--muted-ink)}
 .footer__base > *:nth-child(1){grid-column:1/span 5}
@@ -1119,6 +1144,9 @@ textarea.bc-input{min-height:6.5rem;resize:vertical;line-height:1.45}
   </div>
   <button class="menu-btn" type="button" aria-expanded="false" aria-controls="menu"><span class="menu-btn__label">Menu</span><span class="menu-btn__icon" aria-hidden="true"><i></i><i></i></span></button>
 </header>
+<!-- D2: the hardware-bag tag. Decorative (the count is a joke, not information); shown once the page script runs.
+     Phones: tucked into the header; desktop: fixed in the left margin, clear of the text. -->
+<p class="screws" aria-hidden="true"><span class="screws__in"><span class="screws__pre">Left over: </span><span class="screws__n">12</span><span class="screws__post"></span></span></p>
 
 <div class="menu" id="menu" hidden>
   <nav aria-label="Mobile">
@@ -1999,7 +2027,7 @@ textarea.bc-input{min-height:6.5rem;resize:vertical;line-height:1.45}
       </div>
       <div class="footer__col">
         <a class="footer__totop" href="#top" data-scroll-top>Back to top<svg class="arrow" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h16M14 6l6 6-6 6" fill="none" stroke="currentColor" stroke-width="1.8"/></svg></a>
-        <span class="ohio-tag">Built in Ohio</span>
+        <span class="ohio-tag">Built in Ohio</span><button class="screw-btn" type="button" aria-label="Put the last screw in the bag"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9" fill="currentColor"/><path d="M12 6.5v11M6.5 12h11" stroke="var(--ink)" stroke-width="2"/></svg></button><span class="visually-hidden" role="status" data-screw-live></span>
       </div>
     </div>
     <p class="footer__mark" aria-hidden="true">EZ Cabinet<span class="b">.</span></p>
@@ -3271,6 +3299,52 @@ textarea.bc-input{min-height:6.5rem;resize:vertical;line-height:1.45}
     }));
   }
 
+  /* ============================================================= SCREWS */
+  // D2: the hardware-bag tag. 12 screws left over; the frame's eight flights each take one as they land (labels land0-7
+  // on the assembly timeline), and Services, Process, Work and Reviews each take one as their top passes mid-screen.
+  // The count is computed from where the page is and only ever goes down (`taken`), so scrolling back, a reload part-way
+  // down or a #hash jump all show the right number. The tag is decorative (aria-hidden); the footer screw is the one
+  // control, and it is a real button. Without the CDN this script never runs and the CSS keeps both hidden.
+  const SCREW_FLIGHTS = 8, SCREW_TOTAL = 12;
+  let asmTl = null; // the assembly timeline while its pin is built
+  function screws() {
+    const tag = $('.screws'), btn = $('.screw-btn'), live = $('[data-screw-live]');
+    if (!tag) return;
+    const pre = $('.screws__pre', tag), num = $('.screws__n', tag), post = $('.screws__post', tag);
+    const stops = ['#services', '#process', '#work', '#reviews'].map(q => $(q)).filter(Boolean);
+    let taken = 0, bagged = false, shown = -1;
+    const render = () => {
+      const left = SCREW_TOTAL - taken, key = bagged ? -1 : left;
+      if (key === shown) return;
+      shown = key;
+      if (bagged) { pre.textContent = 'All accounted for'; num.textContent = ''; post.textContent = ''; }
+      else { pre.textContent = left ? 'Left over: ' : ''; num.textContent = left; post.textContent = left ? '' : ' left over'; }
+      if (!reduce && !bagged) { num.classList.remove('is-tick'); void num.offsetWidth; num.classList.add('is-tick'); }
+    };
+    screwsSync = () => {
+      const mid = innerHeight / 2, asm = $('#assembly');
+      let f = 0;
+      if (asmTl) for (let i = 0; i < SCREW_FLIGHTS; i++) if (asmTl.time() >= (asmTl.labels['land' + i] ?? Infinity) - 1e-6) f++;
+      if (asm && asm.getBoundingClientRect().bottom <= mid) f = SCREW_FLIGHTS;
+      const n = Math.min(SCREW_TOTAL, f + stops.filter(el => el.getBoundingClientRect().top < mid).length);
+      if (n > taken) { taken = n; render(); }
+    };
+    if (btn) btn.addEventListener('click', () => {
+      if (bagged) return;
+      bagged = true;
+      btn.classList.add('is-bagged');
+      btn.setAttribute('aria-label', 'The last screw is in the bag');
+      if (live) live.textContent = 'The last screw is in the bag. All accounted for.';
+      if (matchMedia('(max-width:899px)').matches) $('.header').classList.remove('is-hidden'); // on phones the tag rides in the header: bring it back to show the result
+      render();
+    });
+    window.addEventListener('scroll', screwsSync, { passive: true });
+    ScrollTrigger.addEventListener('refresh', screwsSync);
+    html.classList.add('screws-on');
+    screwsSync();
+  }
+  let screwsSync = () => {};
+
   /* ============================================================ ASSEMBLY */
   // assembly-data:start
   // generated by tools/assembly_drawing.py: exploded offsets in SVG units, keys in build order;
@@ -3414,6 +3488,7 @@ textarea.bc-input{min-height:6.5rem;resize:vertical;line-height:1.45}
         const t = tl.time(), idx = marks.filter(m => t >= m).length, label = String(idx + 1).padStart(2, '0');
         if (no.textContent !== label) no.textContent = label;
         draw3D();
+        screwsSync();
       },
       scrollTrigger: {
         trigger: sec, start: 'top top', end: () => '+=' + Math.round(innerHeight * (desktop ? 3.2 : 2.6)),
@@ -3422,6 +3497,7 @@ textarea.bc-input{min-height:6.5rem;resize:vertical;line-height:1.45}
         onScrubComplete: self => { if (!self.isActive) draw3D(true); } // the scrub settled past the pin: one frame to match
       }
     });
+    asmTl = tl;
     // G's tweens (plain objects; lazy off, so no 3D frame reads a value a tick late)
     const g = (target, vars, at) => tl.to(target, { lazy: false, ...vars }, at);
     tl.to(strokes, { strokeDashoffset: 0, autoRound: false, duration: 1.1, stagger: { amount: 0.5 } }, 0)
@@ -3449,6 +3525,7 @@ textarea.bc-input{min-height:6.5rem;resize:vertical;line-height:1.45}
       tl.to(els, { x: 0, y: 0, duration: 0.42, ease: E.inOut }, t)
         .to(f.map(p => $(`.callout[data-for="${p}"]`, svg)), { opacity: 0, duration: 0.2 }, t);
       g(flightG[i], { left: 0, duration: 0.42, ease: E.inOut }, t);
+      if (i < SCREW_FLIGHTS) tl.addLabel('land' + i, t + 0.42); // D2: this flight is home, one screw less left over
       // DOORS: once landed they swing open on their hinge lines and close again; only then do the pulls set off
       if (f.includes('door-l')) {
         const home = t + 0.42;
@@ -3476,6 +3553,7 @@ textarea.bc-input{min-height:6.5rem;resize:vertical;line-height:1.45}
       .to({}, { duration: 0.6 });
 
     return () => {
+      asmTl = null;
       if (asmView === view) { down3D(); asmView = null; } // the 3D goes with this pin: canvas, class and callouts back
       ScrollTrigger.removeEventListener('refreshInit', unfit);
       ScrollTrigger.removeEventListener('refresh', fit);
@@ -3693,6 +3771,7 @@ textarea.bc-input{min-height:6.5rem;resize:vertical;line-height:1.45}
       scrollTrigger: {
         trigger: sec, start: 'top top', end: () => '+=' + dist(), pin: true, toggleClass: { targets: sec, className: 'is-pinned' }, scrub: 1,
         anticipatePin: 1, refreshPriority: 1, invalidateOnRefresh: true, onRefresh: measure,
+        onToggle: self => html.classList.toggle('work-pin', self.isActive), // D2: the tag steps aside while the track slides past
         onUpdate: self => {
           const mid = self.progress * dist() + innerWidth / 2;
           let best = 0, bd = Infinity;
@@ -4121,6 +4200,7 @@ textarea.bc-input{min-height:6.5rem;resize:vertical;line-height:1.45}
     });
     return (firstSequence || Promise.resolve()).then(async () => { // no breakpoint query matches at some fractional widths
       frameSystems();
+      screws();
       headerHide();
       cursor();
       magnetic();
