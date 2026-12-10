@@ -814,6 +814,53 @@ async function overlaps(page, selectors) {
   }, selectors);
 }
 
+/** D9 mobile work layout assertions, shared by workmobile and workmobilenocdn. */
+async function workMobileRun({ page, viewport }) {
+  const out = [];
+  await page.evaluate(() => scrollTo(0, document.querySelector('.work').getBoundingClientRect().top + scrollY));
+  await sleep(1200);
+  const read = () => page.evaluate(() => {
+    const sec = document.querySelector('.work'), track = sec.querySelector('.work__track'), cards = [...sec.querySelectorAll('.work-card')];
+    const intro = sec.querySelector('.work__intro'), hud = sec.querySelector('.work__hud'), count = hud && hud.querySelector('span'), bar = sec.querySelector('.work__hud-bar'), fill = sec.querySelector('.work__hud-fill');
+    const vw = innerWidth, vh = innerHeight;
+    const ratio = i => { const r = i.getBoundingClientRect(); const w = Math.max(0, Math.min(r.right, vw) - Math.max(r.left, 0)), h = Math.max(0, Math.min(r.bottom, vh) - Math.max(r.top, 0)); return r.width && r.height ? (w * h) / (r.width * r.height) : 0; };
+    const c0 = cards[0].getBoundingClientRect(), c1 = cards[1].getBoundingClientRect();
+    const cs = hud && getComputedStyle(hud), b = bar && bar.getBoundingClientRect();
+    return {
+      top: sec.getBoundingClientRect().top, n: cards.length, vw,
+      introIn: !!intro && track.contains(intro), introBottom: intro && intro.getBoundingClientRect().bottom, trackTop: track.getBoundingClientRect().top,
+      best: Math.max(...cards.flatMap(c => [...c.querySelectorAll('img')]).map(ratio)),
+      w0: c0.width, peek: vw - c1.left, left0: c0.left,
+      hud: !!hud, shown: !!hud && cs.display !== 'none' && cs.visibility !== 'hidden', aria: hud && hud.getAttribute('aria-hidden'),
+      text: count ? count.textContent.replace(/\s+/g, ' ').trim() : null,
+      barW: b ? b.width : 0, fill: fill ? (new DOMMatrix(getComputedStyle(fill).transform).a) : -1,
+    };
+  });
+  let m = await read();
+  if (Math.abs(m.top) > 2) out.push(`.work top is ${m.top.toFixed(0)}, expected 0`);
+  if (m.introIn) out.push('the intro is inside the track, expected above it');
+  else if (m.introBottom > m.trackTop + 1) out.push(`the intro ends at ${m.introBottom.toFixed(0)}, below the track's top ${m.trackTop.toFixed(0)}`);
+  if (m.best < 0.5) out.push(`best card photo is ${(m.best * 100).toFixed(0)}% in view at section entry, want 50%+`);
+  if (Math.abs(m.w0 - m.vw * 0.82) > 1.5) out.push(`card is ${m.w0.toFixed(1)}px wide, want 82vw (${(m.vw * 0.82).toFixed(1)})`);
+  if (Math.abs(m.peek - m.vw * 0.09) > 2) out.push(`next card peeks ${m.peek.toFixed(1)}px, want 9vw (${(m.vw * 0.09).toFixed(1)})`);
+  const pad = String(m.n).padStart(2, '0');
+  if (!m.hud || !m.shown) out.push('the counter is not displayed');
+  else {
+    if (m.aria !== 'true') out.push('the counter is not aria-hidden="true"');
+    if (m.text !== `01 / ${pad}`) out.push(`counter reads "${m.text}", expected "01 / ${pad}"`);
+    if (!(m.barW > 20)) out.push(`the progress hairline is ${m.barW.toFixed(0)}px wide`);
+    if (!(m.fill > 0.05 && m.fill < 1)) out.push(`the hairline fill is ${m.fill} at card 1, expected a share of the bar`);
+  }
+  const first = m.fill;
+  await page.evaluate(() => { const t = document.querySelector('.work__track'), c = document.querySelectorAll('.work-card'); t.scrollTo({ left: c[1].offsetLeft - c[0].offsetLeft, behavior: 'instant' }); });
+  await sleep(900);
+  m = await read();
+  if (m.text !== `02 / ${pad}`) out.push(`after snapping to card 2 the counter reads "${m.text}", expected "02 / ${pad}"`);
+  if (!(m.fill > first + 0.05)) out.push(`the hairline fill went ${first} -> ${m.fill} on card 2, expected it to grow`);
+  return out;
+
+}
+
 /** True if elementFromPoint at the element's centre is the element or a descendant. */
 async function visibleAt(page, selector) {
   return page.evaluate(sel => {
@@ -3783,53 +3830,9 @@ const CHECKS = {
   },
   // D9 mobile work layout: the intro above the track (no photo at section entry), 82vw cards with a 9vw peek, an "01 / 05" counter
   // that counts the real .work-card elements, and a progress hairline
-  workmobile: {
-    viewports: ['390x844', '375x667', '844x390'],
-    run: async ({ page, viewport }) => {
-      const out = [];
-      await page.evaluate(() => scrollTo(0, document.querySelector('.work').getBoundingClientRect().top + scrollY));
-      await sleep(1200);
-      const read = () => page.evaluate(() => {
-        const sec = document.querySelector('.work'), track = sec.querySelector('.work__track'), cards = [...sec.querySelectorAll('.work-card')];
-        const intro = sec.querySelector('.work__intro'), hud = sec.querySelector('.work__hud'), count = hud && hud.querySelector('span'), bar = sec.querySelector('.work__hud-bar'), fill = sec.querySelector('.work__hud-fill');
-        const vw = innerWidth, vh = innerHeight;
-        const ratio = i => { const r = i.getBoundingClientRect(); const w = Math.max(0, Math.min(r.right, vw) - Math.max(r.left, 0)), h = Math.max(0, Math.min(r.bottom, vh) - Math.max(r.top, 0)); return r.width && r.height ? (w * h) / (r.width * r.height) : 0; };
-        const c0 = cards[0].getBoundingClientRect(), c1 = cards[1].getBoundingClientRect();
-        const cs = hud && getComputedStyle(hud), b = bar && bar.getBoundingClientRect();
-        return {
-          top: sec.getBoundingClientRect().top, n: cards.length, vw,
-          introIn: !!intro && track.contains(intro), introBottom: intro && intro.getBoundingClientRect().bottom, trackTop: track.getBoundingClientRect().top,
-          best: Math.max(...cards.flatMap(c => [...c.querySelectorAll('img')]).map(ratio)),
-          w0: c0.width, peek: vw - c1.left, left0: c0.left,
-          hud: !!hud, shown: !!hud && cs.display !== 'none' && cs.visibility !== 'hidden', aria: hud && hud.getAttribute('aria-hidden'),
-          text: count ? count.textContent.replace(/\s+/g, ' ').trim() : null,
-          barW: b ? b.width : 0, fill: fill ? (new DOMMatrix(getComputedStyle(fill).transform).a) : -1,
-        };
-      });
-      let m = await read();
-      if (Math.abs(m.top) > 2) out.push(`.work top is ${m.top.toFixed(0)}, expected 0`);
-      if (m.introIn) out.push('the intro is inside the track, expected above it');
-      else if (m.introBottom > m.trackTop + 1) out.push(`the intro ends at ${m.introBottom.toFixed(0)}, below the track's top ${m.trackTop.toFixed(0)}`);
-      if (m.best < 0.5) out.push(`best card photo is ${(m.best * 100).toFixed(0)}% in view at section entry, want 50%+`);
-      if (Math.abs(m.w0 - m.vw * 0.82) > 1.5) out.push(`card is ${m.w0.toFixed(1)}px wide, want 82vw (${(m.vw * 0.82).toFixed(1)})`);
-      if (Math.abs(m.peek - m.vw * 0.09) > 2) out.push(`next card peeks ${m.peek.toFixed(1)}px, want 9vw (${(m.vw * 0.09).toFixed(1)})`);
-      const pad = String(m.n).padStart(2, '0');
-      if (!m.hud || !m.shown) out.push('the counter is not displayed');
-      else {
-        if (m.aria !== 'true') out.push('the counter is not aria-hidden="true"');
-        if (m.text !== `01 / ${pad}`) out.push(`counter reads "${m.text}", expected "01 / ${pad}"`);
-        if (!(m.barW > 20)) out.push(`the progress hairline is ${m.barW.toFixed(0)}px wide`);
-        if (!(m.fill > 0.05 && m.fill < 1)) out.push(`the hairline fill is ${m.fill} at card 1, expected a share of the bar`);
-      }
-      const first = m.fill;
-      await page.evaluate(() => { const t = document.querySelector('.work__track'), c = document.querySelectorAll('.work-card'); t.scrollTo({ left: c[1].offsetLeft - c[0].offsetLeft, behavior: 'instant' }); });
-      await sleep(900);
-      m = await read();
-      if (m.text !== `02 / ${pad}`) out.push(`after snapping to card 2 the counter reads "${m.text}", expected "02 / ${pad}"`);
-      if (!(m.fill > first + 0.05)) out.push(`the hairline fill went ${first} -> ${m.fill} on card 2, expected it to grow`);
-      return out;
-    },
-  },
+  workmobile: { viewports: ['390x844', '375x667', '844x390'], run: ctx => workMobileRun(ctx) },
+  // the same layout with the CDN blocked: nothing in it needs GSAP
+  workmobilenocdn: { viewports: ['390x844'], blockCdn: true, run: ctx => workMobileRun(ctx) },
   // D9 type tiers: L (services, work, FAQ) is clamp(4rem,9vw,9.5rem); the pinned titles are 0.6 x L and never under 56 px
   typescale: {
     viewports: ['1440x900', '1200x609'],
