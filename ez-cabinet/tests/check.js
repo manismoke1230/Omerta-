@@ -224,6 +224,143 @@ async function buildSendJob(fr) {
 }
 const norm = t => t.replace(/’/g, "'");
 
+/** D6: the fridge sheet. In print media only #fridge shows, on exactly one Letter page, with and without a result, inline and in the sheet. */
+async function printRun(ctx) {
+  const { page, consoleErrors, consoleWarnings } = ctx;
+  const out = [];
+  const pages = async () => ((await page.pdf({ format: 'Letter' })).toString('latin1').match(/\/Type\s*\/Page\b(?!s)/g) || []).length;
+  const snap = () => page.evaluate(() => {
+    const shown = e => e.getClientRects().length > 0 && getComputedStyle(e).visibility !== 'hidden';
+    const f = document.getElementById('fridge');
+    const txt = e => e ? e.textContent.replace(/\s+/g, ' ').trim() : '';
+    const others = Array.from(document.body.children).filter(e => e !== f && getComputedStyle(e).display !== 'none').map(e => e.tagName.toLowerCase() + (e.className ? '.' + e.className : ''));
+    const faq = document.getElementById('faq-ready');
+    const job = f && f.querySelector('.fridge__job');
+    const ink = 'rgb(13, 12, 10)';
+    const inkless = [], fills = [];
+    if (f) f.querySelectorAll('*').forEach(e => {
+      if (!shown(e)) return;
+      const cs = getComputedStyle(e);
+      if (Array.from(e.childNodes).some(n => n.nodeType === 3 && n.textContent.trim()) && cs.color !== ink) inkless.push(`${e.className || e.tagName} ${cs.color}`);
+      if (cs.backgroundColor !== 'rgba(0, 0, 0, 0)' || cs.backgroundImage !== 'none') fills.push(`${e.className || e.tagName} ${cs.backgroundColor} ${cs.backgroundImage.slice(0, 30)}`);
+    });
+    const pageRule = Array.from(document.styleSheets).some(sh => { try { return Array.from(sh.cssRules).some(r => r.constructor.name === 'CSSPageRule' && r.style.margin); } catch (e) { return false; } });
+    return {
+      has: !!f, shown: !!f && shown(f), others, inkless, fills, pageMargin: pageRule,
+      name: txt(f && f.querySelector('.fridge__name')), tel: txt(f && f.querySelector('.fridge__tel')),
+      job: !!job && shown(job), parts: job ? Array.from(job.querySelectorAll('.bc-parts li')).map(txt) : [],
+      price: txt(job && job.querySelector('.bc-price')), msg: job && job.querySelector('.fridge__msg') ? job.querySelector('.fridge__msg').textContent : null,
+      jobText: txt(job),
+      controls: f ? Array.from(f.querySelectorAll('button, textarea, input, select, a, svg, img, canvas')).filter(shown).map(e => e.tagName.toLowerCase()) : [],
+      readyQ: txt(f && f.querySelector('.fridge__ready h2')), readyA: txt(f && f.querySelector('.fridge__ready p')),
+      faqQ: txt(faq && faq.querySelector('.faq__q')), faqA: txt(faq && faq.querySelector('.faq__a p')),
+    };
+  });
+  const base = (label, r) => {
+    if (!r.has) { out.push(`${label}: no #fridge`); return false; }
+    if (!r.shown) out.push(`${label}: #fridge does not show in print`);
+    if (r.others.length) out.push(`${label}: other things show in print: ${r.others.slice(0, 5).join(', ')}`);
+    if (r.controls.length) out.push(`${label}: controls or images in the sheet: ${r.controls.join(', ')}`);
+    if (r.inkless.length) out.push(`${label}: lettering not in --ink: ${r.inkless.slice(0, 3).join('; ')}`);
+    if (r.fills.length) out.push(`${label}: background fills: ${r.fills.slice(0, 3).join('; ')}`);
+    if (!r.name) out.push(`${label}: no business name`);
+    if (!r.tel.includes('(707) 849-7077')) out.push(`${label}: phone reads "${r.tel}"`);
+    if (!r.faqA || r.readyA !== r.faqA) out.push(`${label}: ready text "${r.readyA}" is not the FAQ answer "${r.faqA}"`);
+    if (!r.faqQ || r.readyQ !== r.faqQ) out.push(`${label}: ready heading "${r.readyQ}" is not the FAQ question "${r.faqQ}"`);
+    if (!r.pageMargin) out.push(`${label}: no @page margin`);
+    return true;
+  };
+
+  // 1. screen: the sheet is not there
+  const s0 = await page.evaluate(() => { const f = document.getElementById('fridge'); return f ? f.getClientRects().length : -1; });
+  if (s0 !== 0) out.push(`#fridge is ${s0 < 0 ? 'missing' : 'visible'} on screen`);
+
+  // 2. Ctrl+P before any result: name, phone and the ready text, no empty result frame, one page
+  await page.emulateMedia({ media: 'print' });
+  await page.evaluate(() => window.dispatchEvent(new Event('beforeprint')));
+  let r = await snap();
+  if (base('no result', r) && r.job) out.push('no result: an empty result frame prints');
+  let n = await pages();
+  if (n !== 1) out.push(`no result: ${n} pages, expected 1`);
+  await page.emulateMedia({ media: 'screen' });
+
+  // 3. a result, with the message edited
+  await buildSendJob(page);
+  await page.fill('#bc-message', (await page.inputValue('#bc-message')) + '\nBring the allen key set.');
+  await page.evaluate(() => { window.__printed = 0; window.print = () => { window.__printed++; }; });
+  const screen = await page.evaluate(() => ({
+    parts: Array.from(document.querySelectorAll('#boxcount-app .bc-parts li')).map(e => e.textContent.replace(/\s+/g, ' ').trim()),
+    price: document.querySelector('#bc-price').textContent.replace(/\s+/g, ' ').trim(),
+    msg: document.querySelector('#bc-message').value,
+  }));
+  const btn = page.locator('#boxcount-app #bc-print');
+  if (!(await btn.count())) { out.push('no Print button in Box Count'); return out; }
+  await btn.evaluate(e => e.scrollIntoView({ block: 'center' }));
+  await sleep(1300);
+  await btn.click();
+  if ((await page.evaluate(() => window.__printed)) !== 1) out.push('the Print button did not call window.print once');
+  await page.emulateMedia({ media: 'print' });
+  r = await snap();
+  if (base('result', r)) {
+    if (!r.job) out.push('result: no result block');
+    if (r.parts.join('|') !== screen.parts.join('|') || r.parts.length < 2) out.push(`result: job lines ${JSON.stringify(r.parts)} differ from the screen's ${JSON.stringify(screen.parts)}`);
+    if (!screen.price.includes('$') || !r.price.includes(screen.price)) out.push(`result: price "${r.price}" differs from the screen's "${screen.price}"`);
+    if (r.msg !== screen.msg || !r.msg.includes('Bring the allen key set.')) out.push('result: the message is not the visitor\'s edited text');
+  }
+  n = await pages();
+  if (n !== 1) out.push(`result: ${n} pages, expected 1`);
+
+  // 4. the same sheet while the Box Count dialog is open
+  await page.emulateMedia({ media: 'screen' });
+  await page.evaluate(() => window.EZ.openBox('furniture'));
+  await sleep(900);
+  if (!(await page.locator('#boxsheet #bc-print').count())) out.push('no Print button inside the Box Count dialog');
+  await page.emulateMedia({ media: 'print' });
+  await page.evaluate(() => window.dispatchEvent(new Event('beforeprint')));
+  const d = await snap();
+  if (base('dialog', d) && d.jobText !== r.jobText) out.push('dialog: the sheet differs from the inline one');
+  if (await page.evaluate(() => document.getElementById('boxsheet').getClientRects().length > 0)) out.push('dialog: the dialog itself prints');
+  n = await pages();
+  if (n !== 1) out.push(`dialog: ${n} pages, expected 1`);
+  await page.emulateMedia({ media: 'screen' });
+  await page.evaluate(() => document.getElementById('boxsheet').close());
+
+  // 5. Share: hidden without navigator.share; with it, called with the message; an AbortError is caught silently
+  const reopen = async () => {
+    await page.reload({ waitUntil: 'load' });
+    await page.waitForFunction(() => !document.querySelector('.loader'), null, { timeout: 15000 }).catch(() => {});
+    await sleep(500);
+    return buildSendJob(page);
+  };
+  await page.addInitScript(() => { Object.defineProperty(navigator, 'share', { value: undefined, configurable: true }); });
+  await reopen();
+  let sh = await page.evaluate(() => { const b = document.querySelector('#boxcount-app #bc-share'); return b ? b.getClientRects().length > 0 : null; });
+  if (sh !== false) out.push(`Share is ${sh === null ? 'missing from the DOM' : 'shown'} with navigator.share undefined, expected hidden`);
+  await page.addInitScript(() => {
+    window.__shared = [];
+    Object.defineProperty(navigator, 'share', {
+      configurable: true,
+      value: data => { window.__shared.push(data); return window.__shared.length > 1 ? Promise.reject(new DOMException('cancelled', 'AbortError')) : Promise.resolve(); },
+    });
+  });
+  const msg = await reopen();
+  const share = page.locator('#boxcount-app #bc-share');
+  sh = (await share.count()) ? await share.evaluate(b => b.getClientRects().length > 0) : null;
+  if (!sh) out.push('Share is not shown when navigator.share exists');
+  else {
+    await share.evaluate(e => e.scrollIntoView({ block: 'center' }));
+    await sleep(1300);
+    await share.click();
+    await sleep(200);
+    await share.click();   // the stub rejects this one with AbortError
+    await sleep(300);
+    const calls = await page.evaluate(() => window.__shared);
+    if (calls.length !== 2) out.push(`navigator.share was called ${calls.length} times, expected 2`);
+    else if (calls[0].text !== msg) out.push(`navigator.share text ${JSON.stringify(calls[0].text)} is not the message ${JSON.stringify(msg)}`);
+  }
+  return out.concat(consoleErrors.map(e => `console: ${e}`), consoleWarnings.filter(w => !WARN_OK.some(re => re.test(w))).map(w => `console warning: ${w}`));
+}
+
 /** C3 part 2: the buttons, the "Didn't open?" panel, the clipboard, the QR (desktop) and the service rows. */
 async function boxSendRun(ctx) {
   const { page, viewport } = ctx;
@@ -2942,6 +3079,7 @@ const CHECKS = {
   boxcountnocdn: { viewports: ['390x844'], blockCdn: true, run: ctx => boxCountRun(ctx, { cdn: false }) },
   // C3 part 2 (V24): the send buttons, the "Didn't open?" panel, the clipboard, the desktop QR and the service rows
   boxsend: { viewports: ['390x844', '1440x900'], run: ctx => boxSendRun(ctx) },
+  print: { viewports: ['1440x900'], run: ctx => printRun(ctx) },
   boxsendframe: {
     viewports: ['1440x900'],
     frame: { width: 1200, height: 609 },

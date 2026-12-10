@@ -971,6 +971,27 @@ textarea.bc-input{min-height:6.5rem;resize:vertical;line-height:1.45}
   .bc-qr{flex-direction:column;align-items:flex-start}
 }
 @media (prefers-reduced-motion:reduce){.sheet[open]{animation:sheet-fade .4s var(--ease-out)}@keyframes sheet-fade{from{opacity:0}to{opacity:1}}}
+/* ---------- The fridge sheet (D6): print shows only #fridge, one page, ink on the paper's white ---------- */
+.fridge{display:none}
+@page{margin:.6in}
+@media print{
+  html,body{height:auto!important;overflow:visible!important;background:none!important;color:var(--ink)!important}
+  body>*:not(.fridge){display:none!important}
+  .fridge{display:block;--fg:var(--ink);--fg-muted:var(--ink);--line:var(--ink);break-inside:avoid;color:var(--ink);font:400 10.5pt/1.45 var(--f-body);border:1.5pt solid var(--ink);padding:.3in}
+  .fridge__name{font:900 26pt/1 var(--f-display);letter-spacing:.01em;text-transform:uppercase}
+  .fridge__tel{margin-top:.15in;padding-bottom:.12in;border-bottom:1.5pt solid var(--ink);font:700 15pt/1 var(--f-mono);letter-spacing:.04em}
+  .fridge__job,.fridge__ready{margin-top:.22in}
+  .fridge__h{display:block;padding-bottom:.05in;border-bottom:.75pt solid var(--ink);font:500 8pt/1.3 var(--f-mono);letter-spacing:.14em;text-transform:uppercase}
+  .fridge__ready h2{margin:0;padding-bottom:.05in;border-bottom:.75pt solid var(--ink);font:500 8pt/1.3 var(--f-mono);letter-spacing:.14em;text-transform:uppercase}
+  .fridge__ready p{margin-top:.08in}
+  .fridge .bc-parts li{padding:.06in 0;border-bottom:.5pt solid var(--ink)}
+  .fridge .bc-part__text,.fridge .bc-part__key{color:var(--ink)}
+  .fridge .bc-estimate{margin-top:.15in}
+  .fridge .bc-tag{padding:.03in .08in;border:.75pt solid var(--ink);background:none;color:var(--ink);clip-path:none}
+  .fridge .bc-price{margin-top:.06in;font-size:30pt}
+  .fridge .bc-label,.fridge .bc-raises{margin-top:.04in;font-size:9.5pt}
+  .fridge__msg{margin-top:.08in;padding:.1in;border:.75pt solid var(--ink);font:400 9pt/1.4 var(--f-mono);white-space:pre-wrap;overflow-wrap:anywhere}
+}
 .review__job{margin-top:1.25rem;font:500 .68rem/1.4 var(--f-mono);letter-spacing:.12em;text-transform:uppercase;color:var(--fg-muted)}
 .reviews__feature .review__job{grid-column:2/span 10;margin-top:1.75rem}
 .reviews__feature blockquote{font-size:clamp(1.5rem,2.9vw,3.3rem);line-height:1.12}
@@ -2012,7 +2033,7 @@ textarea.bc-input{min-height:6.5rem;resize:vertical;line-height:1.45}
           <summary><span class="faq__q">Do you clean up after the job?</span><span class="faq__icon" aria-hidden="true"></span></summary>
           <div class="faq__a"><p>Yes. I make sure everything is clean and properly installed before I leave, and customers mention the clean-up in their reviews.</p></div>
         </details>
-        <details class="faq__item">
+        <details class="faq__item" id="faq-ready">
           <summary><span class="faq__q">What do I need to have ready?</span><span class="faq__icon" aria-hidden="true"></span></summary>
           <div class="faq__a"><p>Just the pieces and a clear path to the room. Instructions or a model number help me quote accurately, but I bring every tool, bit and level the job needs.</p></div>
         </details>
@@ -2112,6 +2133,14 @@ textarea.bc-input{min-height:6.5rem;resize:vertical;line-height:1.45}
     </div>
   </div>
 </footer>
+
+<!-- D6: the fridge sheet. Hidden on screen; in print it is the only thing on the page. core.js fills it from the Box Count result and the FAQ answer above. -->
+<section class="fridge" id="fridge">
+  <p class="fridge__name">EZ Cabinet Assembly &amp; Installation</p>
+  <p class="fridge__tel"></p>
+  <div class="fridge__job" hidden></div>
+  <div class="fridge__ready"><h2></h2><p></p></div>
+</section>
 
 <!-- C2: the sticky phone bar (phones). core.js shows it once the hero button has left the screen. -->
 <div class="callbar" aria-label="Contact">

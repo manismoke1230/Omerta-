@@ -338,9 +338,37 @@
         '<div class="bc-qr" id="bc-qr" hidden></div>' +
         '<a class="btn btn--line" id="bc-call" data-send href="' + EZ.telHref() + '">Call ' + EZ.CONTACT.display + '</a>' +
         '<button class="btn btn--line" id="bc-copy" type="button">Copy message</button>' +
+        '<button class="btn btn--line" id="bc-print" type="button">Print</button>' +
+        '<button class="btn btn--line" id="bc-share" type="button" hidden>Share</button>' +
         '<a class="u-link" id="bc-tt" target="_blank" rel="noopener" hidden>Prefer Thumbtack? \u2197<span class="visually-hidden"> (opens in a new tab)</span></a>' +
         '<p class="bc-copyhint" id="bc-copyhint" role="status"></p></div></div></div>';
       return '<div class="bc"><form class="bc-form" onsubmit="return false" novalidate>' + chips + P + common + '</form>' + sheet + '</div>';
+    };
+
+    // D6, the fridge sheet: #fridge is hidden on screen and is all that prints. It mirrors the result as it stands (job lines,
+    // price, the visitor's edited message) and the FAQ answer "What do I need to have ready?", so no copy lives twice.
+    var fridgeSync = function () {
+      var el = document.getElementById('fridge');
+      if (!el) return;
+      var job = el.querySelector('.fridge__job'), body = document.querySelector('#boxcount-app .bc-sheet__body');
+      var q = document.querySelector('#faq-ready .faq__q'), a = document.querySelector('#faq-ready .faq__a p');
+      var make = function (tag, cls, txt) { var n = document.createElement(tag); n.className = cls; n.textContent = txt; return n; };
+      el.querySelector('.fridge__tel').textContent = EZ.CONTACT.display;
+      job.textContent = '';
+      job.hidden = !body || body.hidden;
+      if (!job.hidden) {
+        var parts = body.querySelector('.bc-parts').cloneNode(true), est = body.querySelector('.bc-estimate').cloneNode(true);
+        Array.prototype.forEach.call(est.querySelectorAll('[hidden]'), function (n) { n.parentNode.removeChild(n); });
+        Array.prototype.forEach.call(est.querySelectorAll('[id]'), function (n) { n.removeAttribute('id'); });
+        job.appendChild(make('span', 'fridge__h', body.parentNode.querySelector('.bc-sheet__title').textContent));
+        job.appendChild(parts);
+        if (!body.querySelector('.bc-estimate').hidden) job.appendChild(est);
+        job.appendChild(make('span', 'fridge__h', body.querySelector('label[for="bc-message"]').textContent));
+        job.appendChild(make('div', 'fridge__msg', body.querySelector('#bc-message').value));
+      }
+      el.querySelector('.fridge__ready h2').textContent = q ? q.textContent : '';
+      el.querySelector('.fridge__ready p').textContent = a ? a.textContent : '';
+      el.querySelector('.fridge__ready').hidden = !q || !a;
     };
 
     var boxCount = function () {
@@ -480,6 +508,7 @@
       var send = function () {
         var href = EZ.smsHref($('#bc-message').value), text = $('#bc-text'), box = $('#bc-qr');
         text.setAttribute('href', href);
+        fridgeSync();
         text.hidden = fine;
         box.hidden = !fine;
         if (!fine) return;
@@ -501,6 +530,13 @@
         } catch (err) { select(); }
       });
       $('#bc-message').addEventListener('input', send);
+      // D6: Print fills the fridge sheet first; Share needs navigator.share, and a cancelled share is not an error
+      $('#bc-print').addEventListener('click', function () { fridgeSync(); window.print(); });
+      var shareBtn = $('#bc-share');
+      shareBtn.hidden = typeof navigator.share !== 'function';
+      shareBtn.addEventListener('click', function () {
+        try { Promise.resolve(navigator.share({ text: $('#bc-message').value })).catch(function () {}); } catch (err) { /* nothing to share with */ }
+      });
 
       host.addEventListener('click', function (e) {
         var b = e.target.closest ? e.target.closest('[data-step]') : null;
@@ -679,6 +715,7 @@
         status.textContent = area === 'out' ? EZ.OUTSIDE : area === 'in' ? 'In my area.' : '';
       });
     };
+    window.addEventListener('beforeprint', function () { fridgeSync(); });
     var start = function () { hidePrices(); boxCount(); sitePlan(); sheet(); didnt(); stickyBar(); tools(); };
     if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start); else start();
   }
