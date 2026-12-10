@@ -54,3 +54,18 @@ test('tools line: hours come from EZ.HOURS, none means no line', () => {
   assert.equal(EZ.toolsLine(new Date()), '');
   EZ.HOURS = was;
 });
+test('zipTown: a town\'s main ZIPs, the dominant town, and none', () => {
+  assert.equal(EZ.zipTown('43209'), 'Bexley');
+  assert.equal(EZ.zipTown(' 43209-1234 '), 'Bexley');
+  assert.equal(EZ.zipTown('43068'), 'Reynoldsburg');
+  assert.equal(EZ.zipTown('43201'), 'Columbus');
+  assert.equal(EZ.zipTown('43064'), null);   // in Franklin County, no town of mine holds most of it
+  assert.equal(EZ.inArea('43064'), 'in');
+  assert.equal(EZ.zipTown('43015'), null);   // out of area
+  for (const z of ['4306', 'abcde', '']) assert.equal(EZ.zipTown(z), null);
+});
+test('zipTown: every ZIP is in the county and every town named is one of TOWNS', () => {
+  assert.deepEqual(Object.keys(EZ.ZIP_TOWN).sort(), EZ.FRANKLIN_ZIPS.slice().sort());
+  for (const t of Object.values(EZ.ZIP_TOWN)) assert.ok(t === null || EZ.TOWNS.includes(t), String(t));
+});
+test('the out-of-area message has one source', () => assert.equal(EZ.OUTSIDE, 'Outside Franklin County? Text me; a travel charge may apply.'));

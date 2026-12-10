@@ -803,6 +803,21 @@ figcaption{display:flex;justify-content:space-between;gap:1rem;margin-top:.85rem
 .faq{padding-top:0}
 .faq .grid{align-items:start}
 .faq__aside{grid-column:1/span 4;position:sticky;top:7rem;display:flex;flex-direction:column;gap:1.5rem}
+/* with the site plan the aside is taller than a short screen: it then holds by its foot, so the plan and the ZIP field stay in reach */
+@media (min-width:900px) and (max-height:1000px){.faq__aside{top:auto;bottom:1.5rem}}
+.siteplan__cap{margin-bottom:.6rem}
+.siteplan{display:block;width:100%;height:auto;color:var(--fg);font:500 11.5px var(--f-body)}
+.sp-co{fill:none;stroke:currentColor;stroke-width:1.2;stroke-dasharray:5 3}
+.sp-rd{fill:none;stroke:var(--fg-muted);stroke-width:1.6;stroke-linejoin:round}
+.sp-rt{fill:var(--fg-muted);font:500 11.5px var(--f-mono)}
+.sp-c text,.sp-rt{paint-order:stroke;stroke:var(--bg);stroke-width:3px;stroke-linejoin:round}
+.sp-c circle{fill:var(--bg);stroke:currentColor;stroke-width:1.3;transition:fill .4s var(--ease-out),r .4s var(--ease-out)}
+.sp-c path{fill:none;stroke:var(--fg-muted);stroke-width:.8}
+.sp-c.is-match circle{fill:var(--brass-deep);stroke:var(--brass-deep);r:5}
+.sp-c.is-match text{fill:var(--brass-deep);text-decoration:underline}
+.siteplan__zip{margin-top:.75rem;max-width:20rem}
+.siteplan__status{min-height:1.5rem;margin-top:.4rem;font-weight:700;color:var(--brass-deep)}
+html:not(.js) .siteplan__zip{display:none}
 .faq__title{font-size:clamp(3.5rem,8vw,9rem)}
 .faq__aside p{max-width:20rem;color:var(--fg-muted)}
 .faq__list{grid-column:6/span 7;border-top:1px solid var(--line)}
@@ -1969,6 +1984,14 @@ textarea.bc-input{min-height:6.5rem;resize:vertical;line-height:1.45}
         <p class="label">(07) — FAQ</p>
         <h2 class="faq__title display" id="faq-title" data-lines>Straight <br>answers</h2>
         <p>Don’t see your question? <a class="u-link" href="sms:+17078497077">Text it to (707) 849-7077</a>, or <a class="u-link" href="https://www.thumbtack.com/oh/reynoldsburg/cabinet-installation/ez-cabinet-assembly-installation/service/564187683095027717" target="_blank" rel="noopener">ask on Thumbtack ↗<span class="visually-hidden"> (opens in a new tab)</span></a>.</p>
+        <!-- D5: the service area as a site plan. Town positions are the Census 2020 Gazetteer's internal points (INTPTLAT/INTPTLONG) for the Ohio places,
+             projected linearly; the county line and the two interstates are hand-drawn approximations, hence "not to scale". -->
+        <div class="siteplan-box">
+          <p class="label siteplan__cap" id="siteplan-cap">Site plan · Franklin County · not to scale</p>
+          <svg class="siteplan" viewBox="0 0 340 280" role="img" aria-labelledby="siteplan-cap" focusable="false"><desc>Franklin County, Ohio, with the I-270 ring and I-70. I work in Columbus, Bexley, New Albany, Reynoldsburg, Whitehall, Gahanna, Westerville, Worthington, Upper Arlington, Grandview Heights, Hilliard, Dublin, Grove City, Groveport, Canal Winchester and Obetz. Home base is Reynoldsburg.</desc><path class="sp-co" d="M5.5 22.8L44.1 2.6L110.3 1.2L176.5 -2.4L242.7 1.2L303.3 12L306.1 73.2L303.3 123.6L319.9 166.8L297.8 210L270.2 249.6L204.1 253.2L137.9 253.2L71.7 246L38.6 235.2L8.3 166.8L2.8 94.8Z"/><path class="sp-rd" d="M80 127.2L91 66L132.4 44.4L182 44.4L226.1 62.4L239.9 116.4L226.1 174L176.5 199.2L126.8 195.6L93.8 166.8Z"/><path class="sp-rd" d="M2.8 163.2L60.7 148.8L115.8 145.2L148.9 141.6L187.5 148.8L231.6 156L262 158.2L306.1 141.6"/><text class="sp-rt" x="148.9" y="33.6">I-270</text><text class="sp-rt" x="8" y="155.2">I-70</text><g class="sp-c"><circle cx="156.9" cy="126.8" r="3"/><path d="M159.9 125.3L168.9 120.8"/><text x="171.9" y="124.8">Columbus</text></g><g class="sp-c"><circle cx="185" cy="141.3" r="3"/><path d="M183.5 145.8L179 159.3"/><text x="176" y="163.3" text-anchor="end">Bexley</text></g><g class="sp-c"><circle cx="266.5" cy="57" r="3"/><path d="M264 53.5L256.5 43"/><text x="253.5" y="47" text-anchor="end">New Albany</text></g><g class="sp-c"><circle cx="261.9" cy="146.1" r="3"/><path d="M269.4 152.1L291.9 170.1"/><text x="288.9" y="174.1" text-anchor="end">Reynoldsburg</text></g><g class="sp-c"><circle cx="212.9" cy="138.7" r="3"/><path d="M216.4 135.7L226.9 126.7"/><text x="229.9" y="130.7">Whitehall</text></g><g class="sp-c"><circle cx="215.2" cy="89.9" r="3"/><path d="M217.7 86.9L225.2 77.9"/><text x="228.2" y="81.9">Gahanna</text></g><g class="sp-c"><circle cx="196.7" cy="27.5" r="3"/><path d="M199.2 25L206.7 17.5"/><text x="209.7" y="21.5">Westerville</text></g><g class="sp-c"><circle cx="137.8" cy="46.6" r="3"/><path d="M140.3 49.6L147.8 58.6"/><text x="150.8" y="62.6">Worthington</text></g><g class="sp-c"><circle cx="109.9" cy="96.5" r="3"/><path d="M107.4 100.5L99.9 112.5"/><text x="96.9" y="116.5" text-anchor="end">Upper Arlington</text></g><g class="sp-c"><circle cx="126.8" cy="131.3" r="3"/><path d="M123.8 144.3L114.8 183.3"/><text x="111.8" y="187.3" text-anchor="end">Grandview Heights</text></g><g class="sp-c"><circle cx="61.9" cy="91.4" r="3"/><path d="M58.9 87.9L49.9 77.4"/><text x="46.9" y="81.4" text-anchor="end">Hilliard</text></g><g class="sp-c"><circle cx="68.5" cy="34.8" r="3"/><path d="M66.5 30.3L60.5 16.8"/><text x="57.5" y="20.8" text-anchor="end">Dublin</text></g><g class="sp-c"><circle cx="112" cy="212.6" r="3"/><path d="M109 216.1L100 226.6"/><text x="97" y="230.6" text-anchor="end">Grove City</text></g><g class="sp-c"><circle cx="208.8" cy="219.1" r="3"/><path d="M211.3 216.6L218.8 209.1"/><text x="221.8" y="213.1">Groveport</text></g><g class="sp-c"><circle cx="250.2" cy="231.7" r="3"/><path d="M247.7 235.2L240.2 245.7"/><text x="237.2" y="249.7" text-anchor="end">Canal Winchester</text></g><g class="sp-c"><circle cx="179.5" cy="214" r="3"/><path d="M177 217.5L169.5 228"/><text x="166.5" y="232" text-anchor="end">Obetz</text></g></svg>
+          <div class="bc-field siteplan__zip"><label for="siteplan-zip">Your ZIP?</label><input class="bc-input" type="text" id="siteplan-zip" inputmode="numeric" autocomplete="postal-code" maxlength="5"></div>
+          <div class="siteplan__status" role="status"></div>
+        </div>
       </div>
       <div class="faq__list">
         <details class="faq__item" open>
@@ -2772,6 +2795,28 @@ textarea.bc-input{min-height:6.5rem;resize:vertical;line-height:1.45}
   // timeline's fade label is touched: while the game holds the drawing, CSS shows it over the photo (.assembly--turn);
   // the static drawing, with no pin to hand back to, gets its photo back when the game ends.
   let turnG = null, yourTurnReset = () => {};
+  /* ----------------------------------------------------------- site plan (D5) */
+  // Each town's callout draws in once the plan scrolls into view: the ring, then the leader (stroke-dashoffset), then the name.
+  // Reduced motion and no JS show it drawn; the ZIP field itself is in js/core.js.
+  function sitePlan() {
+    const svg = $('.siteplan');
+    if (!svg || reduce) return;
+    const calls = $$('.sp-c', svg);
+    const part = sel => calls.map(c => $(sel, c));
+    const leads = part('path');
+    gsap.set(leads, { strokeDasharray: (i, el) => el.getTotalLength(), strokeDashoffset: (i, el) => el.getTotalLength() });
+    gsap.set([...part('circle'), ...part('text')], { autoAlpha: 0 });
+    const tl = gsap.timeline({ paused: true, defaults: { ease: E.out } });
+    calls.forEach((c, i) => {
+      const at = i * 0.09;
+      tl.to($('circle', c), { autoAlpha: 1, duration: 0.4 }, at)
+        .to(leads[i], { strokeDashoffset: 0, duration: 0.7 }, at + 0.1)
+        .to($('text', c), { autoAlpha: 1, duration: 0.5 }, at + 0.4);
+    });
+    tl.eventCallback('onComplete', () => gsap.set([...leads, ...part('circle'), ...part('text')], { clearProps: 'all' }));
+    ScrollTrigger.create({ trigger: svg, start: 'top 85%', once: true, onEnter: () => tl.play() });
+  }
+
   function yourTurn() {
     const block = $('.yourturn'), svg = $('.assembly__svg'), sec = $('.assembly');
     if (!block || !svg) return;
@@ -3403,6 +3448,7 @@ textarea.bc-input{min-height:6.5rem;resize:vertical;line-height:1.45}
       headerHide();
       cursor();
       magnetic();
+      sitePlan();
       yourTurn(); // shown before the refresh, which measures the page with it
       await new Promise(requestAnimationFrame); // the refresh is the one long task left; it gets a frame to itself
       performance.mark('ez:build:refresh');

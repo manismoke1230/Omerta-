@@ -136,6 +136,7 @@ These are the inputs a real visitor will hit that no task's main tests cover. Ea
 | Task 22 | 1,802,131 | +6,243 vs 1,795,888 at 0a15654 (the screws tag and footer screw button, their CSS and the count script in index.html, the `land0`-`land7` labels; the footer wordmark's padding became a margin) |
 | Task 23 | 1,804,597 | +1,890 vs 1,802,707 at f773521 (`EZ.toolsLine`, the render and minute timer in js/core.js; the two `.tools-line` spans; the Scroll cue's CSS and keyframes removed) |
 | Task 24 | 1,818,138 | +13,541 vs 1,804,597 at a06e7e2 (the Your turn section, its CSS and game script in index.html, the callout helpers hoisted out of `assembly()`, the per-part `part` override in js/gl.js; fix round 1: the static drawing's photo back at the end, its game drawing capped to the screen height) |
+| Task 25 | 1,827,825 | +9,687 vs 1,818,138 at c59a449 (the site plan SVG 3.4 KB, its CSS and draw-in in index.html; `EZ.ZIP_TOWN`, `EZ.zipTown`, `EZ.OUTSIDE` and the ZIP field logic in js/core.js) |
 
 ## Progress (full-suite counts at each checkpoint)
 

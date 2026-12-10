@@ -35,6 +35,67 @@
     '43218', '43219', '43220', '43221', '43222', '43223', '43224', '43227', '43228', '43229', '43230', '43231',
     '43232', '43235'
   ];
+  // The TOWNS each ZIP belongs to, for the site plan's "Your ZIP?" field (D5); null: in the county, but no town of mine.
+  // Source: U.S. Census Bureau, 2020 ZCTA-to-Place Relationship File,
+  // https://www2.census.gov/geo/docs/maps-data/data/rel2020/zcta520/tab20_zcta520_place20_natl.txt
+  // (Ohio places named in TOWNS, ZIPs from FRANKLIN_ZIPS), retrieved 2026-12-10. Rule, in order:
+  //   (a) a town other than Columbus owns each ZIP that holds at least 20% of that town's land (AREALAND_PART / AREALAND_PLACE);
+  //   (b) else the place with the most land in the ZIP, if it is one of TOWNS (this is how Columbus gets its ZIPs);
+  //   (c) else null.
+  // Regenerate with: python3 -I ez-cabinet/tools/zip_towns.py <the downloaded file>
+  var ZIP_TOWN = {
+    '43002': 'Columbus',
+    '43004': 'Columbus',
+    '43016': 'Dublin',
+    '43017': 'Dublin',
+    '43026': 'Hilliard',
+    '43054': 'New Albany',
+    '43064': null,
+    '43065': null,
+    '43068': 'Reynoldsburg',
+    '43081': 'Westerville',
+    '43085': 'Worthington',
+    '43109': 'Columbus',
+    '43110': 'Canal Winchester',
+    '43119': 'Columbus',
+    '43123': 'Grove City',
+    '43125': 'Groveport',
+    '43126': null,
+    '43137': 'Columbus',
+    '43140': null,
+    '43146': null,
+    '43147': null,
+    '43201': 'Columbus',
+    '43202': 'Columbus',
+    '43203': 'Columbus',
+    '43204': 'Columbus',
+    '43205': 'Columbus',
+    '43206': 'Columbus',
+    '43207': 'Obetz',
+    '43209': 'Bexley',
+    '43210': 'Columbus',
+    '43211': 'Columbus',
+    '43212': 'Grandview Heights',
+    '43213': 'Whitehall',
+    '43214': 'Columbus',
+    '43215': 'Columbus',
+    '43217': 'Columbus',
+    '43218': 'Columbus',
+    '43219': 'Columbus',
+    '43220': 'Upper Arlington',
+    '43221': 'Upper Arlington',
+    '43222': 'Columbus',
+    '43223': 'Columbus',
+    '43224': 'Columbus',
+    '43227': 'Columbus',
+    '43228': 'Columbus',
+    '43229': 'Columbus',
+    '43230': 'Gahanna',
+    '43231': 'Columbus',
+    '43232': 'Columbus',
+    '43235': 'Columbus'
+  };
+  var OUTSIDE = 'Outside Franklin County? Text me; a travel charge may apply.';   // V6: one source, read by Box Count and the site plan
   var THUMBTACK = {
     cabinets: 'https://www.thumbtack.com/oh/reynoldsburg/cabinet-installation/ez-cabinet-assembly-installation/service/564187683095027717',
     furniture: null, playset: null, custom: null   // null falls back to cabinets
@@ -45,7 +106,7 @@
 
   var EZ = {
     CONTACT: CONTACT, HOURS: HOURS, PRICES: PRICES, GUARANTEE: GUARANTEE, CREDENTIALS: CREDENTIALS, TOWNS: TOWNS,
-    FRANKLIN_ZIPS: FRANKLIN_ZIPS, THUMBTACK: THUMBTACK, PHOTOS: PHOTOS, SITE: SITE, AS_OF: AS_OF
+    FRANKLIN_ZIPS: FRANKLIN_ZIPS, ZIP_TOWN: ZIP_TOWN, OUTSIDE: OUTSIDE, THUMBTACK: THUMBTACK, PHOTOS: PHOTOS, SITE: SITE, AS_OF: AS_OF
   };
 
   // tel: and sms: links (C2). iOS wants `&body=`, everything else `?body=`; no body gives the plain link.
@@ -121,6 +182,12 @@
   EZ.inArea = function (zip) {
     var m = /^(\d{5})(?:-\d{4})?$/.exec(String(zip === undefined || zip === null ? '' : zip).trim());
     return !m ? 'invalid' : EZ.FRANKLIN_ZIPS.indexOf(m[1]) >= 0 ? 'in' : 'out';
+  };
+
+  // The town a ZIP belongs to (one of TOWNS), or null: not a ZIP, outside the county, or in it with no town of mine.
+  EZ.zipTown = function (zip) {
+    var m = /^(\d{5})(?:-\d{4})?$/.exec(String(zip === undefined || zip === null ? '' : zip).trim());
+    return m && EZ.ZIP_TOWN[m[1]] || null;
   };
 
   // "<Weekday> 4:00 pm in Reynoldsburg. I’m on the tools till 10 pm." in HOURS.tz while open (open <= local time < close),
@@ -206,7 +273,7 @@
     var ROOMS = [['Kitchen', 'kitchen'], ['Bathroom', 'bathroom'], ['Laundry room', 'laundry room'], ['Garage', 'garage'], ['Other', 'other']];
     var STORES = ['IKEA', 'Wayfair', 'Amazon', 'Target', 'Costco', 'Other'];
     var RAISES = 'Additional charges may apply for complex installations, same-day service, or long-distance travel outside Franklin County. Discounts may be available for multiple items or larger jobs.';
-    var OUTSIDE = 'Outside Franklin County? Text me; a travel charge may apply.';
+    var OUTSIDE = EZ.OUTSIDE;
     var QR_SRC = 'https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js';
     var QR_SRI = 'sha384-8FWZA6BGMXhsfO+BLtrJK0We6gg5o1JyO8xQm6peWDEUs17ACA5ziE/NIAkl9z2k';
     var TT_KEY = { furniture: 'furniture', outdoor: 'playset', custom: 'custom' };   // the other services use THUMBTACK.cabinets
@@ -601,7 +668,18 @@
       setTimeout(tick, 60000 - Date.now() % 60000 + 50);
       document.addEventListener('visibilitychange', function () { if (!document.hidden) renderTools(); });
     };
-    var start = function () { hidePrices(); boxCount(); sheet(); didnt(); stickyBar(); tools(); };
+    // D5: the site plan's "Your ZIP?" field. A town's ZIP lights its callout; any other ZIP in the county says so and lights nothing.
+    var sitePlan = function () {
+      var input = document.getElementById('siteplan-zip'), status = document.querySelector('.siteplan__status');
+      if (!input || !status) return;
+      var callouts = Array.prototype.slice.call(document.querySelectorAll('.siteplan .sp-c'));
+      input.addEventListener('input', function () {
+        var zip = input.value.trim(), area = EZ.inArea(zip), town = EZ.zipTown(zip);
+        callouts.forEach(function (c) { c.classList.toggle('is-match', !!town && c.querySelector('text').textContent === town); });
+        status.textContent = area === 'out' ? EZ.OUTSIDE : area === 'in' ? 'In my area.' : '';
+      });
+    };
+    var start = function () { hidePrices(); boxCount(); sitePlan(); sheet(); didnt(); stickyBar(); tools(); };
     if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start); else start();
   }
 

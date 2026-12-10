@@ -47,7 +47,7 @@ class ConfigTests(unittest.TestCase):
         self.assertEqual(
             set(EZ),
             {"CONTACT", "HOURS", "PRICES", "GUARANTEE", "CREDENTIALS", "TOWNS", "FRANKLIN_ZIPS", "THUMBTACK",
-             "PHOTOS", "SITE", "AS_OF"},
+             "PHOTOS", "SITE", "AS_OF", "ZIP_TOWN", "OUTSIDE"},   # D5 adds the ZIP-to-town table and V6's message
         )
 
     def test_values_are_the_owners(self):
@@ -314,6 +314,22 @@ class FaqEntries(unittest.TestCase):
         qs = " ".join(to_text(q) for q in re.findall(r'<span class="faq__q">(.*?)</span>', RAW)).lower()
         for w in ("cancel", "be home", "lead time", "haul", "lockbox"):
             self.assertNotIn(w, qs)
+
+
+class SitePlanTests(unittest.TestCase):
+    """D5: the Franklin County plan is a hand-drawn SVG of 6 KB or less."""
+
+    def plan(self):
+        m = re.search(r'<svg\b[^>]*\bclass="siteplan".*?</svg>', RAW, re.S)
+        self.assertTrue(m, "no inline <svg class=\"siteplan\"> in src/index.html")
+        return m.group(0)
+
+    def test_site_plan_size(self):
+        self.assertLessEqual(len(self.plan().encode("utf-8")), 6144)
+
+    def test_site_plan_has_no_counts(self):
+        text = to_text(self.plan())
+        self.assertNotRegex(text, r"\b(projects?|jobs?)\b")
 
 
 if __name__ == "__main__":

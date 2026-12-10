@@ -3503,6 +3503,25 @@ const CHECKS = {
       return out;
     },
   },
+  // D5: the Franklin County site plan in the FAQ aside. Drawn (static) when motion is reduced; the ZIP field finds the town.
+  siteplan: { viewports: ['1440x900', '390x844', '375x667'], run: ctx => sitePlanRun(ctx, false) },
+  siteplanrm: { viewports: ['1440x900', '390x844'], reducedMotion: true, run: ctx => sitePlanRun(ctx, true) },
+  // without JS the field is not shown, and the plan is drawn
+  siteplannojs: {
+    viewports: ['390x844'],
+    noJs: true,
+    run: async ({ page }) => {
+      const r = await page.evaluate(() => {
+        const svg = document.querySelector('.faq__aside svg.siteplan'), zip = document.querySelector('.siteplan__zip');
+        const shown = e => !!e && e.getClientRects().length > 0 && getComputedStyle(e).visibility !== 'hidden';
+        return { svg: shown(svg), zip: shown(zip), input: shown(document.querySelector('#siteplan-zip')) };
+      });
+      const out = [];
+      if (!r.svg) out.push('the site plan is not shown without JS');
+      if (r.zip || r.input) out.push('the ZIP field shows without JS: a dead control');
+      return out;
+    },
+  },
   size: {
     viewports: ['1440x900'],
     distOnly: true,
@@ -3512,6 +3531,101 @@ const CHECKS = {
     },
   },
 };
+
+/** D5 site plan checks; `rm` is the reduced-motion variant (drawn at once, no waiting for the draw-in). */
+async function sitePlanRun({ page, viewport }, rm) {
+  const out = [];
+  const info = await page.evaluate(() => {
+    const svg = document.querySelector('.faq__aside svg.siteplan');
+    if (!svg) return null;
+    svg.scrollIntoView({ block: 'center' });
+    return { towns: window.EZ.TOWNS, outside: window.EZ.OUTSIDE };
+  });
+  if (!info) return ['no .faq__aside svg.siteplan'];
+  await sleep(rm ? 400 : 3500);
+  const r = await page.evaluate(towns => {
+    const svg = document.querySelector('.faq__aside svg.siteplan');
+    const desc = (svg.querySelector('desc') || {}).textContent || '';
+    const cap = document.querySelector('.siteplan__cap');
+    const lab = document.querySelector('label[for="siteplan-zip"]'), inp = document.querySelector('#siteplan-zip');
+    const st = document.querySelector('.siteplan__status');
+    const k = svg.getScreenCTM().a;
+    const texts = Array.from(svg.querySelectorAll('text'));
+    const small = texts.filter(t => parseFloat(getComputedStyle(t).fontSize) * k < 10.95).map(t => `${t.textContent} ${(parseFloat(getComputedStyle(t).fontSize) * k).toFixed(1)}px`);
+    const rects = texts.map(t => ({ n: t.textContent, b: t.getBoundingClientRect() }));
+    const hits = [];
+    rects.forEach((a, i) => rects.slice(i + 1).forEach(b => {
+      const w = Math.min(a.b.right, b.b.right) - Math.max(a.b.left, b.b.left), h = Math.min(a.b.bottom, b.b.bottom) - Math.max(a.b.top, b.b.top);
+      if (w > 1 && h > 1) hits.push(`${a.n} / ${b.n}`);
+    }));
+    const callouts = Array.from(svg.querySelectorAll('.sp-c'));
+    const undrawn = Array.from(svg.querySelectorAll('.sp-c path, .sp-c line')).filter(p => {
+      const cs = getComputedStyle(p), da = cs.strokeDasharray;
+      return da !== 'none' && parseFloat(cs.strokeDashoffset) > 0.5;
+    }).length;
+    const faded = callouts.filter(c => parseFloat(getComputedStyle(c).opacity) < 0.99).length;
+    const sb = svg.getBoundingClientRect();
+    return {
+      role: svg.getAttribute('role'), desc, miss: towns.filter(t => !desc.includes(t)),
+      cap: cap ? cap.textContent.trim() : null, capVis: !!cap && cap.getClientRects().length > 0,
+      label: lab ? lab.textContent.trim() : null, labVis: !!lab && lab.getClientRects().length > 0,
+      inp: inp && { mode: inp.getAttribute('inputmode'), ac: inp.getAttribute('autocomplete'), max: inp.getAttribute('maxlength') },
+      status: st && st.getAttribute('role'),
+      names: callouts.map(c => (c.querySelector('text') || {}).textContent),
+      small, hits, undrawn, faded, k, right: sb.right, left: sb.left, iw: innerWidth, anim: document.documentElement.classList.contains('motion-ok'),
+      counts: /\b(projects?|jobs?)\b/i.test(svg.textContent + desc),
+    };
+  }, info.towns);
+  if (r.role !== 'img') out.push(`svg role is ${r.role}, expected img`);
+  if (r.miss.length) out.push(`desc does not list ${r.miss.join(', ')}`);
+  if (r.counts) out.push('the plan mentions projects or jobs (no counts per area)');
+  if (r.cap !== 'Site plan · Franklin County · not to scale') out.push(`caption is ${JSON.stringify(r.cap)}`);
+  if (!r.capVis) out.push('the caption is not visible');
+  const gone = info.towns.filter(t => !r.names.includes(t));
+  if (gone.length) out.push(`no callout for ${gone.join(', ')}`);
+  if (r.names.length !== info.towns.length) out.push(`${r.names.length} callouts, expected ${info.towns.length}`);
+  if (!r.labVis || r.label !== 'Your ZIP?') out.push(`ZIP label is ${JSON.stringify(r.label)}`);
+  if (!r.inp) out.push('no #siteplan-zip');
+  else {
+    if (r.inp.mode !== 'numeric') out.push(`inputmode is ${r.inp.mode}`);
+    if (r.inp.ac !== 'postal-code') out.push(`autocomplete is ${r.inp.ac}`);
+    if (r.inp.max !== '5') out.push(`maxlength is ${r.inp.max}`);
+  }
+  if (r.status !== 'status') out.push(`status line role is ${r.status}`);
+  if (r.small.length) out.push(`text under 11 px rendered: ${r.small.join(', ')}`);
+  if (r.hits.length) out.push(`labels overlap: ${r.hits.slice(0, 4).join('; ')}`);
+  if (r.undrawn) out.push(`${r.undrawn} leader lines are not drawn${rm ? ' under reduced motion' : ' after the draw-in'}`);
+  if (r.faded) out.push(`${r.faded} callouts are faded out`);
+  if (rm && r.anim) out.push('motion-ok is set under reduced motion');
+  if (r.left < -0.5 || r.right > r.iw + 0.5) out.push(`the plan spills out of the viewport (${r.left.toFixed(0)}..${r.right.toFixed(0)} of ${r.iw})`);
+  // the ZIP field: type, read the line and the match
+  const type = async v => {
+    await page.fill('#siteplan-zip', v);
+    await sleep(80);
+    return page.evaluate(() => ({
+      status: document.querySelector('.siteplan__status').textContent.trim(),
+      match: Array.from(document.querySelectorAll('.faq__aside svg.siteplan .sp-c.is-match')).map(c => c.querySelector('text').textContent),
+    }));
+  };
+  const expect = async (v, status, match) => {
+    const g = await type(v);
+    if (g.status !== status || g.match.join() !== match.join()) out.push(`ZIP ${JSON.stringify(v)} gave ${JSON.stringify(g.status)} with ${JSON.stringify(g.match)}, expected ${JSON.stringify(status)} with ${JSON.stringify(match)}`);
+  };
+  await expect('43209', 'In my area.', ['Bexley']);
+  await expect('43201', 'In my area.', ['Columbus']);       // a new ZIP clears the old match
+  await expect('43064', 'In my area.', []);                 // in the county, no town of mine
+  await expect('43209', 'In my area.', ['Bexley']);
+  await expect('43015', info.outside, []);
+  await expect('43209', 'In my area.', ['Bexley']);
+  await expect('', '', []);                                 // clearing clears
+  await expect('4320', '', []);                             // not a ZIP yet
+  if (r.inp) {
+    await page.fill('#siteplan-zip', '4320999');
+    const v = await page.inputValue('#siteplan-zip');
+    if (v.length > 5) out.push(`the field takes ${v.length} characters`);
+  }
+  return out;
+}
 
 /* ------------------------------------------------------------- server */
 
