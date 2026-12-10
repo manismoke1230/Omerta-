@@ -365,6 +365,7 @@ main [data-theme],footer[data-theme]{background:var(--bg)} /* not main>section: 
 /* ---------- Sticky phone bar (phones; core.js adds --on and --away) ---------- */
 .callbar{display:none}
 @media (max-width:899px){
+  html{scroll-padding-bottom:calc(76px + env(safe-area-inset-bottom,0px))} /* focus and anchor scrolls keep targets above the bar: 52 + 12 + margin */
   .callbar{position:fixed;z-index:55;left:12px;right:12px;bottom:calc(12px + env(safe-area-inset-bottom,0px));height:52px;display:grid;grid-template-columns:1.5fr 1fr;gap:6px;padding:4px;border-radius:999px;background:var(--ink);box-shadow:inset 0 0 0 1px rgba(201,162,77,.45),0 10px 30px rgba(0,0,0,.35);visibility:hidden;opacity:0;pointer-events:none;transform:translateY(1.25rem);transition:opacity .6s var(--ease-out),transform .6s var(--ease-out),visibility 0s linear .6s}
   .callbar a{display:flex;align-items:center;justify-content:center;border-radius:999px;font-size:.8rem;font-weight:700;letter-spacing:.1em;text-transform:uppercase;line-height:1}
   .callbar__text{background:var(--brass);color:var(--ink)}

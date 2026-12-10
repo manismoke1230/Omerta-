@@ -261,6 +261,25 @@ function pageBgAt(x, y) {
   return out;
 }
 
+/** The fixed .callbar covers page text at the bottom of the screen; page-text sampling must read the page, not the bar
+ *  (the bar's own links are judged by barContrastFailures). While hidden this way elementsFromPoint skips it. */
+const hideBar = page => page.evaluate(() => { const s = document.createElement('style'); s.id = '__nobar'; s.textContent = '.callbar{visibility:hidden!important}'; document.head.appendChild(s); });
+const showBar = page => page.evaluate(() => { const s = document.getElementById('__nobar'); if (s) s.remove(); });
+
+/** The bar's own link text against the colour behind it (the link's fill, else the bar's), at the same 4.5:1 floor as page text. */
+async function barContrastFailures(page) {
+  const links = await page.evaluate(() => {
+    const bar = document.querySelector('.callbar');
+    if (!bar || getComputedStyle(bar).display === 'none') return [];
+    const parse = c => (c.match(/[\d.]+/g) || []).map(Number);
+    return Array.from(bar.querySelectorAll('a')).map(a => {
+      const own = parse(getComputedStyle(a).backgroundColor), back = parse(getComputedStyle(bar).backgroundColor);
+      return { name: a.textContent.trim(), fg: parse(getComputedStyle(a).color), bg: own.length > 3 && own[3] < 0.5 ? back : own };
+    });
+  });
+  return links.map(l => ({ l, r: contrastRatio(l.fg, l.bg) })).filter(x => x.r < 4.5).map(x => `.callbar link "${x.l.name}" ${x.r.toFixed(2)}:1`);
+}
+
 /** The colour behind (x, y) in viewport coordinates: backgrounds of elementsFromPoint composited top-down until opaque. */
 async function bgColorAt(page, x, y) {
   return page.evaluate(`(${pageBgAt})(${x}, ${y})`);
@@ -307,7 +326,11 @@ async function focusRing(page) {
     return { name: el.tagName.toLowerCase() + '.' + (el.className || el.textContent.trim().slice(0, 20)), style: cs.outlineStyle, width: parseFloat(cs.outlineWidth), color: c, pts: on, at: [r.left, r.top, r.right, r.bottom].map(Math.round).join() };
   });
   // a point over a photo or canvas has no flat colour to judge: try the element's other sides, else bg stays null
-  if (f) for (const [x, y] of f.pts) { f.bg = await bgColorAt(page, x, y); if (f.bg) break; }
+  if (f) {
+    await hideBar(page); // the ring is judged against the page around the element, not the phone bar over it
+    for (const [x, y] of f.pts) { f.bg = await bgColorAt(page, x, y); if (f.bg) break; }
+    await showBar(page);
+  }
   return f;
 }
 
@@ -355,6 +378,7 @@ function pageJudgeText(bgAt, opts) {
 async function contrastFailures(page, { step = 0.25, only } = {}) {
   const seen = new Map();
   const vh = await page.evaluate(() => innerHeight);
+  await hideBar(page);
   await page.mouse.move(-20, -20); // off the page: a hovered row inverts its colours with a pseudo-element, which elementsFromPoint cannot see
   for (let y = 0; ; y += Math.max(1, Math.round(step * vh))) {
     await page.evaluate(v => window.scrollTo(0, v), y);
@@ -365,6 +389,7 @@ async function contrastFailures(page, { step = 0.25, only } = {}) {
     for (const [sel, ratio] of found) if (!seen.has(sel)) seen.set(sel, `${sel} ${ratio.toFixed(2)}:1 at y=${at}`);
     if (await page.evaluate(() => scrollY + innerHeight >= document.documentElement.scrollHeight - 2)) break;
   }
+  await showBar(page);
   return [...seen.values()];
 }
 
@@ -1091,6 +1116,7 @@ const CHECKS = {
     viewports: ['1200x609', '1440x900', '390x844'],
     run: async ({ page }) => {
       const out = await contrastFailures(page, { step: 0.25 });
+      out.push(...await barContrastFailures(page));
       await page.evaluate(() => scrollTo(0, 0)); await sleep(300);
       await page.evaluate(() => scrollTo(0, document.querySelector('#services').offsetTop)); await sleep(300); // one big jump
       out.push(...(await contrastFailures(page, { only: '.service__name' })).map(m => `after one jump: ${m}`));
@@ -1100,7 +1126,7 @@ const CHECKS = {
   contrastrm: {
     viewports: ['1440x900', '390x844'],
     reducedMotion: true,
-    run: async ({ page }) => contrastFailures(page, { step: 0.25 }),
+    run: async ({ page }) => (await contrastFailures(page, { step: 0.25 })).concat(await barContrastFailures(page)),
   },
   seampin: {
     viewports: ['1440x900', '390x844'],
@@ -2121,6 +2147,13 @@ const CHECKS = {
         const name = f.name;
         if (f.style === 'none') out.push(`${name}: outline-style none`);
         else if (f.width < 2) out.push(`${name}: outline ${f.width}px`);
+        const hid = await page.evaluate(() => {
+          const bar = document.querySelector('.callbar'), el = document.activeElement;
+          if (!bar || !el || getComputedStyle(bar).display === 'none' || getComputedStyle(bar).visibility === 'hidden' || parseFloat(getComputedStyle(bar).opacity) < 0.5) return null;
+          const b = bar.getBoundingClientRect(), r = el.getBoundingClientRect();
+          return r.bottom > b.top && r.top < b.bottom && r.right > b.left && r.left < b.right ? Math.round(r.bottom - b.top) : null;
+        });
+        if (hid !== null) out.push(`${name}: ${hid}px of the focused element sits behind the sticky bar`);
         const ratio = f.bg ? contrastRatio(f.color, f.bg) : 21; // over a photo: not judgeable here, see the report
         if (ratio < 3) out.push(`${name}: outline ${ratio.toFixed(1)}:1 against its surroundings (box ${f.at}, bg ${f.bg && f.bg.map(Math.round)}, ring ${f.color})`);
         return true;
