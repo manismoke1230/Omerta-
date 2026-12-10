@@ -135,6 +135,60 @@ class MarkupMatchesConfig(unittest.TestCase):
         self.assertTrue("Yes, I'm insured. I'm also licensed for plumbing and electrical disconnects." in TEXT)
 
 
+class TrustCopy(unittest.TestCase):
+    """C6: the static trust markup (guarantee, credentials, as-of) is tied to the config, so it cannot drift."""
+
+    def test_guarantee_sits_in_hero_foot_and_contact(self):
+        foot = re.search(r'<div class="hero__foot">(.*?)</div>', RAW, re.S).group(1)
+        contact = re.search(r'<section class="cta" id="contact".*?</section>', RAW, re.S).group(0)
+        for where, markup in (("hero foot", foot), ("#contact", contact)):
+            self.assertEqual(to_text(markup).count(EZ["GUARANTEE"]), 1, where)
+
+    def test_credentials_line_agrees_with_config(self):
+        m = re.search(r'<p class="credentials[^"]*">(.*?)</p>', RAW, re.S)
+        self.assertTrue(m, "no credentials line")
+        line = to_text(m.group(1))
+        c = EZ["CREDENTIALS"]
+        self.assertIn("Background-checked", line)  # the owner's Thumbtack credential, in Elab's name (V2)
+        self.assertEqual("Insured" in line, c["insured"])
+        self.assertEqual("Licensed for plumbing and electrical disconnects" in line, c["licensedDisconnects"])
+        self.assertEqual(line, "Background-checked · Insured · Licensed for plumbing and electrical disconnects")
+
+    def test_as_of_sits_beside_top_pro_46_and_29(self):
+        stamp = "as of " + EZ["AS_OF"]
+        foot = to_text(re.search(r'<div class="hero__foot">(.*?)</div>', RAW, re.S).group(1))
+        self.assertIn("Top Pro", foot)
+        self.assertIn(stamp, foot)
+        stats = {to_text(m.group(1)) for m in re.finditer(r'<div class="stat">(.*?)</div>', RAW, re.S)}
+        for n in ("46", "29"):
+            hit = [t for t in stats if re.search(r"\b%s\b" % n, t)]
+            self.assertTrue(hit, n)
+            for t in hit:
+                self.assertIn(stamp, t, n)
+        meta = to_text(re.search(r'<div class="reviews__meta">.*?<p>(.*?)</p>', RAW, re.S).group(1))
+        self.assertIn("29 verified reviews", meta)
+        self.assertIn(stamp, meta)
+
+    def test_installer_has_no_photo_while_headshot_is_null(self):
+        block = re.search(r'<div class="installer grid">(.*?)\n    </div>\n  </section>', RAW, re.S).group(1)
+        self.assertIsNone(EZ["PHOTOS"]["headshot"])
+        self.assertNotIn("<img", block)
+        t = to_text(block)
+        self.assertIn("Elab", t)
+        # the owner's own Thumbtack Training and Process text
+        self.assertIn("I have over 5 years of hands-on experience in furniture assembly and cabinet installation, working with a wide range of brands and designs.", t)
+        self.assertIn("I arrive on time with the necessary tools, complete the work efficiently, and make sure everything is clean and properly installed before leaving.", t)
+
+    def test_lockbox_stays_out(self):
+        self.assertNotIn("lockbox", LOWER)
+
+    def test_every_review_has_a_job_detail(self):
+        figs = re.findall(r'<figure class="review">.*?</figure>', RAW, re.S)
+        self.assertEqual(len(figs), 7)
+        for f in figs:
+            self.assertRegex(f, r'<p class="review__job">Job: [^<]+</p>')
+
+
 class RemovedClaims(unittest.TestCase):
     def test_removed_claims(self):
         for s in ("minutes before the owners", "Always on the truck", "usually reply the same day",

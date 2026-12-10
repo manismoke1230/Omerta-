@@ -417,10 +417,11 @@ html:not(.js) .header{position:absolute}
 .hero__aside p{font-size:clamp(1rem,1.1vw,1.15rem);line-height:1.5;margin-bottom:1.5rem}
 .hero__ctas{display:flex;align-items:center;flex-wrap:wrap;gap:1.25rem 1.75rem;font-size:.78rem;font-weight:700;letter-spacing:.12em;text-transform:uppercase}
 .hero__foot{grid-column:1/-1;grid-row:4;display:grid;grid-template-columns:subgrid;align-items:end;padding-top:1rem;border-top:1px solid rgba(238,231,219,.16);font-size:.7rem;font-weight:500;letter-spacing:.16em;text-transform:uppercase;color:var(--muted-ink)}
-.hero__foot > *:nth-child(1){grid-column:1/span 3;color:var(--bone)}
-.hero__foot > *:nth-child(2){grid-column:4/span 3}
-.hero__foot > *:nth-child(3){grid-column:7/span 3}
-.hero__foot > *:nth-child(4){grid-column:10/span 3;justify-self:end}
+.hero__foot > .hero__guarantee{grid-column:1/-1;grid-row:1;padding-bottom:.9rem;font-size:.95rem;font-weight:500;letter-spacing:0;text-transform:none;color:var(--bone)}
+.hero__foot > *:nth-child(2){grid-column:1/span 3;color:var(--bone)}
+.hero__foot > *:nth-child(3){grid-column:4/span 3}
+.hero__foot > *:nth-child(4){grid-column:7/span 3}
+.hero__foot > *:nth-child(5){grid-column:10/span 3;justify-self:end}
 .hero__foot .star{width:.9em;height:.9em;color:var(--brass);vertical-align:-.1em;margin-right:.35em}
 .scroll-cue{display:inline-flex;align-items:center;gap:.8rem}
 .scroll-cue__line{position:relative;width:1px;height:2.4rem;overflow:hidden;background:rgba(238,231,219,.2)}
@@ -753,6 +754,31 @@ figcaption{display:flex;justify-content:space-between;gap:1rem;margin-top:.85rem
 .cta__info dt{font-size:.68rem;font-weight:500;letter-spacing:.16em;text-transform:uppercase;color:var(--fg-muted)}
 .cta__info dd{margin-top:.4rem;font-weight:700;font-size:1.02rem}
 
+/* ---------- Trust (C6, C7) ---------- */
+.installer{margin-top:clamp(4rem,8vw,8rem);padding-top:2rem;border-top:1px solid var(--line);row-gap:1.25rem;align-items:start}
+.installer__label{grid-column:1/-1}
+.installer__tag{grid-column:1/span 2;grid-row:2/span 2;color:var(--brass-deep)}
+.installer__tag svg{width:clamp(4rem,6vw,6rem);height:auto;display:block}
+.installer__tag-line{stroke-dasharray:1;stroke-dashoffset:0}
+.installer__name{grid-column:3/span 3;grid-row:2/span 2;font:900 clamp(2.4rem,4.5vw,4.5rem)/.9 var(--f-display);text-transform:uppercase;letter-spacing:-.005em}
+.installer__name span{display:block;margin-top:.7rem;font:500 .7rem/1.3 var(--f-mono);letter-spacing:.14em;color:var(--fg-muted)}
+.installer__line{grid-column:6/span 5;font-size:clamp(1.02rem,1.2vw,1.2rem);line-height:1.55}
+.stat__asof{display:block;margin-top:.2rem;text-transform:none;letter-spacing:.02em;font-size:.68rem}
+.landlords{padding:clamp(3rem,6vw,5rem) 0 clamp(5rem,10vw,9rem);background:var(--bg);color:var(--fg)}
+.landlords__inner{row-gap:1.25rem;border-top:1px solid var(--line);padding-top:2rem}
+.landlords__title{grid-column:1/span 5;grid-row:1/span 2;font:900 clamp(2rem,4vw,4rem)/.95 var(--f-display);text-transform:uppercase;letter-spacing:-.005em}
+.landlords__lede{grid-column:7/span 5;font-size:clamp(1.05rem,1.35vw,1.35rem);line-height:1.45}
+.landlords__note{grid-column:7/span 5;font-size:.95rem;line-height:1.5;color:var(--fg-muted)}
+.landlords__note .u-link{display:block;margin-top:.5rem;color:var(--fg);font-weight:700}
+.review__job{margin-top:1.25rem;font:500 .68rem/1.4 var(--f-mono);letter-spacing:.12em;text-transform:uppercase;color:var(--fg-muted)}
+.reviews__feature .review__job{grid-column:2/span 10;margin-top:1.75rem}
+.reviews__feature blockquote{font-size:clamp(1.5rem,2.9vw,3.3rem);line-height:1.12}
+.reviews__feature .review__job + figcaption{margin-top:.75rem}
+.work-card__quote{grid-column:1/-1;margin-top:.9rem;padding-left:1rem;border-left:2px solid var(--brass);font:400 .9rem/1.45 var(--f-body);letter-spacing:0;text-transform:none;color:var(--fg)}
+.work-card__quote cite{display:block;margin-top:.5rem;font:500 .68rem/1.4 var(--f-mono);font-style:normal;letter-spacing:.14em;text-transform:uppercase;color:var(--fg-muted)}
+.cta__guarantee{grid-column:1/span 6;margin-top:2rem;font-weight:700;font-size:clamp(1.05rem,1.35vw,1.35rem);line-height:1.35}
+.cta__credentials{grid-column:1/-1;margin-top:.6rem;font:500 .7rem/1.5 var(--f-mono);letter-spacing:.12em;text-transform:uppercase;color:var(--fg-muted)}
+
 /* ---------- Footer ---------- */
 .footer{position:relative;overflow:hidden;background:var(--ink)}
 .footer__inner{padding-top:clamp(5rem,9vw,8rem)}
@@ -802,15 +828,21 @@ figcaption{display:flex;justify-content:space-between;gap:1rem;margin-top:.85rem
   .hero__line--2{padding-left:14%}
   .hero__aside{grid-column:1/-1;grid-row:3;max-width:32rem;padding-bottom:0}
   .hero__foot{grid-row:4;row-gap:.75rem}
-  .hero__foot > *:nth-child(1){grid-column:1/span 3}
-  .hero__foot > *:nth-child(2){grid-column:4/span 3;justify-self:end}
-  .hero__foot > *:nth-child(3){display:none}
+  .hero__foot > *:nth-child(2){grid-column:1/span 3}
+  .hero__foot > *:nth-child(3){grid-column:4/span 3;justify-self:end}
   .hero__foot > *:nth-child(4){display:none}
+  .hero__foot > *:nth-child(5){display:none}
   .badge{grid-column:5/span 2;grid-row:1;align-self:start;justify-self:end;margin-top:0;width:5.25rem}
 
   .intro__label{grid-column:1/-1;margin-bottom:1.5rem;padding-top:0}
   .intro__statement{grid-column:1/-1}
   .intro__sign{grid-column:1/-1}
+  .installer__tag{grid-column:1/span 2;grid-row:2}
+  .installer__name{grid-column:3/-1;grid-row:2}
+  .installer__line{grid-column:1/-1}
+  .landlords__title,.landlords__lede,.landlords__note{grid-column:1/-1;grid-row:auto}
+  .reviews__feature .review__job{grid-column:1/-1}
+  .cta__guarantee{grid-column:1/-1}
   .intro__fig--a{grid-column:1/span 5;grid-row:1}
   .intro__fig--b{grid-column:4/span 3;grid-row:2;margin-top:-1.5rem}
   .intro__copy{grid-column:1/-1;grid-row:3}
@@ -880,6 +912,11 @@ figcaption{display:flex;justify-content:space-between;gap:1rem;margin-top:.85rem
   .hero__inner{padding-top:0;row-gap:.75rem}
   .hero__aside p{margin-bottom:1rem}
   .hero__foot{padding-top:.6rem}
+}
+/* a short phone (375x667) has no room for the rating row under the guarantee: the guarantee stays, the same figures follow in the intro and the reviews */
+@media (max-width:899px) and (max-height:700px){
+  .hero__foot > .hero__guarantee{font-size:.8rem;padding-bottom:.4rem}
+  .hero__foot > *:nth-child(2),.hero__foot > *:nth-child(3){display:none}
 }
 
 /* phone-width stage: the 1200-unit drawing renders at ~0.3x, so thicken lines and enlarge the tags */
@@ -1006,6 +1043,7 @@ figcaption{display:flex;justify-content:space-between;gap:1rem;margin-top:.85rem
       </div>
 
       <div class="hero__foot">
+        <p class="hero__guarantee" data-hero-fade>If anything I built loosens within 30 days, I come back and fix it free.</p>
         <span data-hero-fade><svg class="star" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.5l2.9 6.1 6.6.8-4.9 4.6 1.3 6.6L12 17.3l-5.9 3.3 1.3-6.6L2.5 9.4l6.6-.8z" fill="currentColor"/></svg>4.8 · 29 reviews</span>
         <span data-hero-fade>Top Pro on Thumbtack, as of December 2026</span>
         <span data-hero-fade>Hired 46× · Background checked</span>
@@ -1092,12 +1130,22 @@ figcaption{display:flex;justify-content:space-between;gap:1rem;margin-top:.85rem
       <div class="intro__copy">
         <p>I’m Elab. I build and hang kitchen cabinets, bring tired ones back to life, assemble anything that ships in a box, and handle the finish carpentry that makes it all look intentional. Bigger jobs, I bring my crew of three. Based in Reynoldsburg, background-checked, five years on the tools.</p>
         <dl class="stats">
-          <div class="stat"><dt>Jobs booked on Thumbtack</dt><dd><span class="visually-hidden">46</span><span aria-hidden="true" data-count="46">46</span></dd></div>
-          <div class="stat"><dt>Average from 29 reviews</dt><dd><span class="visually-hidden">4.8 out of 5</span><span aria-hidden="true" data-count="4.8">4.8</span></dd></div>
+          <div class="stat"><dt>Jobs booked on Thumbtack<span class="stat__asof">, as of December 2026</span></dt><dd><span class="visually-hidden">46</span><span aria-hidden="true" data-count="46">46</span></dd></div>
+          <div class="stat"><dt>Average from 29 reviews<span class="stat__asof">, as of December 2026</span></dt><dd><span class="visually-hidden">4.8 out of 5</span><span aria-hidden="true" data-count="4.8">4.8</span></dd></div>
           <div class="stat"><dt>Five-star ratings</dt><dd><span class="visually-hidden">93 percent</span><span aria-hidden="true"><span data-count="93">93</span><sup>%</sup></span></dd></div>
           <div class="stat"><dt>Days a week, on the tools</dt><dd><span class="visually-hidden">7</span><span aria-hidden="true" data-count="7">7</span></dd></div>
         </dl>
       </div>
+    </div>
+
+    <div class="installer grid">
+      <p class="label installer__label">Meet your installer</p>
+      <div class="installer__tag" aria-hidden="true">
+        <svg viewBox="0 0 96 120" width="96" height="120" focusable="false"><path class="installer__tag-line" d="M8 6H88V96L48 114 8 96Z" fill="none" stroke="currentColor" stroke-width="2"/><path class="installer__tag-line" d="M34 36H66M34 36V84H66M34 60H60" fill="none" stroke="currentColor" stroke-width="5" stroke-linecap="square"/></svg>
+      </div>
+      <p class="installer__name">Elab<span>Owner &amp; lead installer</span></p>
+      <p class="installer__line">I have over 5 years of hands-on experience in furniture assembly and cabinet installation, working with a wide range of brands and designs.</p>
+      <p class="installer__line">On the job day, I arrive on time with the necessary tools, complete the work efficiently, and make sure everything is clean and properly installed before leaving.</p>
     </div>
   </section>
 
@@ -1482,6 +1530,15 @@ figcaption{display:flex;justify-content:space-between;gap:1rem;margin-top:.85rem
     <p class="services__note" data-ez-prices>Typical range. Final price after photos.</p>
   </section>
 
+  <!-- ============================== LANDLORDS ============================== -->
+  <section class="landlords" id="landlords" data-theme="bone" aria-labelledby="landlords-title">
+    <div class="landlords__inner grid">
+      <h2 class="landlords__title" id="landlords-title">Landlords &amp; property managers</h2>
+      <p class="landlords__lede">Turnovers, multiple units, residential or commercial: I build, hang and assemble it, and you get an invoice.</p>
+      <p class="landlords__note">Discounts may be available for multiple items or larger jobs. <a class="u-link" href="sms:+17078497077">Text me about your units</a></p>
+    </div>
+  </section>
+
   <!-- ============================== PROCESS (pinned) ============================== -->
   <section class="process" id="process" data-theme="ink" data-seam aria-labelledby="process-title">
     <div class="process__inner grid">
@@ -1596,7 +1653,8 @@ figcaption{display:flex;justify-content:space-between;gap:1rem;margin-top:.85rem
           <img data-primary src="img/tt-575564470452658184.webp"
                alt="Grey outdoor sectional sofas around a fire table, assembled on a wooden deck" loading="lazy" decoding="async" width="1600" height="1200">
         </div>
-        <figcaption class="work-card__cap fig"><span class="fig__no" aria-hidden="true"></span><span class="fig__title work-card__title">Fire-table sectional</span><span class="fig__meta work-card__meta">Deck · 5-piece outdoor set</span></figcaption>
+        <figcaption class="work-card__cap fig"><span class="fig__no" aria-hidden="true"></span><span class="fig__title work-card__title">Fire-table sectional</span><span class="fig__meta work-card__meta">Deck · 5-piece outdoor set</span>
+          <blockquote class="work-card__quote"><p>“Wonderful young man who responded to my request and agreed to come the next morning. Worked diligently in the cold putting together a 5 piece outdoor furniture set.”</p><cite>Lori R., Mar 2026</cite></blockquote></figcaption>
       </figure>
 
       <div class="work__outro">
@@ -1620,13 +1678,14 @@ figcaption{display:flex;justify-content:space-between;gap:1rem;margin-top:.85rem
         <div class="stars" aria-hidden="true">
           <svg viewBox="0 0 24 24"><path d="M12 2.5l2.9 6.1 6.6.8-4.9 4.6 1.3 6.6L12 17.3l-5.9 3.3 1.3-6.6L2.5 9.4l6.6-.8z" fill="currentColor"/></svg><svg viewBox="0 0 24 24"><path d="M12 2.5l2.9 6.1 6.6.8-4.9 4.6 1.3 6.6L12 17.3l-5.9 3.3 1.3-6.6L2.5 9.4l6.6-.8z" fill="currentColor"/></svg><svg viewBox="0 0 24 24"><path d="M12 2.5l2.9 6.1 6.6.8-4.9 4.6 1.3 6.6L12 17.3l-5.9 3.3 1.3-6.6L2.5 9.4l6.6-.8z" fill="currentColor"/></svg><svg viewBox="0 0 24 24"><path d="M12 2.5l2.9 6.1 6.6.8-4.9 4.6 1.3 6.6L12 17.3l-5.9 3.3 1.3-6.6L2.5 9.4l6.6-.8z" fill="currentColor"/></svg><svg viewBox="0 0 24 24"><path d="M12 2.5l2.9 6.1 6.6.8-4.9 4.6 1.3 6.6L12 17.3l-5.9 3.3 1.3-6.6L2.5 9.4l6.6-.8z" fill="currentColor"/></svg>
         </div>
-        <p>29 verified reviews on Thumbtack, 93% of them five stars. Customers rate EZ highest for professionalism, work quality and value.</p>
+        <p>29 verified reviews on Thumbtack, as of December 2026, 93% of them five stars. Customers rate EZ highest for professionalism, work quality and value.</p>
         <a class="btn btn--line magnetic" href="https://www.thumbtack.com/oh/reynoldsburg/cabinet-installation/ez-cabinet-assembly-installation/service/564187683095027717" target="_blank" rel="noopener">Read all 29<svg class="arrow" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 18L18 6M18 6H8.5M18 6v9.5" fill="none" stroke="currentColor" stroke-width="1.8"/></svg><span class="visually-hidden"> reviews on Thumbtack (opens in a new tab)</span></a>
       </div>
     </div>
 
     <figure class="reviews__feature grid">
-      <blockquote data-lines><p>He could just look at the pieces and instinctively knew where each one fit… Made it look easy.</p></blockquote>
+      <blockquote data-lines><p>[He] arrived on time, started work immediately; finished quickly. He is very skilled in handling furniture assembly. He could just look at the pieces and instinctively knew where each one fit. Impressive!! Made it look easy. The cabinet had MANY parts which other assemblers complained about. [He] finished in less than an hour. I will hire him again.</p></blockquote>
+      <p class="review__job">Job: 2 items, a chair and a cabinet</p>
       <figcaption><span>Judy C.</span><span>Furniture assembly</span><span>Oct 2026</span></figcaption>
     </figure>
 
@@ -1635,11 +1694,13 @@ figcaption{display:flex;justify-content:space-between;gap:1rem;margin-top:.85rem
         <figure class="review">
           <div class="stars" aria-label="5 out of 5 stars" role="img"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.5l2.9 6.1 6.6.8-4.9 4.6 1.3 6.6L12 17.3l-5.9 3.3 1.3-6.6L2.5 9.4l6.6-.8z" fill="currentColor"/></svg><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.5l2.9 6.1 6.6.8-4.9 4.6 1.3 6.6L12 17.3l-5.9 3.3 1.3-6.6L2.5 9.4l6.6-.8z" fill="currentColor"/></svg><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.5l2.9 6.1 6.6.8-4.9 4.6 1.3 6.6L12 17.3l-5.9 3.3 1.3-6.6L2.5 9.4l6.6-.8z" fill="currentColor"/></svg><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.5l2.9 6.1 6.6.8-4.9 4.6 1.3 6.6L12 17.3l-5.9 3.3 1.3-6.6L2.5 9.4l6.6-.8z" fill="currentColor"/></svg><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.5l2.9 6.1 6.6.8-4.9 4.6 1.3 6.6L12 17.3l-5.9 3.3 1.3-6.6L2.5 9.4l6.6-.8z" fill="currentColor"/></svg></div>
           <blockquote><p>“He was punctual, caught parts that were damaged and always willing to answer questions. I’ve used him twice and will continue to use him and refer him to others.”</p></blockquote>
+          <p class="review__job">Job: 5 items, cabinets, a dresser, a desk and outdoor furniture</p>
           <figcaption><b>Stephanie H.</b><span>Sep 2026</span></figcaption>
         </figure>
         <figure class="review">
           <div class="stars" aria-label="5 out of 5 stars" role="img"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.5l2.9 6.1 6.6.8-4.9 4.6 1.3 6.6L12 17.3l-5.9 3.3 1.3-6.6L2.5 9.4l6.6-.8z" fill="currentColor"/></svg><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.5l2.9 6.1 6.6.8-4.9 4.6 1.3 6.6L12 17.3l-5.9 3.3 1.3-6.6L2.5 9.4l6.6-.8z" fill="currentColor"/></svg><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.5l2.9 6.1 6.6.8-4.9 4.6 1.3 6.6L12 17.3l-5.9 3.3 1.3-6.6L2.5 9.4l6.6-.8z" fill="currentColor"/></svg><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.5l2.9 6.1 6.6.8-4.9 4.6 1.3 6.6L12 17.3l-5.9 3.3 1.3-6.6L2.5 9.4l6.6-.8z" fill="currentColor"/></svg><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.5l2.9 6.1 6.6.8-4.9 4.6 1.3 6.6L12 17.3l-5.9 3.3 1.3-6.6L2.5 9.4l6.6-.8z" fill="currentColor"/></svg></div>
           <blockquote><p>“Wonderful young man who responded to my request and agreed to come the next morning. Worked diligently in the cold putting together a 5 piece outdoor furniture set.”</p></blockquote>
+          <p class="review__job">Job: 5-piece outdoor furniture set</p>
           <figcaption><b>Lori R.</b><span>Mar 2026</span></figcaption>
         </figure>
       </div>
@@ -1647,12 +1708,14 @@ figcaption{display:flex;justify-content:space-between;gap:1rem;margin-top:.85rem
       <div class="reviews__col" data-speed="-.25">
         <figure class="review">
           <div class="stars" aria-label="5 out of 5 stars" role="img"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.5l2.9 6.1 6.6.8-4.9 4.6 1.3 6.6L12 17.3l-5.9 3.3 1.3-6.6L2.5 9.4l6.6-.8z" fill="currentColor"/></svg><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.5l2.9 6.1 6.6.8-4.9 4.6 1.3 6.6L12 17.3l-5.9 3.3 1.3-6.6L2.5 9.4l6.6-.8z" fill="currentColor"/></svg><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.5l2.9 6.1 6.6.8-4.9 4.6 1.3 6.6L12 17.3l-5.9 3.3 1.3-6.6L2.5 9.4l6.6-.8z" fill="currentColor"/></svg><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.5l2.9 6.1 6.6.8-4.9 4.6 1.3 6.6L12 17.3l-5.9 3.3 1.3-6.6L2.5 9.4l6.6-.8z" fill="currentColor"/></svg><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.5l2.9 6.1 6.6.8-4.9 4.6 1.3 6.6L12 17.3l-5.9 3.3 1.3-6.6L2.5 9.4l6.6-.8z" fill="currentColor"/></svg></div>
-          <blockquote><p>“The gentleman that put together my desk was right on time. He did a wonderful job cleaned up the trash and was very personable. Price was extremely reasonable.”</p></blockquote>
+          <blockquote><p>“The gentleman that put together my desk was right on time. He did a wonderful job cleaned up the trash and was very personable. Price was extremely reasonable. I’m a senior citizen who can’t do the things she used to do so he was definitely very very helpful.”</p></blockquote>
+          <p class="review__job">Job: 1 desk</p>
           <figcaption><b>Cynthia S.</b><span>Sep 2026</span></figcaption>
         </figure>
         <figure class="review">
           <div class="stars" aria-label="5 out of 5 stars" role="img"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.5l2.9 6.1 6.6.8-4.9 4.6 1.3 6.6L12 17.3l-5.9 3.3 1.3-6.6L2.5 9.4l6.6-.8z" fill="currentColor"/></svg><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.5l2.9 6.1 6.6.8-4.9 4.6 1.3 6.6L12 17.3l-5.9 3.3 1.3-6.6L2.5 9.4l6.6-.8z" fill="currentColor"/></svg><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.5l2.9 6.1 6.6.8-4.9 4.6 1.3 6.6L12 17.3l-5.9 3.3 1.3-6.6L2.5 9.4l6.6-.8z" fill="currentColor"/></svg><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.5l2.9 6.1 6.6.8-4.9 4.6 1.3 6.6L12 17.3l-5.9 3.3 1.3-6.6L2.5 9.4l6.6-.8z" fill="currentColor"/></svg><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.5l2.9 6.1 6.6.8-4.9 4.6 1.3 6.6L12 17.3l-5.9 3.3 1.3-6.6L2.5 9.4l6.6-.8z" fill="currentColor"/></svg></div>
           <blockquote><p>“Arrived on time prepared to work. Brought everything he needed to complete the assembly of 5 pieces of furniture. He worked consistently and never took a break!”</p></blockquote>
+          <p class="review__job">Job: 5 pieces of furniture</p>
           <figcaption><b>Constance C.</b><span>Jan 2026</span></figcaption>
         </figure>
       </div>
@@ -1661,16 +1724,19 @@ figcaption{display:flex;justify-content:space-between;gap:1rem;margin-top:.85rem
         <figure class="review">
           <div class="stars" aria-label="5 out of 5 stars" role="img"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.5l2.9 6.1 6.6.8-4.9 4.6 1.3 6.6L12 17.3l-5.9 3.3 1.3-6.6L2.5 9.4l6.6-.8z" fill="currentColor"/></svg><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.5l2.9 6.1 6.6.8-4.9 4.6 1.3 6.6L12 17.3l-5.9 3.3 1.3-6.6L2.5 9.4l6.6-.8z" fill="currentColor"/></svg><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.5l2.9 6.1 6.6.8-4.9 4.6 1.3 6.6L12 17.3l-5.9 3.3 1.3-6.6L2.5 9.4l6.6-.8z" fill="currentColor"/></svg><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.5l2.9 6.1 6.6.8-4.9 4.6 1.3 6.6L12 17.3l-5.9 3.3 1.3-6.6L2.5 9.4l6.6-.8z" fill="currentColor"/></svg><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.5l2.9 6.1 6.6.8-4.9 4.6 1.3 6.6L12 17.3l-5.9 3.3 1.3-6.6L2.5 9.4l6.6-.8z" fill="currentColor"/></svg></div>
           <blockquote><p>“Excellent work! He was professional, efficient, and did a great job assembling my furniture. Everything looks perfect.”</p></blockquote>
+          <p class="review__job">Job: Furniture assembly</p>
           <figcaption><b>Callie B.</b><span>Sep 2026</span></figcaption>
         </figure>
         <figure class="review">
           <div class="stars" aria-label="5 out of 5 stars" role="img"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.5l2.9 6.1 6.6.8-4.9 4.6 1.3 6.6L12 17.3l-5.9 3.3 1.3-6.6L2.5 9.4l6.6-.8z" fill="currentColor"/></svg><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.5l2.9 6.1 6.6.8-4.9 4.6 1.3 6.6L12 17.3l-5.9 3.3 1.3-6.6L2.5 9.4l6.6-.8z" fill="currentColor"/></svg><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.5l2.9 6.1 6.6.8-4.9 4.6 1.3 6.6L12 17.3l-5.9 3.3 1.3-6.6L2.5 9.4l6.6-.8z" fill="currentColor"/></svg><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.5l2.9 6.1 6.6.8-4.9 4.6 1.3 6.6L12 17.3l-5.9 3.3 1.3-6.6L2.5 9.4l6.6-.8z" fill="currentColor"/></svg><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.5l2.9 6.1 6.6.8-4.9 4.6 1.3 6.6L12 17.3l-5.9 3.3 1.3-6.6L2.5 9.4l6.6-.8z" fill="currentColor"/></svg></div>
           <blockquote><p>“He did a good job with the furniture assembly. Was on time, worked quickly and cleaned up. Cost was reasonable. Will use again.”</p></blockquote>
+          <p class="review__job">Job: Furniture assembly</p>
           <figcaption><b>Eric A.</b><span>Nov 2026</span></figcaption>
         </figure>
         <figure class="review">
           <div class="stars" aria-label="5 out of 5 stars" role="img"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.5l2.9 6.1 6.6.8-4.9 4.6 1.3 6.6L12 17.3l-5.9 3.3 1.3-6.6L2.5 9.4l6.6-.8z" fill="currentColor"/></svg><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.5l2.9 6.1 6.6.8-4.9 4.6 1.3 6.6L12 17.3l-5.9 3.3 1.3-6.6L2.5 9.4l6.6-.8z" fill="currentColor"/></svg><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.5l2.9 6.1 6.6.8-4.9 4.6 1.3 6.6L12 17.3l-5.9 3.3 1.3-6.6L2.5 9.4l6.6-.8z" fill="currentColor"/></svg><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.5l2.9 6.1 6.6.8-4.9 4.6 1.3 6.6L12 17.3l-5.9 3.3 1.3-6.6L2.5 9.4l6.6-.8z" fill="currentColor"/></svg><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.5l2.9 6.1 6.6.8-4.9 4.6 1.3 6.6L12 17.3l-5.9 3.3 1.3-6.6L2.5 9.4l6.6-.8z" fill="currentColor"/></svg></div>
           <blockquote><p>“He was easy to work with, good communicator and got the job done when he said he would.”</p></blockquote>
+          <p class="review__job">Job: Furniture assembly</p>
           <figcaption><b>Ashley C.</b><span>May 2026</span></figcaption>
         </figure>
       </div>
@@ -1753,6 +1819,8 @@ figcaption{display:flex;justify-content:space-between;gap:1rem;margin-top:.85rem
           <a class="btn btn--ink magnetic" href="https://www.thumbtack.com/oh/reynoldsburg/cabinet-installation/ez-cabinet-assembly-installation/service/564187683095027717" target="_blank" rel="noopener">Get a free quote<svg class="arrow" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 18L18 6M18 6H8.5M18 6v9.5" fill="none" stroke="currentColor" stroke-width="1.8"/></svg><span class="visually-hidden"> (opens Thumbtack in a new tab)</span></a>
           <a class="btn btn--line magnetic" href="https://www.thumbtack.com/oh/reynoldsburg/cabinet-installation/ez-cabinet-assembly-installation/service/564187683095027717" target="_blank" rel="noopener">Message on Thumbtack<span class="visually-hidden"> (opens in a new tab)</span></a>
         </div>
+        <p class="cta__guarantee">If anything I built loosens within 30 days, I come back and fix it free.</p>
+        <p class="credentials cta__credentials">Background-checked · Insured · Licensed for plumbing and electrical disconnects</p>
         <dl class="cta__info">
           <div><dt>Service area</dt><dd>Franklin County, Ohio</dd></div>
           <div><dt>Hours</dt><dd>Every day, 8 am–10 pm</dd></div>
@@ -2497,9 +2565,17 @@ figcaption{display:flex;justify-content:space-between;gap:1rem;margin-top:.85rem
         xPercent: 7, scale: 1.04, ease: 'none',
         scrollTrigger: { trigger: card, containerAnimation: tl, start: 'left right', end: 'right left', scrub: true }
       });
-      gsap.from(card.querySelectorAll('.work-card__cap > *'), {
+      gsap.from(card.querySelectorAll('.work-card__cap > :not(blockquote)'), {
         yPercent: 120, autoAlpha: 0, stagger: 0.08, ease: E.out,
         scrollTrigger: { trigger: card, containerAnimation: tl, start: 'left 78%', end: 'left 42%', scrub: 1 }
+      });
+    });
+    // A paired review (C7) appears once the card's blueprint wipe (left 85% to 45%) has finished
+    cards.forEach(card => {
+      const q = $('.work-card__quote', card);
+      if (q) gsap.fromTo(q, { opacity: 0 }, {
+        opacity: 1, ease: 'none',
+        scrollTrigger: { trigger: card, containerAnimation: tl, start: 'left 45%', end: 'left 35%', scrub: 1 }
       });
     });
     const outro = $('.work__outro', sec);

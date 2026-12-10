@@ -1200,6 +1200,125 @@ const CHECKS = {
       return out;
     },
   },
+  // C6: proof and trust. The installer block (no photo while PHOTOS.headshot is null), the guarantee in the hero foot and
+  // the contact section, the credentials line, the landlords block, longer review excerpts with a job-detail line each,
+  // and "as of December 2026" beside Top Pro, 46 and 29.
+  trust: {
+    viewports: ['1440x900', '390x844'],
+    run: async ({ page }) => {
+      const out = [];
+      const r = await page.evaluate(() => {
+        const norm = t => (t || '').replace(/’/g, "'").replace(/\s+/g, ' ').trim();
+        const txt = el => norm(el && el.textContent);
+        const inst = document.querySelector('#about .installer');
+        const asOf = 'as of December 2026';
+        const holders = Array.from(document.querySelectorAll('.hero__foot, .stat, .reviews__meta'));
+        const rows = [['Top Pro', /Top Pro/], ['46', /\b46\b/], ['29', /\b29\b/]].map(([name, re]) => ({
+          name,
+          n: holders.filter(e => re.test(txt(e))).length,
+          bad: holders.filter(e => re.test(txt(e)) && !txt(e).includes(asOf)).map(e => e.className),
+        }));
+        const who = n => Array.from(document.querySelectorAll('figure')).find(f => txt(f.querySelector('figcaption')).startsWith(n));
+        const services = document.querySelector('#services'), land = document.querySelector('#landlords');
+        return {
+          inst: !!inst, instText: txt(inst), instImg: inst ? inst.querySelectorAll('img').length : -1,
+          heroFoot: txt(document.querySelector('.hero__foot')), contact: txt(document.querySelector('#contact')),
+          cred: txt(document.querySelector('.credentials')),
+          land: !!land, landAfter: !!(services && land && (services.compareDocumentPosition(land) & Node.DOCUMENT_POSITION_FOLLOWING)),
+          landText: txt(land),
+          judy: txt(who('Judy C.')), cynthia: txt(who('Cynthia S.')),
+          noJob: Array.from(document.querySelectorAll('.review')).filter(f => !txt(f.querySelector('.review__job'))).map(f => txt(f.querySelector('figcaption'))),
+          nReviews: document.querySelectorAll('.review').length,
+          judyJob: txt((who('Judy C.') || document.body).querySelector('.review__job')),
+          rows,
+        };
+      });
+      const g = await page.evaluate(() => window.EZ.GUARANTEE.replace(/’/g, "'"));
+      if (!r.inst) out.push('no #about .installer block');
+      else {
+        if (!r.instText.includes('Elab')) out.push('.installer does not name Elab');
+        if (r.instImg) out.push(`.installer holds ${r.instImg} img while PHOTOS.headshot is null`);
+      }
+      if (!r.heroFoot.includes(g)) out.push('the guarantee is not in .hero__foot');
+      if (!r.contact.includes(g)) out.push('the guarantee is not in #contact');
+      for (const c of ['Background-checked', 'Insured', 'Licensed for plumbing and electrical disconnects']) {
+        if (!r.cred.includes(c)) out.push(`credentials line lacks "${c}" (has "${r.cred}")`);
+      }
+      if (!r.land) out.push('no #landlords block');
+      else {
+        if (!r.landAfter) out.push('#landlords does not come after #services');
+        if (!/invoice/i.test(r.landText)) out.push('#landlords does not mention an invoice');
+      }
+      if (!r.judy.includes('[He] finished in less than an hour.')) out.push('Judy\'s review lacks the longer excerpt');
+      if (!r.cynthia.includes("I'm a senior citizen")) out.push('Cynthia\'s review lacks the longer excerpt');
+      if (r.nReviews < 6) out.push(`only ${r.nReviews} .review figures`);
+      if (r.noJob.length) out.push(`reviews without a job-detail line: ${r.noJob.join('; ')}`);
+      if (!r.judyJob) out.push('Judy\'s review has no job-detail line');
+      for (const row of r.rows) {
+        if (!row.n) out.push(`no element names ${row.name}`);
+        if (row.bad.length) out.push(`${row.name} sits in .${row.bad.join(', .')} without "as of December 2026"`);
+      }
+      return out;
+    },
+  },
+  // C7: "Their words, their room". Confirmed pairs of a work card and a review; the review is a blockquote in the card's caption.
+  pairs: {
+    viewports: ['1440x900', '390x844'],
+    run: async ctx => {
+      const { page, viewport } = ctx;
+      const out = [];
+      const PAIRS = [{ card: 'Fire-table sectional', reviewer: 'Lori R.', phrase: '5 piece outdoor furniture set' }];
+      for (const pair of PAIRS) {
+        const idx = await page.evaluate(name => Array.from(document.querySelectorAll('.work-card'))
+          .findIndex(c => c.querySelector('.work-card__title').textContent.trim() === name), pair.card);
+        if (idx < 0) { out.push(`no work card "${pair.card}"`); continue; }
+        const q = await page.evaluate(([i, who]) => {
+          const b = document.querySelectorAll('.work-card')[i].querySelector('figcaption blockquote');
+          return b ? { text: b.textContent.replace(/\s+/g, ' '), cites: b.textContent.includes(who) } : null;
+        }, [idx, pair.reviewer]);
+        if (!q) { out.push(`"${pair.card}" has no blockquote in its figcaption`); continue; }
+        if (!q.cites) out.push(`"${pair.card}" blockquote does not cite ${pair.reviewer}`);
+        if (!q.text.includes(pair.phrase)) out.push(`"${pair.card}" blockquote lacks "${pair.phrase}"`);
+        const opacity = () => page.evaluate(i => {
+          const b = document.querySelectorAll('.work-card')[i].querySelector('figcaption blockquote');
+          const r = b.getBoundingClientRect();
+          let a = 1;
+          for (let n = b; n && n.nodeType === 1; n = n.parentElement) a *= parseFloat(getComputedStyle(n).opacity);
+          return { a, left: r.left, right: r.right, top: r.top, bottom: r.bottom, vis: getComputedStyle(b).visibility, w: innerWidth, h: innerHeight };
+        }, idx);
+        if (!viewport.mobile) {
+          await scrollThrough(page);
+          // the card's wipe runs from its left edge at 85% to 45% of the screen; the quote follows it
+          const at = left => page.evaluate(([i, l]) => {
+            const card = document.querySelectorAll('.work-card')[i], track = card.parentElement;
+            const st = ScrollTrigger.getAll().find(t => t.pin && t.trigger === document.querySelector('.work'));
+            const d = Math.max(1, track.scrollWidth - innerWidth);
+            const need = card.offsetLeft - l * innerWidth; // track x at which the card's left edge sits at l of the width
+            window.scrollTo(0, st.start + (st.end - st.start) * Math.min(1, Math.max(0, need / d)));
+          }, [idx, left]);
+          await at(0.95); await sleep(1200);
+          const before = await opacity();
+          if (before.a > 0.05) out.push(`${pair.reviewer}'s quote is already visible (${before.a.toFixed(2)}) before the card's wipe`);
+          await at(0.3); await sleep(1500);
+          const after = await opacity();
+          if (after.a < 0.99) out.push(`${pair.reviewer}'s quote is only ${after.a.toFixed(2)} opaque after the wipe`);
+          if (after.left < 0 || after.right > after.w || after.top < 0 || after.bottom > after.h) out.push(`${pair.reviewer}'s quote is outside the viewport after the wipe (${JSON.stringify(after)})`);
+        } else {
+          await page.evaluate(i => {
+            const card = document.querySelectorAll('.work-card')[i];
+            card.closest('.work').scrollIntoView({ block: 'center' });
+            card.parentElement.scrollLeft = card.offsetLeft + card.offsetWidth / 2 - innerWidth / 2;
+          }, idx);
+          await sleep(1200);
+          const m = await page.evaluate(i => ({ imgBottom: document.querySelectorAll('.work-card')[i].querySelector('.work-card__frame img[data-primary]').getBoundingClientRect().bottom }), idx);
+          const o = await opacity();
+          if (o.top < m.imgBottom - 0.5) out.push(`${pair.reviewer}'s quote top ${Math.round(o.top)} is above the card image bottom ${Math.round(m.imgBottom)}`);
+          if (o.a < 0.99 || o.vis === 'hidden') out.push(`${pair.reviewer}'s quote is not visible on a phone (opacity ${o.a})`);
+        }
+      }
+      return out;
+    },
+  },
   // Screen readers: a heading's accessible name is its own visible text, no paragraph is labelled, the drawing's name is short.
   // C5: every FAQ question is a <summary> that opens on click to a non-empty answer, and no question promises
   // something the owner has not confirmed (V15: cancellation, being home, lead time, hauling away).

@@ -128,6 +128,7 @@ These are the inputs a real visitor will hit that no task's main tests cover. Ea
 | Task 15 | 1,736,044 | +18,787 vs 1,717,257 at 81b2950 (js/gl.js +14,274 B to 24,278 B: camera poses and blend, lacquer and brass finish, ghosts, draw-in, door swing, 3D dimensions, frame timing; index.html +4,513 B: G tweens, watchdog, teardown and dimension labels) |
 | Task 15 fix 1 | 1,736,341 | +297 vs 1,736,044 at cdea788 (the door swing after the doors land, a gap before the pulls, the dimensions drawn by the fade) |
 | Task 16 | 1,743,179 | +6,838 vs 1,736,341 at dc3f252 (js/core.js inlined, 50 ZIPs included; FAQ entries, price markup and copy in index.html) |
+| Task 17 | 1,750,238 | +7,059 vs 1,743,179 at a0c7ea4 (installer block, landlords block, guarantee and credentials lines, longer review excerpts and job-detail lines, Lori R.'s paired quote and its reveal, CSS) |
 
 ## Progress (full-suite counts at each checkpoint)
 
