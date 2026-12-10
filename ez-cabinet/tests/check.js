@@ -784,9 +784,35 @@ const CHECKS = {
     return out;
   }) },
   asmtimeline: { viewports: ['1440x900'], run: async ({ page }) => page.evaluate(() => {
-    const L = __asmTl().labels, out = [];
+    const tl = __asmTl(), L = tl.labels, out = [];
     if (!(L.flightsEnd > 0)) out.push('no flightsEnd label');
     if (!(L.dims >= L.flightsEnd)) out.push(`dimensions start at ${L.dims}, before the last flight ends at ${L.flightsEnd}`);
+    // B5 doors: the 3D's G tweens sit on this timeline. The doors land, swing open and close, and only then do the pulls
+    // set off; every 3D flight runs with its SVG flight; and the dimensions (SVG and 3D) have drawn by the fade
+    const svg = document.querySelector('.assembly__svg'), kids = tl.getChildren(false, true, false);
+    const flight = p => tl.getTweensOf(svg.querySelector(`.part[data-part="${p}"]`))[0], end = tw => tw.startTime() + tw.totalDuration();
+    const hinge = kids.filter(tw => 'hinge' in tw.vars), up = hinge.find(tw => tw.vars.hinge === 1);
+    if (!up) out.push('no tween opens the doors (G.hinge to 1)');
+    else {
+      const home = end(flight('door-l')), off = flight('pulls').startTime(), G = up.targets()[0];
+      const open = Math.min(...hinge.map(tw => tw.startTime())), shut = Math.max(...hinge.map(end));
+      if (!(open >= home - 1e-6)) out.push(`the doors swing from t=${open.toFixed(2)}, before they land at ${home.toFixed(2)}`);
+      if (!(shut <= off + 1e-6)) out.push(`the doors swing until t=${shut.toFixed(2)}, after the pulls set off at ${off.toFixed(2)}`);
+      tl.seek(end(up), false);
+      if (G.hinge !== 1) out.push(`at t=${end(up).toFixed(2)} G.hinge is ${G.hinge}, expected the doors fully open (1)`);
+      tl.seek(off, false);
+      if (G.hinge !== 0) out.push(`as the pulls set off (t=${off.toFixed(2)}) G.hinge is ${G.hinge}, expected the doors closed (0)`);
+    }
+    const firsts = ['bottom', 'cams', 'side-l', 'side-r', 'back', 'top', 'plinth', 'shelf', 'hinges', 'door-l', 'pulls'];
+    const left = kids.filter(tw => 'left' in tw.vars);
+    if (left.length !== firsts.length) out.push(`${left.length} 3D flight tweens, expected ${firsts.length}`);
+    else firsts.forEach((p, i) => {
+      const a = flight(p), b = left[i];
+      if (Math.abs(a.startTime() - b.startTime()) > 1e-6 || Math.abs(end(a) - end(b)) > 1e-6) out.push(`the ${p} flight: SVG ${a.startTime().toFixed(2)}-${end(a).toFixed(2)}, 3D ${b.startTime().toFixed(2)}-${end(b).toFixed(2)}`);
+    });
+    const dims = kids.filter(tw => 'dims' in tw.vars || tw.targets().some(t => t instanceof Element && t.closest('.dim')));
+    const drawn = dims.length ? Math.max(...dims.map(end)) : NaN;
+    if (!(drawn <= L.fade + 1e-6)) out.push(`the dimensions draw until t=${drawn.toFixed(2)}, past the fade at ${L.fade}`);
     return out;
   }) },
   hosts: {

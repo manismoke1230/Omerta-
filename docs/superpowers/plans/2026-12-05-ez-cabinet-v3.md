@@ -126,6 +126,7 @@ These are the inputs a real visitor will hit that no task's main tests cover. Ea
 | Task 13 | 1,699,228 | +18,064 vs 1,681,164 at c43d173 (the ASSEMBLY_MODEL and ASSEMBLY_PROJ block is 18,014 B) |
 | Task 14 | 1,717,257 | +18,029 vs 1,699,228 at a790ab3 (js/gl.js inlined is 10,023 B; the gate, load path, swap and CSS 8,006 B; three itself comes from the CDN at run time) |
 | Task 15 | 1,736,044 | +18,787 vs 1,717,257 at 81b2950 (js/gl.js +14,274 B to 24,278 B: camera poses and blend, lacquer and brass finish, ghosts, draw-in, door swing, 3D dimensions, frame timing; index.html +4,513 B: G tweens, watchdog, teardown and dimension labels) |
+| Task 15 fix 1 | 1,736,341 | +297 vs 1,736,044 at cdea788 (the door swing after the doors land, a gap before the pulls, the dimensions drawn by the fade) |
 
 ## Progress (full-suite counts at each checkpoint)
 

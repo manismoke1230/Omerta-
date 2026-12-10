@@ -2611,26 +2611,31 @@ figcaption{display:flex;justify-content:space-between;gap:1rem;margin-top:.85rem
     // FRAME: each part solidifies as it lands, the hidden-line ghosts fade, and the camera orbits and dollies in
     g(G, { solid: 1, duration: marks[1] - t }, t);
     g(G, { cam: 2 / 3, duration: marks[1] - t, ease: E.inOut }, t);
+    let swung = 0; // when the doors have swung shut again
     ASSEMBLY_FLIGHTS.forEach((f, i) => {
       if (f.includes('hinges')) { swap(1, 2, 5.75); t = Math.max(t, 6.1); }
+      if (f.includes('pulls')) t = Math.max(t, swung + 0.02); // the pulls wait for the door swing: a gap in the flights
       const els = f.map(p => parts[p]);
       tl.to(els, { x: 0, y: 0, duration: 0.42, ease: E.inOut }, t)
         .to(f.map(p => $(`.callout[data-for="${p}"]`, svg)), { opacity: 0, duration: 0.2 }, t);
       g(flightG[i], { left: 0, duration: 0.42, ease: E.inOut }, t);
-      // DOORS: as they land they swing open on their hinge lines and close again, before the pulls arrive
+      // DOORS: once landed they swing open on their hinge lines and close again; only then do the pulls set off
       if (f.includes('door-l')) {
-        g(G, { hinge: 1, duration: 0.2, ease: E.out }, t + 0.34);
-        g(G, { hinge: 0, duration: 0.24, ease: E.inOut }, t + 0.54);
+        const home = t + 0.42;
+        g(G, { hinge: 1, duration: 0.12, ease: E.out }, home + 0.02);
+        g(G, { hinge: 0, duration: 0.16, ease: E.inOut }, home + 0.14);
+        swung = home + 0.3;
       }
       t += 0.48;
     });
-    // the dimensions wait for the last flight (t has advanced 0.48 past its start; the flight itself lasts 0.42)
-    const flightsEnd = t - 0.48 + 0.42, dimsAt = Math.max(7.4, flightsEnd + 0.1);
+    // the dimensions wait for the last flight (t has advanced 0.48 past its start; the flight itself lasts 0.42) and
+    // have drawn (0.42) by the fade at 8.2
+    const flightsEnd = t - 0.48 + 0.42, dimsAt = Math.max(7.4, flightsEnd);
     tl.addLabel('flightsEnd', flightsEnd).addLabel('dims', dimsAt);
-    tl.to($$('.dim path', svg), { strokeDashoffset: 0, autoRound: false, duration: 0.5, ease: E.out, stagger: 0.08 }, dimsAt)
-      .to($$('.dim text', svg), { opacity: 1, duration: 0.3, stagger: 0.08 }, dimsAt + 0.2);
+    tl.to($$('.dim path', svg), { strokeDashoffset: 0, autoRound: false, duration: 0.34, ease: E.out, stagger: 0.04 }, dimsAt)
+      .to($$('.dim text', svg), { opacity: 1, duration: 0.22, stagger: 0.04 }, dimsAt + 0.12);
     // DONE: the 3D dimensions draw as the SVG's do, and the camera settles on the photo's frontal pose by the wipe
-    g(G, { dims: 1, duration: 0.66, ease: E.out }, dimsAt);
+    g(G, { dims: 1, duration: 0.42, ease: E.out }, dimsAt);
     g(G, { cam: 1, duration: marks[2] - dimsAt, ease: E.inOut }, dimsAt);
     swap(2, 3, 8.0);
     // fade: where the drawing (the SVG, or the canvas copying its opacity) starts to fade under the photo
