@@ -1201,6 +1201,39 @@ const CHECKS = {
     },
   },
   // Screen readers: a heading's accessible name is its own visible text, no paragraph is labelled, the drawing's name is short.
+  // C5: every FAQ question is a <summary> that opens on click to a non-empty answer, and no question promises
+  // something the owner has not confirmed (V15: cancellation, being home, lead time, hauling away).
+  faq: {
+    viewports: ['1440x900', '390x844'],
+    run: async ({ page }) => {
+      const out = [];
+      const wanted = [
+        ['pricing', /how do you price/i], ['how it works', /how does it work/i], ['guarantee', /guarantee/i],
+        ['hours', /hours/i], ['area', /where do you work/i], ['payment', /how can i pay/i],
+        ['flat-pack cabinets', /flat-pack cabinets/i], ['damaged parts', /part arrived damaged/i],
+        ['insured and disconnects', /insured.*disconnects/i],
+      ];
+      const qs = await page.evaluate(() => Array.from(document.querySelectorAll('#faq summary'))
+        .map(s => s.querySelector('.faq__q').textContent.replace(/\s+/g, ' ').trim()));
+      for (const [name, re] of wanted) if (!qs.some(q => re.test(q))) out.push(`no FAQ summary for ${name}`);
+      const banned = /cancel|be home|at home|lead time|how far ahead|how soon|haul|take (?:away|out) (?:the )?old|lockbox/i;
+      for (const q of qs) if (banned.test(q)) out.push(`FAQ question "${q}" asks about something the owner has not answered`);
+      const n = qs.length;
+      for (let i = 0; i < n; i++) {
+        const sum = page.locator('#faq summary').nth(i);
+        await sum.scrollIntoViewIfNeeded();
+        const open = await sum.evaluate(el => el.parentElement.open);
+        if (!open) await sum.click();
+        const r = await sum.evaluate(el => ({
+          open: el.parentElement.open,
+          answer: (el.parentElement.querySelector('.faq__a') || { textContent: '' }).textContent.trim(),
+        }));
+        if (!r.open) out.push(`"${qs[i]}" did not open on click`);
+        if (!r.answer) out.push(`"${qs[i]}" opened to an empty answer`);
+      }
+      return out;
+    },
+  },
   a11ynames: {
     viewports: ['1440x900', '390x844'],
     run: async ctx => {
