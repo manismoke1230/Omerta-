@@ -3612,6 +3612,25 @@ async function sitePlanRun({ page, viewport }, rm) {
     if (g.status !== status || g.match.join() !== match.join()) out.push(`ZIP ${JSON.stringify(v)} gave ${JSON.stringify(g.status)} with ${JSON.stringify(g.match)}, expected ${JSON.stringify(status)} with ${JSON.stringify(match)}`);
   };
   await expect('43209', 'In my area.', ['Bexley']);
+  // colours: every fill and stroke is a palette token, and the lettering (town, road, matched town) reads at 4.5:1 on the aside
+  const col = await page.evaluate(() => {
+    const PAL = ['#0D0C0A', '#1C1611', '#EEE7DB', '#C9A24D', '#7A5C1E', '#A49D91', '#5C554A'].map(h => `rgb(${[1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16)).join(', ')})`);
+    const svg = document.querySelector('.faq__aside svg.siteplan');
+    let bg = null;
+    for (let n = svg; n && !bg; n = n.parentElement) { const c = getComputedStyle(n).backgroundColor; if (!/rgba\(.*, 0\)|transparent/.test(c)) bg = c; }
+    const rgb = c => (c.match(/[\d.]+/g) || []).slice(0, 3).map(Number);
+    const lum = c => c.map(v => (v /= 255) <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4).reduce((a, v, i) => a + v * [0.2126, 0.7152, 0.0722][i], 0);
+    const ratio = c => { const a = lum(rgb(c)), b = lum(rgb(bg)); return (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05); };
+    const bad = [], low = [];
+    svg.querySelectorAll('path, circle, text').forEach(e => {
+      const cs = getComputedStyle(e);
+      for (const [k, v] of [['fill', cs.fill], ['stroke', cs.stroke]]) if (v !== 'none' && !PAL.includes(v)) bad.push(`${e.tagName} ${k} ${v}`);
+      if (e.tagName === 'text' && ratio(cs.fill) < 4.5) low.push(`${e.textContent} ${ratio(cs.fill).toFixed(2)}:1`);
+    });
+    return { bad: [...new Set(bad)], low, bg, n: svg.querySelectorAll('text').length };
+  });
+  if (col.bad.length) out.push(`colours outside the palette: ${col.bad.slice(0, 4).join('; ')}`);
+  if (col.low.length) out.push(`lettering under 4.5:1 on ${col.bg}: ${col.low.slice(0, 4).join('; ')}`);
   await expect('43201', 'In my area.', ['Columbus']);       // a new ZIP clears the old match
   await expect('43064', 'In my area.', []);                 // in the county, no town of mine
   await expect('43209', 'In my area.', ['Bexley']);
