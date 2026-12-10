@@ -17,6 +17,9 @@
  *          solid  the frame's progress: the hidden-line ghosts, which come in as the camera lifts, fade out as it goes to 1
  *          cam    the camera: to 1/3 it lifts from the parity camera into a three-quarter perspective, to 2/3 it orbits
  *                 from -30 to -18 degrees of yaw and dollies in 8%, to 1 it settles on a frontal pose like the photo's
+ *          box    optional, [x0, y0, x1, y1] in SVG user units: where the frontal pose lands the assembled model, its
+ *                 box corners' bounds centred on the box at the uniform scale that suits it best (the geometric mean
+ *                 of the width and height ratios); without it the pose is FRONT as it stands
  *          dims   the dimensions draw in
  *          hinge  the doors swing open on their hinge lines, 1 being 25 degrees
  * render(G, true) also times the frame: it returns a promise of the ms until the GPU has finished it.
@@ -308,10 +311,27 @@
       return persp.premultiply(userUnits);
     };
     const blend = new THREE.Matrix4();
+    // G.box: FRONT with its scale and centre moved so that the bounds of the assembled model's box corners, through
+    // that pose, land on the box (worked out once per box)
+    const ends = [], q = new THREE.Vector4();
+    for (const s of model.prims) if (s.kind === 'box') for (const x of [s.min[0], s.max[0]]) for (const y of [s.min[1], s.max[1]]) for (const z of [s.min[2], s.max[2]]) ends.push([x, y, -z]);
+    let landed = null;
+    const front = box => {
+      if (!box) return FRONT;
+      if (landed && landed.key === box.join()) return landed.pose;
+      const m = perspective({ ...FRONT, lens: FRONT.dist, cx: 0, cy: 0 }), lo = [Infinity, Infinity], hi = [-Infinity, -Infinity]; // scale 1 about (0, 0)
+      for (const [x, y, z] of ends) {
+        q.set(x, y, z, 1).applyMatrix4(m);
+        [q.x / q.w, q.y / q.w].forEach((v, i) => { lo[i] = Math.min(lo[i], v); hi[i] = Math.max(hi[i], v); });
+      }
+      const [x0, y0, x1, y1] = box, k = Math.sqrt((x1 - x0) / (hi[0] - lo[0]) * (y1 - y0) / (hi[1] - lo[1]));
+      landed = { key: box.join(), pose: { ...FRONT, lens: FRONT.dist * k, cx: (x0 + x1 - k * (lo[0] + hi[0])) / 2, cy: (y0 + y1 - k * (lo[1] + hi[1])) / 2 } };
+      return landed.pose;
+    };
     let lifted = 0; // how far the camera has left the parity projection (0-1)
-    const aim = cam => {
+    const aim = (cam, box) => {
       lifted = Math.min(1, cam * 3);
-      const pose = cam <= 1 / 3 ? LIFT : cam <= 2 / 3 ? mix(LIFT, ORBIT, cam * 3 - 1) : mix(ORBIT, FRONT, cam * 3 - 2);
+      const pose = cam <= 1 / 3 ? LIFT : cam <= 2 / 3 ? mix(LIFT, ORBIT, cam * 3 - 1) : mix(ORBIT, front(box), cam * 3 - 2);
       const p = perspective(pose).elements, o = oblique.elements;
       for (let i = 0; i < 16; i++) blend.elements[i] = o[i] + (p[i] - o[i]) * lifted;
       camera.projectionMatrix.multiplyMatrices(toNdc, blend);
@@ -374,7 +394,7 @@
     const render = (G, timed) => {
       const t0 = performance.now();
       layout();
-      aim(G.cam);
+      aim(G.cam, G.box);
       const ghost = GHOST * lifted * (1 - G.solid);
       flights.forEach((f, i) => f.forEach(([s, e, name]) => {
         if (!s) return;

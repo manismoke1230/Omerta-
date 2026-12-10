@@ -681,6 +681,9 @@ figcaption{display:flex;justify-content:space-between;gap:1rem;margin-top:.85rem
 .assembly--gl .part{opacity:0;animation:asm-gl-out .6s var(--ease-out)}
 /* the 3D draws its own dimension lines; their labels stay SVG text, placed by the script */
 .assembly--gl .dim path{visibility:hidden}
+/* D7: the match-cut moves the drawing's two groups (the timeline's transform); with the 3D on its camera lands the model
+   and the labels follow it, and while Your turn holds the drawing it shows where it was */
+.assembly--gl :is(.assembly__model,.assembly__dims),.assembly--turn :is(.assembly__model,.assembly__dims){transform:none!important}
 @keyframes asm-gl-in{from{opacity:0}}
 @keyframes asm-gl-out{from{opacity:1}}
 .assembly--pin .assembly__photo{position:absolute;inset:0;margin:0}
@@ -1670,7 +1673,8 @@ textarea.bc-input{min-height:6.5rem;resize:vertical;line-height:1.45}
 </svg>
           <!-- assembly-svg:end -->
           <figure class="assembly__photo crop">
-            <div class="assembly__shot"><img src="data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw==" data-dup="tt-570487230627758091.webp" alt="Three black arched sideboards assembled and lined up in a dining room" loading="lazy" decoding="async" width="1200" height="900"></div>
+            <!-- data-box (D7): the two left cabinets, the build's match-cut target, as fractions of the image (x0 y0 x1 y1), measured once from the photo -->
+            <div class="assembly__shot"><img src="data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw==" data-dup="tt-570487230627758091.webp" alt="Three black arched sideboards assembled and lined up in a dining room" loading="lazy" decoding="async" width="1200" height="900" data-box="0.101 0.364 0.761 0.902"></div>
             <figcaption class="fig"><span class="fig__no" aria-hidden="true"></span><span class="fig__title">Sideboards, assembled</span><span class="fig__meta">Real EZ job</span></figcaption>
           </figure>
         </div>
@@ -2920,6 +2924,9 @@ textarea.bc-input{min-height:6.5rem;resize:vertical;line-height:1.45}
  *          solid  the frame's progress: the hidden-line ghosts, which come in as the camera lifts, fade out as it goes to 1
  *          cam    the camera: to 1/3 it lifts from the parity camera into a three-quarter perspective, to 2/3 it orbits
  *                 from -30 to -18 degrees of yaw and dollies in 8%, to 1 it settles on a frontal pose like the photo's
+ *          box    optional, [x0, y0, x1, y1] in SVG user units: where the frontal pose lands the assembled model, its
+ *                 box corners' bounds centred on the box at the uniform scale that suits it best (the geometric mean
+ *                 of the width and height ratios); without it the pose is FRONT as it stands
  *          dims   the dimensions draw in
  *          hinge  the doors swing open on their hinge lines, 1 being 25 degrees
  * render(G, true) also times the frame: it returns a promise of the ms until the GPU has finished it.
@@ -3211,10 +3218,27 @@ textarea.bc-input{min-height:6.5rem;resize:vertical;line-height:1.45}
       return persp.premultiply(userUnits);
     };
     const blend = new THREE.Matrix4();
+    // G.box: FRONT with its scale and centre moved so that the bounds of the assembled model's box corners, through
+    // that pose, land on the box (worked out once per box)
+    const ends = [], q = new THREE.Vector4();
+    for (const s of model.prims) if (s.kind === 'box') for (const x of [s.min[0], s.max[0]]) for (const y of [s.min[1], s.max[1]]) for (const z of [s.min[2], s.max[2]]) ends.push([x, y, -z]);
+    let landed = null;
+    const front = box => {
+      if (!box) return FRONT;
+      if (landed && landed.key === box.join()) return landed.pose;
+      const m = perspective({ ...FRONT, lens: FRONT.dist, cx: 0, cy: 0 }), lo = [Infinity, Infinity], hi = [-Infinity, -Infinity]; // scale 1 about (0, 0)
+      for (const [x, y, z] of ends) {
+        q.set(x, y, z, 1).applyMatrix4(m);
+        [q.x / q.w, q.y / q.w].forEach((v, i) => { lo[i] = Math.min(lo[i], v); hi[i] = Math.max(hi[i], v); });
+      }
+      const [x0, y0, x1, y1] = box, k = Math.sqrt((x1 - x0) / (hi[0] - lo[0]) * (y1 - y0) / (hi[1] - lo[1]));
+      landed = { key: box.join(), pose: { ...FRONT, lens: FRONT.dist * k, cx: (x0 + x1 - k * (lo[0] + hi[0])) / 2, cy: (y0 + y1 - k * (lo[1] + hi[1])) / 2 } };
+      return landed.pose;
+    };
     let lifted = 0; // how far the camera has left the parity projection (0-1)
-    const aim = cam => {
+    const aim = (cam, box) => {
       lifted = Math.min(1, cam * 3);
-      const pose = cam <= 1 / 3 ? LIFT : cam <= 2 / 3 ? mix(LIFT, ORBIT, cam * 3 - 1) : mix(ORBIT, FRONT, cam * 3 - 2);
+      const pose = cam <= 1 / 3 ? LIFT : cam <= 2 / 3 ? mix(LIFT, ORBIT, cam * 3 - 1) : mix(ORBIT, front(box), cam * 3 - 2);
       const p = perspective(pose).elements, o = oblique.elements;
       for (let i = 0; i < 16; i++) blend.elements[i] = o[i] + (p[i] - o[i]) * lifted;
       camera.projectionMatrix.multiplyMatrices(toNdc, blend);
@@ -3277,7 +3301,7 @@ textarea.bc-input{min-height:6.5rem;resize:vertical;line-height:1.45}
     const render = (G, timed) => {
       const t0 = performance.now();
       layout();
-      aim(G.cam);
+      aim(G.cam, G.box);
       const ghost = GHOST * lifted * (1 - G.solid);
       flights.forEach((f, i) => f.forEach(([s, e, name]) => {
         if (!s) return;
@@ -3694,7 +3718,7 @@ textarea.bc-input{min-height:6.5rem;resize:vertical;line-height:1.45}
     // what each value does): the draw-in, the camera, the frame, each flight at its parts' own time, the door swing
     // and the dimensions. With 3D on, the callouts leave their hidden parts for a layer of their own and hang from
     // the projected anchors, and the dimension labels follow the 3D dimension lines.
-    const G = { draw: 0, left: ASSEMBLY_FLIGHTS.map(() => 1), solid: 0, cam: 0, dims: 0, hinge: 0 };
+    const G = { draw: 0, left: ASSEMBLY_FLIGHTS.map(() => 1), solid: 0, cam: 0, dims: 0, hinge: 0, box: null };
     const flightG = ASSEMBLY_FLIGHTS.map(() => ({ left: 1 })); // tweened per flight: GSAP reads an array as a target list
     const flightOf = Object.fromEntries(ASSEMBLY_FLIGHTS.flatMap((f, i) => f.map(p => [p, i])));
     const layer = document.createElementNS('http://www.w3.org/2000/svg', 'g');
@@ -3734,6 +3758,33 @@ textarea.bc-input{min-height:6.5rem;resize:vertical;line-height:1.45}
         });
       },
     };
+
+    // D7, the match-cut: by the wipe the assembled drawing sits on the photo's two left cabinets. The photo's data-box
+    // (fractions of the image) goes through object-fit: cover and the object-position as laid out into SVG units; the
+    // drawing's own box is the union of its parts' paths at home. One uniform scale, the geometric mean of the width and
+    // height ratios (the best IoU for boxes of unlike proportions), takes one centre onto the other. Both are read again
+    // on refresh, as they follow the viewport; the 3D lands on the same box through its camera (G.box, js/gl.js).
+    const img = $('img', shot), moving = [$('.assembly__model', svg), $('.assembly__dims', svg)];
+    const own = $$('.part > path', svg).map(p => p.getBBox())
+      .reduce((a, b) => [Math.min(a[0], b.x), Math.min(a[1], b.y), Math.max(a[2], b.x + b.width), Math.max(a[3], b.y + b.height)], [Infinity, Infinity, -Infinity, -Infinity]);
+    const photoBox = () => {
+      const f = img.dataset.box.split(' ').map(Number), r = img.getBoundingClientRect(), cs = getComputedStyle(img);
+      const w = +img.getAttribute('width'), h = +img.getAttribute('height'), k = Math.max(r.width / w, r.height / h);
+      const [x, y] = cs.objectPosition.split(' ').map((v, i) => {
+        const free = i ? r.height - h * k : r.width - w * k;
+        return v.endsWith('%') ? free * parseFloat(v) / 100 : parseFloat(v);
+      });
+      const units = svg.getScreenCTM().inverse(), at = (fx, fy) => new DOMPoint(r.left + x + fx * w * k, r.top + y + fy * h * k).matrixTransform(units);
+      const a = at(f[0], f[1]), b = at(f[2], f[3]);
+      return [a.x, a.y, b.x, b.y];
+    };
+    const landing = () => {
+      const [x0, y0, x1, y1] = photoBox(), k = Math.sqrt((x1 - x0) / (own[2] - own[0]) * (y1 - y0) / (own[3] - own[1]));
+      return { x: (x0 + x1 - k * (own[0] + own[2])) / 2, y: (y0 + y1 - k * (own[1] + own[3])) / 2, scale: k };
+    };
+    const aim3D = () => { G.box = photoBox(); };
+    aim3D();
+    ScrollTrigger.addEventListener('refresh', aim3D);
 
     Object.entries(ASSEMBLY_EXPLODE).forEach(([p, [x, y]]) => gsap.set(parts[p], { x, y }));
     gsap.set([...strokes, ...$$('.callout :is(line, circle)', svg), ...$$('.dim path', svg)], { strokeDasharray: 1, strokeDashoffset: 1 });
@@ -3809,9 +3860,16 @@ textarea.bc-input{min-height:6.5rem;resize:vertical;line-height:1.45}
     tl.addLabel('flightsEnd', flightsEnd).addLabel('dims', dimsAt);
     tl.to($$('.dim path', svg), { strokeDashoffset: 0, autoRound: false, duration: 0.34, ease: E.out, stagger: 0.04 }, dimsAt)
       .to($$('.dim text', svg), { opacity: 1, duration: 0.22, stagger: 0.04 }, dimsAt + 0.12);
-    // DONE: the 3D dimensions draw as the SVG's do, and the camera settles on the photo's frontal pose by the wipe
+    // DONE: the 3D dimensions draw as the SVG's do, and the camera settles on a frontal pose that lands the model on the
+    // photo's two left cabinets (G.box) by the wipe
     g(G, { dims: 1, duration: 0.42, ease: E.out }, dimsAt);
     g(G, { cam: 1, duration: marks[2] - dimsAt, ease: E.inOut }, dimsAt);
+    // the match-cut: from 7.2 the drawing (parts, callouts, dimensions) moves as one onto those cabinets by the wipe, the
+    // pulls and the dimensions riding along. CSS clears it while the 3D is on (.assembly--gl: the camera lands that) and
+    // while Your turn holds the drawing (.assembly--turn: it shows where it was)
+    tl.fromTo(moving, { x: 0, y: 0, scale: 1 }, {
+      x: () => landing().x, y: () => landing().y, scale: () => landing().scale, svgOrigin: '0 0', duration: 1.1, ease: E.inOut, immediateRender: false,
+    }, marks[2] - 1.1);
     swap(2, 3, 8.0);
     // fade: where the drawing (the SVG, or the canvas copying its opacity) starts to fade under the photo
     tl.addLabel('fade', 8.2);
@@ -3825,6 +3883,8 @@ textarea.bc-input{min-height:6.5rem;resize:vertical;line-height:1.45}
       if (asmView === view) { down3D(); asmView = null; } // the 3D goes with this pin: canvas, class and callouts back
       ScrollTrigger.removeEventListener('refreshInit', unfit);
       ScrollTrigger.removeEventListener('refresh', fit);
+      ScrollTrigger.removeEventListener('refresh', aim3D);
+      moving.forEach(m => { m.removeAttribute('transform'); m.removeAttribute('data-svg-origin'); }); // the drawing where it was
       frame.style.width = '';
       sec.classList.remove('assembly--pin');
       [...lines, ...strokes].forEach(l => { l.style.visibility = ''; });

@@ -138,6 +138,7 @@ These are the inputs a real visitor will hit that no task's main tests cover. Ea
 | Task 24 | 1,818,138 | +13,541 vs 1,804,597 at a06e7e2 (the Your turn section, its CSS and game script in index.html, the callout helpers hoisted out of `assembly()`, the per-part `part` override in js/gl.js; fix round 1: the static drawing's photo back at the end, its game drawing capped to the screen height) |
 | Task 25 | 1,827,825 | +9,687 vs 1,818,138 at c59a449 (the site plan SVG 3.4 KB, its CSS and draw-in in index.html; `EZ.ZIP_TOWN`, `EZ.zipTown`, `EZ.OUTSIDE` and the ZIP field logic in js/core.js) |
 | Task 26 | 1,832,675 | +4,878 vs 1,827,797 at 77209d7 (the fridge sheet: print CSS and #fridge markup in index.html; Print and Share buttons, the sheet sync and the share call in js/core.js) |
+| Task 27 | 1,837,640 | +4,965 vs 1,832,675 at 656a094 (the match-cut: the photo's `data-box`, the drawing's move onto it and the 3D's `G.box` in index.html, the CSS that clears the move for the 3D and Your turn; the frontal pose landing on `G.box` in js/gl.js) |
 
 ## Progress (full-suite counts at each checkpoint)
 

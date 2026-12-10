@@ -1429,6 +1429,51 @@ async function turnHandedBack(page, EX, tag) {
   return out;
 }
 
+/** Scrolls `doc` (a page or frame) to timeline time t of the assembly pin and waits for the scrub to catch up there. */
+async function asmSettle(doc, t) {
+  const time = () => doc.evaluate(() => ScrollTrigger.getAll().find(s => s.trigger && s.trigger.id === 'assembly').animation.time());
+  const dur = await doc.evaluate(() => ScrollTrigger.getAll().find(s => s.trigger && s.trigger.id === 'assembly').animation.duration());
+  await scrollPin(doc, '.assembly', t / dur);
+  for (let a = NaN, b = -1, end = Date.now() + 5000; a !== b && Date.now() < end; await sleep(300)) { a = b; b = await time(); }
+}
+
+/** D7 at assembly timeline time t (seeked exactly, events on, so the 3D renders it): the drawing's box on screen, the
+ *  photo's data-box on screen and their IoU. The drawing is the union of its .part paths' rects or, with the 3D on, the
+ *  bounding box of the model's box corners through the live camera (js/gl.js project, then the SVG's screen matrix).
+ *  data-box is "x0 y0 x1 y1" in fractions of the image, mapped through object-fit: cover and the object-position as laid
+ *  out. `moved` and `apart` compare the drawing's groups (.assembly__model, .assembly__dims) with the SVG: moved off
+ *  it, and moved differently from each other. */
+async function matchCut(doc, t) {
+  return doc.evaluate(([t, m]) => {
+    const tl = ScrollTrigger.getAll().find(s => s.trigger && s.trigger.id === 'assembly').animation;
+    tl.seek(t, false);
+    const svg = document.querySelector('.assembly__svg'), img = document.querySelector('.assembly__shot img'), gl = window.__ez3d && __ez3d.gl;
+    const bounds = pts => [Math.min(...pts.map(p => p[0])), Math.min(...pts.map(p => p[1])), Math.max(...pts.map(p => p[2])), Math.max(...pts.map(p => p[3]))];
+    let draw;
+    if (gl) {
+      const ctm = svg.getScreenCTM(), pts = [];
+      for (const s of m.prims) if (s.kind === 'box') for (const x of [s.min[0], s.max[0]]) for (const y of [s.min[1], s.max[1]]) for (const z of [s.min[2], s.max[2]]) {
+        const [u, v] = gl.project([x, y, z]), q = new DOMPoint(u, v).matrixTransform(ctm);
+        pts.push([q.x, q.y, q.x, q.y]);
+      }
+      draw = bounds(pts);
+    } else draw = bounds(Array.from(svg.querySelectorAll('.part > path')).map(p => { const b = p.getBoundingClientRect(); return [b.left, b.top, b.right, b.bottom]; }));
+    const own = g => { const k = svg.getScreenCTM().inverse().multiply(g.getScreenCTM()); return [k.a, k.b, k.c, k.d, k.e, k.f]; };
+    const [mo, di] = ['.assembly__model', '.assembly__dims'].map(s => own(svg.querySelector(s)));
+    const moved = Math.abs(mo[0] - 1) + Math.abs(mo[1]) + Math.abs(mo[2]) + Math.abs(mo[3] - 1) + Math.abs(mo[4]) + Math.abs(mo[5]) > 1e-3;
+    const apart = mo.some((v, i) => Math.abs(v - di[i]) > 1e-3);
+    const f = (img.dataset.box || '').trim().split(/\s+/).map(Number), cs = getComputedStyle(img);
+    if (f.length !== 4 || f.some(v => !(v >= 0 && v <= 1)) || !(f[0] < f[2] && f[1] < f[3])) return { err: `the photo's data-box is "${img.dataset.box}", expected "x0 y0 x1 y1" in fractions of the image` };
+    if (cs.objectFit !== 'cover') return { err: `the photo's object-fit is ${cs.objectFit}, expected cover` };
+    const r = img.getBoundingClientRect(), nw = +img.getAttribute('width'), nh = +img.getAttribute('height'), k = Math.max(r.width / nw, r.height / nh);
+    const [px, py] = cs.objectPosition.split(' ').map((v, i) => { const free = i ? r.height - nh * k : r.width - nw * k; return v.endsWith('%') ? free * parseFloat(v) / 100 : parseFloat(v); });
+    const box = [r.left + px + f[0] * nw * k, r.top + py + f[1] * nh * k, r.left + px + f[2] * nw * k, r.top + py + f[3] * nh * k];
+    const area = b => Math.max(0, b[2] - b[0]) * Math.max(0, b[3] - b[1]);
+    const meet = area([Math.max(draw[0], box[0]), Math.max(draw[1], box[1]), Math.min(draw[2], box[2]), Math.min(draw[3], box[3])]);
+    return { t: tl.time(), draw, box, iou: meet / (area(draw) + area(box) - meet), moved, apart, threeD: !!gl };
+  }, [t, assemblyModel()]);
+}
+
 const CHECKS = {
   drawing: { viewports: ['1440x900', '390x844'], run: async ({ page }) => page.evaluate(() => {
     const tl = __asmTl(), out = [];
@@ -2328,6 +2373,71 @@ const CHECKS = {
         out.push(...await assemblyResize(browser, page.url()));
       }
       return out;
+    },
+  },
+  // D7: the drawing becomes the photo. As the wipe starts (t=8.3) the assembled drawing sits on the photo's two left
+  // cabinets (data-box): IoU >= 0.8, its parts, callouts and dimensions moved as one, and not moved before 7.2. Again
+  // after a resize; with the 3D on (forced) its projected hull lands there through the camera, the SVG groups unmoved;
+  // Your turn shows the drawing unmoved and hands the move back with the pin; a teardown leaves no transform behind.
+  matchcut: {
+    viewports: ['1440x900', '390x844', '1200x609'],
+    run: async ctx => {
+      const { page, viewport } = ctx;
+      if (!(await hasPin(page, '.assembly'))) return ['no pinned ScrollTrigger for .assembly'];
+      const out = [], AT = 8.3, BEFORE = 7.15;
+      const judge = async (doc, tag, threeD = false) => {
+        await asmSettle(doc, AT);
+        const before = await matchCut(doc, BEFORE), r = await matchCut(doc, AT);
+        if (r.err) return out.push(`${tag}: ${r.err}`);
+        const px = b => b.map(v => Math.round(v)).join(',');
+        if (!(r.iou >= 0.8)) out.push(`${tag}, t=${r.t.toFixed(2)}: the ${r.threeD ? '3D hull' : 'drawing'} (${px(r.draw)}) and the photo's data-box (${px(r.box)}) overlap at IoU ${r.iou.toFixed(3)}, expected >= 0.8`);
+        if (r.threeD !== threeD) out.push(`${tag}: 3D ${r.threeD ? 'on' : 'off'}, expected ${threeD ? 'on' : 'off'}`);
+        if (threeD ? r.moved : !r.moved || r.apart) out.push(`${tag}, t=${AT}: the drawing's groups are ${r.moved ? '' : 'not '}moved${r.apart ? ', and not together' : ''}, expected ${threeD ? 'unmoved (the camera lands the 3D)' : 'moved as one'}`);
+        if (before.moved) out.push(`${tag}: the drawing has moved by t=${BEFORE}, before the match-cut starts`);
+        return r;
+      };
+      await judge(page, viewport.name);
+
+      // Your turn: the drawing shows unmoved while the game holds it; back in the pin the move is the timeline's again
+      await scrollPin(page, '.assembly', 1);
+      await page.evaluate(() => window.scrollBy(0, innerHeight / 2));
+      await sleep(900);
+      await turnGo(page);
+      await sleep(2200);
+      const play = await page.evaluate(() => {
+        const svg = document.querySelector('.assembly__svg');
+        return ['.assembly__model', '.assembly__dims'].filter(s => { const k = svg.getScreenCTM().inverse().multiply(svg.querySelector(s).getScreenCTM()); return Math.abs(k.a - 1) + Math.abs(k.d - 1) + Math.abs(k.e) + Math.abs(k.f) > 1e-3; });
+      });
+      if (play.length) out.push(`Your turn playing: ${play.join(' and ')} still moved, expected the drawing where it was`);
+      await judge(page, `${viewport.name}, back in the pin after Your turn`);
+
+      if (viewport.name !== '1440x900') return out.concat(ctx.consoleErrors.map(e => `console: ${e}`));
+      // a resize recomputes the target; below 500 px tall the teardown leaves the drawing untransformed
+      await page.setViewportSize({ width: 1024, height: 768 });
+      await sleep(1500);
+      await judge(page, 'resized to 1024x768');
+      await page.setViewportSize({ width: 1000, height: 450 });
+      await sleep(1500);
+      const left = await page.evaluate(() => ['.assembly__model', '.assembly__dims'].map(s => document.querySelector(`.assembly__svg ${s}`))
+        .filter(g => g.getAttribute('transform') || getComputedStyle(g).transform !== 'none').map(g => g.getAttribute('class')));
+      if (left.length) out.push(`resized to 1000x450 (no pin): ${left.join(' and ')} keep a transform`);
+
+      // the 3D, forced: its hull lands on the cabinets through the camera
+      const pg = await page.context().newPage(), errs = [];
+      pg.on('console', m => { if (m.type() === 'error') errs.push(m.text()); });
+      pg.on('pageerror', e => errs.push(`pageerror: ${e.message}`));
+      try {
+        await pg.setViewportSize({ width: 1440, height: 900 });
+        await pg.goto(ctx.url + '?3d=force', { waitUntil: 'load' });
+        const s = await ez3dSettled(pg, 30000);
+        if (s.state !== 'on') out.push(`forced 3D: __ez3d.state is ${s.state} (${s.reason}), expected on`);
+        else {
+          await sleep(1000);
+          await judge(pg, '1440x900 forced 3D', true);
+        }
+        errs.forEach(e => out.push(`forced 3D console: ${e}`));
+      } finally { await pg.close(); }
+      return out.concat(ctx.consoleErrors.map(e => `console: ${e}`));
     },
   },
   // B4: tags clear of each other, of the dimensions and of the model lines, at p=0.18 and at every flight's start
