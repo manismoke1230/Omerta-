@@ -371,7 +371,7 @@ main [data-theme],footer[data-theme]{background:var(--bg)} /* not main>section: 
   .callbar__text{background:var(--brass);color:var(--ink)}
   .callbar__call{color:var(--bone);box-shadow:inset 0 0 0 1.5px rgba(238,231,219,.5)}
   .callbar--on{visibility:visible;opacity:1;pointer-events:auto;transform:none;transition-delay:0s}
-  .pin-active .callbar,.menu-open .callbar,.callbar--away{visibility:hidden;opacity:0;pointer-events:none;transition-delay:0s,0s,.6s}
+  .pin-active .callbar,.menu-open .callbar,.sheet-open .callbar,.callbar--away{visibility:hidden;opacity:0;pointer-events:none;transition-delay:0s,0s,.6s}
 }
 @media (prefers-reduced-motion:reduce){.callbar{transform:none!important;transition-duration:.4s,.4s,0s}}
 
@@ -780,7 +780,11 @@ figcaption{display:flex;justify-content:space-between;gap:1rem;margin-top:.85rem
 .cta__line{display:block;overflow:hidden;padding-top:.06em;margin-top:-.06em}
 .cta__line--2{padding-left:24%}
 .cta__lede{grid-column:1/span 5;max-width:30rem;font-size:clamp(1.05rem,1.35vw,1.35rem);line-height:1.45}
-.cta__actions{grid-column:7/span 6;display:flex;flex-wrap:wrap;justify-content:flex-end;gap:1rem}
+.cta__actions{grid-column:7/span 6;display:flex;flex-direction:column;align-items:flex-start;gap:.35rem}
+.cta__actions .btn--xl{margin-bottom:.9rem}
+.btn--xl{min-height:64px;padding:1.3rem 2.4rem;font-size:.9rem}
+.cta__alt{font-size:.78rem;font-weight:700;letter-spacing:.12em;text-transform:uppercase}
+.cta__alt .u-link{display:inline-flex;align-items:center;min-height:44px}
 .cta__info{grid-column:1/-1;display:grid;grid-template-columns:subgrid;row-gap:1.25rem;margin-top:2.5rem;padding-top:1.4rem;border-top:1px solid var(--line)}
 .cta__info > div:nth-child(1){grid-column:1/span 4}
 .cta__info > div:nth-child(2){grid-column:5/span 4}
@@ -870,6 +874,38 @@ textarea.bc-input{min-height:6.5rem;resize:vertical;line-height:1.45}
   .bc{grid-template-columns:minmax(0,1fr)}
 }
 @media (prefers-reduced-motion:reduce){.bc-opt span,.bc-step button{transition:none}}
+/* ---------- Box Count: sending, the QR, "Didn't open?", and the sheet (C3, V24) ---------- */
+.bc-send{display:flex;flex-wrap:wrap;align-items:center;gap:.7rem;margin-top:1.4rem}
+.bc-send .btn{min-height:48px}
+.bc-send .u-link{display:inline-flex;align-items:center;min-height:44px;font-size:.78rem;font-weight:700;letter-spacing:.1em;text-transform:uppercase}
+.bc-send .btn--ink{--btn-fill:var(--brass)}
+.bc-qr{display:flex;align-items:center;gap:1rem;flex-basis:100%;padding:.9rem;border:1px solid var(--fg)}
+.bc-qr svg{display:block;flex:none;width:10.5rem;height:10.5rem;background:#fff;padding:.5rem}
+.bc-qr__note{font-size:.9rem;font-weight:700;line-height:1.4}
+.bc-copyhint:empty{display:none}
+.bc-copyhint{flex-basis:100%;font-size:.88rem;font-weight:700;color:var(--brass-deep)}
+.bc-didnt{flex-basis:100%;margin-top:.4rem;padding:1rem;border:1px solid var(--fg);background:rgba(238,231,219,.6);color:var(--ink)}
+.bc-didnt__t{font:900 1.15rem/1.1 var(--f-display);text-transform:uppercase}
+.bc-didnt p{margin-top:.4rem;font-size:.92rem;line-height:1.45}
+.bc-didnt textarea{display:block;width:100%;min-height:7rem;margin-top:.6rem;padding:.6rem .7rem;border:1px solid var(--fg);border-radius:0;background:#fff;color:var(--ink);font:400 .85rem/1.45 var(--f-mono)}
+.bc-didnt button{min-height:44px;margin-top:.5rem;padding:0 1rem;border:1px solid var(--fg);border-radius:999px;font-size:.78rem;font-weight:700;letter-spacing:.1em;text-transform:uppercase}
+.bc-didnt--bar{position:fixed;z-index:56;left:12px;right:12px;bottom:calc(12px + 52px + 10px + env(safe-area-inset-bottom,0px));max-height:55vh;overflow:auto;margin:0;box-shadow:0 10px 30px rgba(0,0,0,.35)}
+.bc-didnt[hidden]{display:none}
+.sheet{box-sizing:border-box;width:min(1080px,94vw);max-width:none;max-height:92vh;max-height:92dvh;margin:auto;padding:0;border:0;overflow:auto;overscroll-behavior:contain;background:var(--bg);color:var(--fg)}
+.sheet::backdrop{background:rgba(13,12,10,.72)}
+.sheet[open]{animation:sheet-in .6s var(--ease-out)}
+.sheet [hidden]{display:none!important}
+.sheet__bar{position:sticky;top:0;z-index:2;display:flex;align-items:center;justify-content:space-between;gap:1rem;padding:.5rem .5rem .5rem 1.25rem;background:var(--bg);border-bottom:1px solid var(--line)}
+.sheet__close{display:inline-flex;align-items:center;justify-content:center;min-width:44px;min-height:44px;padding:0 1.1rem;border:1px solid var(--fg);border-radius:999px;font-size:.78rem;font-weight:700;letter-spacing:.1em;text-transform:uppercase}
+.sheet__body{padding:clamp(1rem,3vw,2rem)}
+.sheet__body .boxcount__app{margin:0}
+@keyframes sheet-in{from{opacity:0;transform:translateY(1.5rem)}to{opacity:1;transform:none}}
+@media (max-width:899px){
+  .sheet{width:100%;max-height:94vh;max-height:94dvh;margin:auto 0 0}
+  .bc-send .btn{flex:1 1 100%;justify-content:center}
+  .bc-qr{flex-direction:column;align-items:flex-start}
+}
+@media (prefers-reduced-motion:reduce){.sheet[open]{animation:sheet-fade .4s var(--ease-out)}@keyframes sheet-fade{from{opacity:0}to{opacity:1}}}
 .review__job{margin-top:1.25rem;font:500 .68rem/1.4 var(--f-mono);letter-spacing:.12em;text-transform:uppercase;color:var(--fg-muted)}
 .reviews__feature .review__job{grid-column:2/span 10;margin-top:1.75rem}
 .reviews__feature blockquote{font-size:clamp(1.5rem,2.9vw,3.3rem);line-height:1.12}
@@ -1080,7 +1116,7 @@ textarea.bc-input{min-height:6.5rem;resize:vertical;line-height:1.45}
   </nav>
   <div class="header__act">
     <a class="header__tel" href="tel:+17078497077" data-ez-tel>(707) 849-7077</a>
-    <a class="header__cta btn btn--line magnetic" href="https://www.thumbtack.com/oh/reynoldsburg/cabinet-installation/ez-cabinet-assembly-installation/service/564187683095027717" target="_blank" rel="noopener">Get a quote<svg class="arrow" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 18L18 6M18 6H8.5M18 6v9.5" fill="none" stroke="currentColor" stroke-width="1.8"/></svg><span class="visually-hidden"> (opens Thumbtack in a new tab)</span></a>
+    <a class="header__cta btn btn--line magnetic" href="#boxcount" data-box>Price my job<svg class="arrow" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 18L18 6M18 6H8.5M18 6v9.5" fill="none" stroke="currentColor" stroke-width="1.8"/></svg></a>
   </div>
   <button class="menu-btn" type="button" aria-expanded="false" aria-controls="menu"><span class="menu-btn__label">Menu</span><span class="menu-btn__icon" aria-hidden="true"><i></i><i></i></span></button>
 </header>
@@ -1097,7 +1133,7 @@ textarea.bc-input{min-height:6.5rem;resize:vertical;line-height:1.45}
     </ul>
   </nav>
   <div class="menu__foot">
-    <a class="btn btn--ink" href="https://www.thumbtack.com/oh/reynoldsburg/cabinet-installation/ez-cabinet-assembly-installation/service/564187683095027717" target="_blank" rel="noopener">Get a free quote ↗<span class="visually-hidden"> (opens in a new tab)</span></a>
+    <a class="btn btn--ink" href="#boxcount">Price my job</a>
     <span>Reynoldsburg, Ohio · Every day, 8 am–10 pm</span>
   </div>
 </div>
@@ -1140,7 +1176,7 @@ textarea.bc-input{min-height:6.5rem;resize:vertical;line-height:1.45}
       <div class="hero__aside">
         <p data-hero-fade>Cabinets hung dead level. Furniture built square. Flat-pack turned into the piece in the photo, usually in a single visit.</p>
         <div class="hero__ctas" data-hero-fade>
-          <a class="btn btn--brass magnetic" href="https://www.thumbtack.com/oh/reynoldsburg/cabinet-installation/ez-cabinet-assembly-installation/service/564187683095027717" target="_blank" rel="noopener">Get a free quote<svg class="arrow" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 18L18 6M18 6H8.5M18 6v9.5" fill="none" stroke="currentColor" stroke-width="1.8"/></svg><span class="visually-hidden"> (opens Thumbtack in a new tab)</span></a>
+          <a class="btn btn--brass magnetic" href="#boxcount" data-box>Price my job<svg class="arrow" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 18L18 6M18 6H8.5M18 6v9.5" fill="none" stroke="currentColor" stroke-width="1.8"/></svg></a>
           <a class="u-link" href="#work">See the work</a>
         </div>
       </div>
@@ -1571,7 +1607,7 @@ textarea.bc-input{min-height:6.5rem;resize:vertical;line-height:1.45}
     <ol class="services__list">
       <li class="service">
         <span class="service__rule" aria-hidden="true"></span>
-        <a class="service__link" href="#contact">
+        <a class="service__link" href="#boxcount" data-service="cabinets">
           <span class="service__num">01</span>
           <span class="service__name"><span class="service__name-inner">Cabinet installation</span></span>
           <span class="service__desc">Wall, base and tall cabinets for kitchens, baths and laundry rooms. Shimmed, leveled and scribed tight to real-world walls.<span class="service__tags">Kitchen · Bath · Laundry · Garage</span><span class="service__price" data-ez-prices>$80–$150 per cabinet box</span></span>
@@ -1581,7 +1617,7 @@ textarea.bc-input{min-height:6.5rem;resize:vertical;line-height:1.45}
       </li>
       <li class="service">
         <span class="service__rule" aria-hidden="true"></span>
-        <a class="service__link" href="#contact">
+        <a class="service__link" href="#boxcount" data-service="rta">
           <span class="service__num">02</span>
           <span class="service__name"><span class="service__name-inner">Cabinet assembly</span></span>
           <span class="service__desc">RTA and flat-pack cabinets from IKEA, Home Depot, Lowe’s and Wayfair, built square and ready to hang.<span class="service__tags">RTA · Flat-pack · Any brand</span><span class="service__price" data-ez-prices>$35–$60 per flat-pack box</span></span>
@@ -1591,7 +1627,7 @@ textarea.bc-input{min-height:6.5rem;resize:vertical;line-height:1.45}
       </li>
       <li class="service">
         <span class="service__rule" aria-hidden="true"></span>
-        <a class="service__link" href="#contact">
+        <a class="service__link" href="#boxcount" data-service="furniture">
           <span class="service__num">03</span>
           <span class="service__name"><span class="service__name-inner">Furniture assembly</span></span>
           <span class="service__desc">Dressers, desks, beds, wardrobes and vanities. If it came in a box with a bag of mystery screws, it’s ours.<span class="service__tags">Bedroom · Office · Living</span><span class="service__price" data-ez-prices>$75–$150 per piece · wardrobe or PAX frame $120–$250</span></span>
@@ -1601,7 +1637,7 @@ textarea.bc-input{min-height:6.5rem;resize:vertical;line-height:1.45}
       </li>
       <li class="service">
         <span class="service__rule" aria-hidden="true"></span>
-        <a class="service__link" href="#contact">
+        <a class="service__link" href="#boxcount" data-service="repair">
           <span class="service__num">04</span>
           <span class="service__name"><span class="service__name-inner">Cabinet repair</span></span>
           <span class="service__desc">Sagging doors, stripped hinges, dead drawer slides, loose face frames — tuned until everything runs smooth again.<span class="service__tags">Hinges · Slides · Doors</span></span>
@@ -1611,7 +1647,7 @@ textarea.bc-input{min-height:6.5rem;resize:vertical;line-height:1.45}
       </li>
       <li class="service">
         <span class="service__rule" aria-hidden="true"></span>
-        <a class="service__link" href="#contact">
+        <a class="service__link" href="#boxcount" data-service="custom">
           <span class="service__num">05</span>
           <span class="service__name"><span class="service__name-inner">Custom &amp; finish carpentry</span></span>
           <span class="service__desc">Built-ins, shelving, trim and the one-off piece the store doesn’t sell — measured, cut and fitted on site.<span class="service__tags">Built-ins · Shelving · Trim</span></span>
@@ -1621,7 +1657,7 @@ textarea.bc-input{min-height:6.5rem;resize:vertical;line-height:1.45}
       </li>
       <li class="service">
         <span class="service__rule" aria-hidden="true"></span>
-        <a class="service__link" href="#contact">
+        <a class="service__link" href="#boxcount" data-service="outdoor">
           <span class="service__num">06</span>
           <span class="service__name"><span class="service__name-inner">Outdoor &amp; play</span></span>
           <span class="service__desc">Patio sets, gazebos, swing sets and playsets, put together solid enough to ride out an Ohio winter.<span class="service__tags">Patio · Playsets · Gazebos</span></span>
@@ -1773,7 +1809,7 @@ textarea.bc-input{min-height:6.5rem;resize:vertical;line-height:1.45}
 
       <div class="work__outro">
         <p class="work__outro-title display">Your room’s<br>next.</p>
-        <a class="btn btn--brass magnetic" href="#contact">Price my job<svg class="arrow" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 18L18 6M18 6H8.5M18 6v9.5" fill="none" stroke="currentColor" stroke-width="1.8"/></svg></a>
+        <a class="btn btn--brass magnetic" href="#boxcount" data-box>Price my job<svg class="arrow" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 18L18 6M18 6H8.5M18 6v9.5" fill="none" stroke="currentColor" stroke-width="1.8"/></svg></a>
       </div>
     </div>
     <div class="work__hud" aria-hidden="true">
@@ -1930,8 +1966,9 @@ textarea.bc-input{min-height:6.5rem;resize:vertical;line-height:1.45}
         </h2>
         <p class="cta__lede">Tell me what you’ve got: boxes, blueprints, or a drawer that won’t close. Send 2–3 photos and your ZIP for a free estimate.</p>
         <div class="cta__actions">
-          <a class="btn btn--ink magnetic" href="https://www.thumbtack.com/oh/reynoldsburg/cabinet-installation/ez-cabinet-assembly-installation/service/564187683095027717" target="_blank" rel="noopener">Get a free quote<svg class="arrow" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 18L18 6M18 6H8.5M18 6v9.5" fill="none" stroke="currentColor" stroke-width="1.8"/></svg><span class="visually-hidden"> (opens Thumbtack in a new tab)</span></a>
-          <a class="btn btn--line magnetic" href="https://www.thumbtack.com/oh/reynoldsburg/cabinet-installation/ez-cabinet-assembly-installation/service/564187683095027717" target="_blank" rel="noopener">Message on Thumbtack<span class="visually-hidden"> (opens in a new tab)</span></a>
+          <a class="btn btn--ink btn--xl magnetic" href="#boxcount" data-box>Price my job<svg class="arrow" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 18L18 6M18 6H8.5M18 6v9.5" fill="none" stroke="currentColor" stroke-width="1.8"/></svg></a>
+          <p class="cta__alt"><a class="u-link" href="sms:+17078497077" data-ez-sms>or text (707) 849-7077</a></p>
+          <p class="cta__alt"><a class="u-link" href="https://www.thumbtack.com/oh/reynoldsburg/cabinet-installation/ez-cabinet-assembly-installation/service/564187683095027717" target="_blank" rel="noopener">Request on Thumbtack ↗<span class="visually-hidden"> (opens in a new tab)</span></a></p>
         </div>
         <p class="cta__guarantee">If anything I built loosens within 30 days, I come back and fix it free.</p>
         <p class="credentials cta__credentials">Background-checked · Insured · Licensed for plumbing and electrical disconnects</p>
@@ -1962,7 +1999,7 @@ textarea.bc-input{min-height:6.5rem;resize:vertical;line-height:1.45}
         <a class="u-link" href="sms:+17078497077" data-ez-sms>Text photos</a>
         <a class="u-link" href="tel:+17078497077" data-ez-tel>Call (707) 849-7077</a>
         <a class="u-link" href="https://www.thumbtack.com/oh/reynoldsburg/cabinet-installation/ez-cabinet-assembly-installation/service/564187683095027717" target="_blank" rel="noopener">Thumbtack profile ↗<span class="visually-hidden"> (opens in a new tab)</span></a>
-        <a class="u-link" href="#contact">Get a free quote</a>
+        <a class="u-link" href="#boxcount" data-box>Price my job</a>
         <a class="u-link" href="#faq">FAQ</a>
       </div>
       <div class="footer__col">
@@ -1988,6 +2025,15 @@ textarea.bc-input{min-height:6.5rem;resize:vertical;line-height:1.45}
   <a class="callbar__call" href="tel:+17078497077" data-ez-tel>Call</a>
 </div>
 
+<!-- C3/V24: the Box Count sheet. core.js moves the builder in here while it is open (showModal makes the page behind inert). -->
+<dialog class="sheet" id="boxsheet" data-theme="bone" aria-labelledby="boxsheet-title" data-lenis-prevent>
+  <div class="sheet__bar">
+    <h2 class="label" id="boxsheet-title">Box Count</h2>
+    <button class="sheet__close" type="button" data-sheet-close>Close<span class="visually-hidden"> the sheet</span></button>
+  </div>
+  <div class="sheet__body" id="boxsheet-body"></div>
+</dialog>
+
 <!-- Floating preview for the services list (desktop, fine pointer only). Fixed and hidden until used, it sits last
      so that the first use of each photo in page order, the copy the build embeds, is one that shows without JS. -->
 <div class="svc-preview" aria-hidden="true">
@@ -2007,7 +2053,8 @@ textarea.bc-input{min-height:6.5rem;resize:vertical;line-height:1.45}
  * this block by tests/test_copy.py, so the two cannot drift.
  * window.EZ_OVERRIDES, when set before this script runs, is shallow-merged in. It is for tests only.
  * This file must stay require()-able by Node: touch `document`, `navigator` and `IntersectionObserver` only inside a
- * typeof guard. It also runs the sticky phone bar (C2) and Box Count (C3), so both work without the CDN. */
+ * typeof guard. It also runs the sticky phone bar (C2) and Box Count (C3), so both work without the CDN. Only the
+ * desktop QR code (C3) loads a library from the CDN, and it falls back to the number. */
 (function () {
   'use strict';
 
@@ -2125,6 +2172,9 @@ textarea.bc-input{min-height:6.5rem;resize:vertical;line-height:1.45}
     return !m ? 'invalid' : EZ.FRANKLIN_ZIPS.indexOf(m[1]) >= 0 ? 'in' : 'out';
   };
 
+  // Opens Box Count as a sheet with that service chosen (C3). core.js replaces this once the page can show the sheet.
+  EZ.openBox = function () {};
+
   var root = typeof window !== 'undefined' ? window : globalThis;
   var o = root.EZ_OVERRIDES;
   if (o && typeof o === 'object') {
@@ -2187,6 +2237,10 @@ textarea.bc-input{min-height:6.5rem;resize:vertical;line-height:1.45}
     var STORES = ['IKEA', 'Wayfair', 'Amazon', 'Target', 'Costco', 'Other'];
     var RAISES = 'Additional charges may apply for complex installations, same-day service, or long-distance travel outside Franklin County. Discounts may be available for multiple items or larger jobs.';
     var OUTSIDE = 'Outside Franklin County? Text me; a travel charge may apply.';
+    var QR_SRC = 'https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js';
+    var QR_SRI = 'sha384-8FWZA6BGMXhsfO+BLtrJK0We6gg5o1JyO8xQm6peWDEUs17ACA5ziE/NIAkl9z2k';
+    var TT_KEY = { furniture: 'furniture', outdoor: 'playset', custom: 'custom' };   // the other services use THUMBTACK.cabinets
+    var DIDNT = 'Didn\u2019t open?';
 
     // All strings below are fixed copy; anything a visitor types only ever reaches the page through .value or .textContent.
     var radios = function (name, list) {
@@ -2242,7 +2296,13 @@ textarea.bc-input{min-height:6.5rem;resize:vertical;line-height:1.45}
         '<div class="bc-estimate" data-ez-prices><span class="bc-tag" hidden>Typical price</span><output class="bc-price" id="bc-price" aria-live="polite"></output>' +
         '<p class="bc-label" hidden></p><p class="bc-raises" hidden></p></div>' +
         '<div class="bc-msg bc-field"><label for="bc-message">Your message</label><textarea class="bc-input" id="bc-message" rows="9"></textarea></div>' +
-        '<p class="bc-msg__note">You can edit the message before you send it. Changing the form above rewrites it.</p></div></div>';
+        '<p class="bc-msg__note">You can edit the message before you send it. Changing the form above rewrites it.</p>' +
+        '<div class="bc-send"><a class="btn btn--ink" id="bc-text" data-send href="' + EZ.smsHref() + '">Text it to Elab</a>' +
+        '<div class="bc-qr" id="bc-qr" hidden></div>' +
+        '<a class="btn btn--line" id="bc-call" data-send href="' + EZ.telHref() + '">Call ' + EZ.CONTACT.display + '</a>' +
+        '<button class="btn btn--line" id="bc-copy" type="button">Copy message</button>' +
+        '<a class="u-link" id="bc-tt" target="_blank" rel="noopener" hidden>Prefer Thumbtack? \u2197<span class="visually-hidden"> (opens in a new tab)</span></a>' +
+        '<p class="bc-copyhint" id="bc-copyhint" role="status"></p></div></div></div>';
       return '<div class="bc"><form class="bc-form" onsubmit="return false" novalidate>' + chips + P + common + '</form>' + sheet + '</div>';
     };
 
@@ -2324,7 +2384,86 @@ textarea.bc-input{min-height:6.5rem;resize:vertical;line-height:1.45}
         $('.bc-zipnote').textContent = EZ.inArea(g.zip) === 'out' ? OUTSIDE : '';
         var msg = EZ.message(g.state), ta = $('#bc-message');
         if (ta.value !== msg) ta.value = msg;
+        var tt = $('#bc-tt'), tk = EZ.THUMBTACK || {}, url = tk[TT_KEY[g.service.id]] || tk.cabinets;
+        tt.hidden = !url;
+        if (url) tt.setAttribute('href', url);
+        send();
       };
+
+      // Sending (C3): the Text link and the QR carry the message as it stands in the textarea, edits included.
+      var fine = typeof matchMedia === 'function' && matchMedia('(pointer: fine)').matches;
+      var qr = { state: 'idle', waiting: [] };
+      var qrNote = function (box, textContent) {
+        var p = document.createElement('p');
+        p.className = 'bc-qr__note';
+        p.textContent = textContent;
+        box.appendChild(p);
+      };
+      var qrSvg = function (code) {
+        var n = code.getModuleCount(), ns = 'http://www.w3.org/2000/svg', d = '';
+        for (var r = 0; r < n; r++) for (var c = 0; c < n; c++) if (code.isDark(r, c)) d += 'M' + c + ' ' + r + 'h1v1h-1z';
+        var svg = document.createElementNS(ns, 'svg'), path = document.createElementNS(ns, 'path');
+        svg.setAttribute('viewBox', '0 0 ' + n + ' ' + n);
+        svg.setAttribute('role', 'img');
+        svg.setAttribute('aria-label', 'QR code that opens a text message to ' + EZ.CONTACT.display);
+        svg.setAttribute('shape-rendering', 'crispEdges');
+        path.setAttribute('d', d);
+        path.setAttribute('fill', '#0D0C0A');
+        svg.appendChild(path);
+        return svg;
+      };
+      var drawQr = function () {
+        var box = $('#bc-qr'), href = box.getAttribute('data-href');
+        while (box.firstChild) box.removeChild(box.firstChild);
+        if (qr.state === 'ready') {
+          try {
+            var code = window.qrcode(0, 'L');
+            code.addData(href);
+            code.make();
+            box.appendChild(qrSvg(code));
+            qrNote(box, 'Scan this with your phone\u2019s camera to text it to Elab, ' + EZ.CONTACT.display + '.');
+            return;
+          } catch (err) { qr.state = 'failed-once'; }
+        }
+        qrNote(box, 'On your phone, text it to ' + EZ.CONTACT.display + '. Copy the message above to paste it.');
+        if (qr.state === 'failed-once') qr.state = 'ready';   // this message did not fit a code; the next edit may
+      };
+      var loadQr = function () {
+        if (qr.state !== 'idle') return;
+        qr.state = 'loading';
+        var el = document.createElement('script');
+        el.src = QR_SRC;
+        el.integrity = QR_SRI;
+        el.crossOrigin = 'anonymous';
+        el.async = true;
+        el.onload = function () { qr.state = typeof window.qrcode === 'function' ? 'ready' : 'failed'; drawQr(); };
+        el.onerror = function () { qr.state = 'failed'; drawQr(); };
+        document.head.appendChild(el);
+      };
+      var send = function () {
+        var href = EZ.smsHref($('#bc-message').value), text = $('#bc-text'), box = $('#bc-qr');
+        text.setAttribute('href', href);
+        text.hidden = fine;
+        box.hidden = !fine;
+        if (!fine) return;
+        box.setAttribute('data-href', href);
+        drawQr();
+        loadQr();
+      };
+      $('#bc-copy').addEventListener('click', function () {
+        var ta = $('#bc-message'), hint = $('#bc-copyhint');
+        hint.textContent = '';
+        var select = function () {
+          ta.focus();
+          ta.select();
+          hint.textContent = 'Could not copy on its own. The message is selected: copy it, then paste it into a text.';
+        };
+        try {
+          if (!navigator.clipboard || !navigator.clipboard.writeText) return select();
+          navigator.clipboard.writeText(ta.value).then(function () { hint.textContent = 'Copied. Paste it into a text.'; }, select);
+        } catch (err) { select(); }
+      });
+      $('#bc-message').addEventListener('input', send);
 
       host.addEventListener('click', function (e) {
         var b = e.target.closest ? e.target.closest('[data-step]') : null;
@@ -2339,16 +2478,143 @@ textarea.bc-input{min-height:6.5rem;resize:vertical;line-height:1.45}
         update();
       });
       var changed = function (e) { if (e.target.id !== 'bc-message') update(); };
+      // The builder grows the section; the pinned sections below measured it when it was empty. Re-measure once it settles.
+      var sec = document.getElementById('boxcount'), seen = sec ? sec.offsetHeight : 0, settle = 0;
+      if (sec && typeof ResizeObserver === 'function') {
+        new ResizeObserver(function () {
+          if (sec.offsetHeight === seen) return;
+          seen = sec.offsetHeight;
+          clearTimeout(settle);
+          settle = setTimeout(function () {
+            if (!window.ScrollTrigger) return;
+            // a refresh re-parents the pinned sections, which drops focus held inside one (the Work outro button)
+            var f = document.activeElement;
+            window.ScrollTrigger.refresh();
+            if (f && f !== document.body && f.isConnected && document.activeElement !== f) f.focus({ preventScroll: true });
+          }, 250);
+        }).observe(sec);
+      }
       host.addEventListener('input', changed);
       host.addEventListener('change', changed);
       update();
+    };
+
+    // "Didn't open?" (C3, C2): scheme links may be blocked (the Claude app's frame, a desktop with no handler). A tap on
+    // Text or Call that never takes focus away within 1.2 s gets the number and the message as selectable text instead.
+    // Only those taps arm it, so using the QR code or the rest of the page never shows it.
+    var armed = null;
+    var disarm = function () {
+      if (!armed) return;
+      clearTimeout(armed.t);
+      window.removeEventListener('blur', disarm);
+      window.removeEventListener('pagehide', disarm);
+      document.removeEventListener('visibilitychange', disarm);
+      armed = null;
+    };
+    var arm = function (show) {
+      disarm();
+      armed = { t: setTimeout(function () { disarm(); show(); }, 1200) };
+      window.addEventListener('blur', disarm);
+      window.addEventListener('pagehide', disarm);
+      document.addEventListener('visibilitychange', disarm);
+    };
+    var panel = function (message, bar) {
+      var el = document.createElement('div'), t = document.createElement('p'), p = document.createElement('p'), num = document.createElement('strong');
+      el.className = 'bc-didnt' + (bar ? ' bc-didnt--bar' : '');
+      el.setAttribute('role', 'status');
+      t.className = 'bc-didnt__t';
+      t.textContent = DIDNT;
+      num.textContent = EZ.CONTACT.display;
+      p.appendChild(document.createTextNode('Text or call '));
+      p.appendChild(num);
+      p.appendChild(document.createTextNode(message ? ', and paste this message:' : '.'));
+      el.appendChild(t);
+      el.appendChild(p);
+      if (message) {
+        var ta = document.createElement('textarea');
+        ta.readOnly = true;
+        ta.rows = 6;
+        ta.value = message;
+        ta.setAttribute('aria-label', 'Your message');
+        el.appendChild(ta);
+      }
+      var b = document.createElement('button');
+      b.type = 'button';
+      b.textContent = 'Dismiss';
+      b.addEventListener('click', function () { if (el.parentNode) el.parentNode.removeChild(el); });
+      el.appendChild(b);
+      return el;
+    };
+    var dropPanels = function () {
+      Array.prototype.forEach.call(document.querySelectorAll('.bc-didnt'), function (e) { e.parentNode.removeChild(e); });
+    };
+    var liveMessage = function () { var m = document.getElementById('bc-message'); return m ? m.value : ''; };
+    var didnt = function () {
+      document.addEventListener('click', function (e) {
+        var a = e.target.closest ? e.target.closest('.callbar a, .bc-send a[data-send]') : null;
+        if (!a) return;
+        var inline = a.closest('.bc-send');
+        arm(function () {
+          dropPanels();
+          if (inline) inline.appendChild(panel(liveMessage(), false));
+          else document.body.appendChild(panel(liveMessage(), true));
+        });
+      });
+    };
+
+    // The sheet (C3, V24): the same builder, moved into a <dialog> while it is open. showModal() gives the focus trap,
+    // Esc and an inert page; the lists below are belt and braces. It needs nothing from the CDN.
+    var sheet = function () {
+      var dlg = document.getElementById('boxsheet'), app = document.getElementById('boxcount-app'), body = document.getElementById('boxsheet-body');
+      if (!dlg || !app || !body || app.hidden || typeof dlg.showModal !== 'function') return;
+      var html = document.documentElement, home = { parent: app.parentNode, next: app.nextSibling }, opener = null;
+      var behind = function () {
+        return [document.getElementById('main'), document.querySelector('.header'), document.querySelector('.footer'), document.querySelector('.callbar')].filter(Boolean);
+      };
+      var pick = function (service) {
+        var r = service && app.querySelector('input[name="bc-service"][value="' + service + '"]');
+        if (!r || r.checked) return;
+        r.checked = true;
+        r.dispatchEvent(new Event('change', { bubbles: true }));
+      };
+      EZ.openBox = function (service, from) {
+        if (dlg.open) { pick(service); return; }
+        opener = from || document.activeElement;
+        disarm();
+        dropPanels();
+        body.appendChild(app);
+        pick(service);
+        behind().forEach(function (el) { el.inert = true; });
+        html.classList.add('sheet-open');
+        dlg.showModal();
+        dlg.scrollTop = 0;
+        var chip = app.querySelector('input[name="bc-service"]:checked') || app.querySelector('input[name="bc-service"]');
+        if (chip) chip.focus({ preventScroll: true });
+      };
+      dlg.addEventListener('close', function () {
+        home.parent.insertBefore(app, home.next);
+        behind().forEach(function (el) { el.inert = false; });
+        html.classList.remove('sheet-open');
+        // after the browser's own focus restore, which goes to <body> when the opener was never focused (Safari taps)
+        var back = opener;
+        opener = null;
+        setTimeout(function () { if (back && back.isConnected && back.focus) back.focus({ preventScroll: true }); }, 0);
+      });
+      dlg.querySelector('[data-sheet-close]').addEventListener('click', function () { dlg.close(); });
+      // every quote button and service row opens the sheet; the menu's link keeps going to #boxcount
+      document.addEventListener('click', function (e) {
+        var a = e.target.closest ? e.target.closest('a[data-box], a[data-service]') : null;
+        if (!a || e.defaultPrevented || e.button || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+        e.preventDefault();
+        EZ.openBox(a.getAttribute('data-service') || undefined, a);
+      }, true);   // capture: the page script's anchor scroller runs on the bubble and skips a click that is already handled
     };
 
     var hidePrices = function () {
       if (EZ.PRICES) return;
       Array.prototype.forEach.call(document.querySelectorAll('[data-ez-prices]'), function (el) { el.hidden = true; });
     };
-    var start = function () { hidePrices(); boxCount(); stickyBar(); };
+    var start = function () { hidePrices(); boxCount(); sheet(); didnt(); stickyBar(); };
     if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start); else start();
   }
 

@@ -4,7 +4,8 @@
  * this block by tests/test_copy.py, so the two cannot drift.
  * window.EZ_OVERRIDES, when set before this script runs, is shallow-merged in. It is for tests only.
  * This file must stay require()-able by Node: touch `document`, `navigator` and `IntersectionObserver` only inside a
- * typeof guard. It also runs the sticky phone bar (C2) and Box Count (C3), so both work without the CDN. */
+ * typeof guard. It also runs the sticky phone bar (C2) and Box Count (C3), so both work without the CDN. Only the
+ * desktop QR code (C3) loads a library from the CDN, and it falls back to the number. */
 (function () {
   'use strict';
 
@@ -122,6 +123,9 @@
     return !m ? 'invalid' : EZ.FRANKLIN_ZIPS.indexOf(m[1]) >= 0 ? 'in' : 'out';
   };
 
+  // Opens Box Count as a sheet with that service chosen (C3). core.js replaces this once the page can show the sheet.
+  EZ.openBox = function () {};
+
   var root = typeof window !== 'undefined' ? window : globalThis;
   var o = root.EZ_OVERRIDES;
   if (o && typeof o === 'object') {
@@ -184,6 +188,10 @@
     var STORES = ['IKEA', 'Wayfair', 'Amazon', 'Target', 'Costco', 'Other'];
     var RAISES = 'Additional charges may apply for complex installations, same-day service, or long-distance travel outside Franklin County. Discounts may be available for multiple items or larger jobs.';
     var OUTSIDE = 'Outside Franklin County? Text me; a travel charge may apply.';
+    var QR_SRC = 'https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js';
+    var QR_SRI = 'sha384-8FWZA6BGMXhsfO+BLtrJK0We6gg5o1JyO8xQm6peWDEUs17ACA5ziE/NIAkl9z2k';
+    var TT_KEY = { furniture: 'furniture', outdoor: 'playset', custom: 'custom' };   // the other services use THUMBTACK.cabinets
+    var DIDNT = 'Didn\u2019t open?';
 
     // All strings below are fixed copy; anything a visitor types only ever reaches the page through .value or .textContent.
     var radios = function (name, list) {
@@ -239,7 +247,13 @@
         '<div class="bc-estimate" data-ez-prices><span class="bc-tag" hidden>Typical price</span><output class="bc-price" id="bc-price" aria-live="polite"></output>' +
         '<p class="bc-label" hidden></p><p class="bc-raises" hidden></p></div>' +
         '<div class="bc-msg bc-field"><label for="bc-message">Your message</label><textarea class="bc-input" id="bc-message" rows="9"></textarea></div>' +
-        '<p class="bc-msg__note">You can edit the message before you send it. Changing the form above rewrites it.</p></div></div>';
+        '<p class="bc-msg__note">You can edit the message before you send it. Changing the form above rewrites it.</p>' +
+        '<div class="bc-send"><a class="btn btn--ink" id="bc-text" data-send href="' + EZ.smsHref() + '">Text it to Elab</a>' +
+        '<div class="bc-qr" id="bc-qr" hidden></div>' +
+        '<a class="btn btn--line" id="bc-call" data-send href="' + EZ.telHref() + '">Call ' + EZ.CONTACT.display + '</a>' +
+        '<button class="btn btn--line" id="bc-copy" type="button">Copy message</button>' +
+        '<a class="u-link" id="bc-tt" target="_blank" rel="noopener" hidden>Prefer Thumbtack? \u2197<span class="visually-hidden"> (opens in a new tab)</span></a>' +
+        '<p class="bc-copyhint" id="bc-copyhint" role="status"></p></div></div></div>';
       return '<div class="bc"><form class="bc-form" onsubmit="return false" novalidate>' + chips + P + common + '</form>' + sheet + '</div>';
     };
 
@@ -321,7 +335,86 @@
         $('.bc-zipnote').textContent = EZ.inArea(g.zip) === 'out' ? OUTSIDE : '';
         var msg = EZ.message(g.state), ta = $('#bc-message');
         if (ta.value !== msg) ta.value = msg;
+        var tt = $('#bc-tt'), tk = EZ.THUMBTACK || {}, url = tk[TT_KEY[g.service.id]] || tk.cabinets;
+        tt.hidden = !url;
+        if (url) tt.setAttribute('href', url);
+        send();
       };
+
+      // Sending (C3): the Text link and the QR carry the message as it stands in the textarea, edits included.
+      var fine = typeof matchMedia === 'function' && matchMedia('(pointer: fine)').matches;
+      var qr = { state: 'idle', waiting: [] };
+      var qrNote = function (box, textContent) {
+        var p = document.createElement('p');
+        p.className = 'bc-qr__note';
+        p.textContent = textContent;
+        box.appendChild(p);
+      };
+      var qrSvg = function (code) {
+        var n = code.getModuleCount(), ns = 'http://www.w3.org/2000/svg', d = '';
+        for (var r = 0; r < n; r++) for (var c = 0; c < n; c++) if (code.isDark(r, c)) d += 'M' + c + ' ' + r + 'h1v1h-1z';
+        var svg = document.createElementNS(ns, 'svg'), path = document.createElementNS(ns, 'path');
+        svg.setAttribute('viewBox', '0 0 ' + n + ' ' + n);
+        svg.setAttribute('role', 'img');
+        svg.setAttribute('aria-label', 'QR code that opens a text message to ' + EZ.CONTACT.display);
+        svg.setAttribute('shape-rendering', 'crispEdges');
+        path.setAttribute('d', d);
+        path.setAttribute('fill', '#0D0C0A');
+        svg.appendChild(path);
+        return svg;
+      };
+      var drawQr = function () {
+        var box = $('#bc-qr'), href = box.getAttribute('data-href');
+        while (box.firstChild) box.removeChild(box.firstChild);
+        if (qr.state === 'ready') {
+          try {
+            var code = window.qrcode(0, 'L');
+            code.addData(href);
+            code.make();
+            box.appendChild(qrSvg(code));
+            qrNote(box, 'Scan this with your phone\u2019s camera to text it to Elab, ' + EZ.CONTACT.display + '.');
+            return;
+          } catch (err) { qr.state = 'failed-once'; }
+        }
+        qrNote(box, 'On your phone, text it to ' + EZ.CONTACT.display + '. Copy the message above to paste it.');
+        if (qr.state === 'failed-once') qr.state = 'ready';   // this message did not fit a code; the next edit may
+      };
+      var loadQr = function () {
+        if (qr.state !== 'idle') return;
+        qr.state = 'loading';
+        var el = document.createElement('script');
+        el.src = QR_SRC;
+        el.integrity = QR_SRI;
+        el.crossOrigin = 'anonymous';
+        el.async = true;
+        el.onload = function () { qr.state = typeof window.qrcode === 'function' ? 'ready' : 'failed'; drawQr(); };
+        el.onerror = function () { qr.state = 'failed'; drawQr(); };
+        document.head.appendChild(el);
+      };
+      var send = function () {
+        var href = EZ.smsHref($('#bc-message').value), text = $('#bc-text'), box = $('#bc-qr');
+        text.setAttribute('href', href);
+        text.hidden = fine;
+        box.hidden = !fine;
+        if (!fine) return;
+        box.setAttribute('data-href', href);
+        drawQr();
+        loadQr();
+      };
+      $('#bc-copy').addEventListener('click', function () {
+        var ta = $('#bc-message'), hint = $('#bc-copyhint');
+        hint.textContent = '';
+        var select = function () {
+          ta.focus();
+          ta.select();
+          hint.textContent = 'Could not copy on its own. The message is selected: copy it, then paste it into a text.';
+        };
+        try {
+          if (!navigator.clipboard || !navigator.clipboard.writeText) return select();
+          navigator.clipboard.writeText(ta.value).then(function () { hint.textContent = 'Copied. Paste it into a text.'; }, select);
+        } catch (err) { select(); }
+      });
+      $('#bc-message').addEventListener('input', send);
 
       host.addEventListener('click', function (e) {
         var b = e.target.closest ? e.target.closest('[data-step]') : null;
@@ -336,16 +429,143 @@
         update();
       });
       var changed = function (e) { if (e.target.id !== 'bc-message') update(); };
+      // The builder grows the section; the pinned sections below measured it when it was empty. Re-measure once it settles.
+      var sec = document.getElementById('boxcount'), seen = sec ? sec.offsetHeight : 0, settle = 0;
+      if (sec && typeof ResizeObserver === 'function') {
+        new ResizeObserver(function () {
+          if (sec.offsetHeight === seen) return;
+          seen = sec.offsetHeight;
+          clearTimeout(settle);
+          settle = setTimeout(function () {
+            if (!window.ScrollTrigger) return;
+            // a refresh re-parents the pinned sections, which drops focus held inside one (the Work outro button)
+            var f = document.activeElement;
+            window.ScrollTrigger.refresh();
+            if (f && f !== document.body && f.isConnected && document.activeElement !== f) f.focus({ preventScroll: true });
+          }, 250);
+        }).observe(sec);
+      }
       host.addEventListener('input', changed);
       host.addEventListener('change', changed);
       update();
+    };
+
+    // "Didn't open?" (C3, C2): scheme links may be blocked (the Claude app's frame, a desktop with no handler). A tap on
+    // Text or Call that never takes focus away within 1.2 s gets the number and the message as selectable text instead.
+    // Only those taps arm it, so using the QR code or the rest of the page never shows it.
+    var armed = null;
+    var disarm = function () {
+      if (!armed) return;
+      clearTimeout(armed.t);
+      window.removeEventListener('blur', disarm);
+      window.removeEventListener('pagehide', disarm);
+      document.removeEventListener('visibilitychange', disarm);
+      armed = null;
+    };
+    var arm = function (show) {
+      disarm();
+      armed = { t: setTimeout(function () { disarm(); show(); }, 1200) };
+      window.addEventListener('blur', disarm);
+      window.addEventListener('pagehide', disarm);
+      document.addEventListener('visibilitychange', disarm);
+    };
+    var panel = function (message, bar) {
+      var el = document.createElement('div'), t = document.createElement('p'), p = document.createElement('p'), num = document.createElement('strong');
+      el.className = 'bc-didnt' + (bar ? ' bc-didnt--bar' : '');
+      el.setAttribute('role', 'status');
+      t.className = 'bc-didnt__t';
+      t.textContent = DIDNT;
+      num.textContent = EZ.CONTACT.display;
+      p.appendChild(document.createTextNode('Text or call '));
+      p.appendChild(num);
+      p.appendChild(document.createTextNode(message ? ', and paste this message:' : '.'));
+      el.appendChild(t);
+      el.appendChild(p);
+      if (message) {
+        var ta = document.createElement('textarea');
+        ta.readOnly = true;
+        ta.rows = 6;
+        ta.value = message;
+        ta.setAttribute('aria-label', 'Your message');
+        el.appendChild(ta);
+      }
+      var b = document.createElement('button');
+      b.type = 'button';
+      b.textContent = 'Dismiss';
+      b.addEventListener('click', function () { if (el.parentNode) el.parentNode.removeChild(el); });
+      el.appendChild(b);
+      return el;
+    };
+    var dropPanels = function () {
+      Array.prototype.forEach.call(document.querySelectorAll('.bc-didnt'), function (e) { e.parentNode.removeChild(e); });
+    };
+    var liveMessage = function () { var m = document.getElementById('bc-message'); return m ? m.value : ''; };
+    var didnt = function () {
+      document.addEventListener('click', function (e) {
+        var a = e.target.closest ? e.target.closest('.callbar a, .bc-send a[data-send]') : null;
+        if (!a) return;
+        var inline = a.closest('.bc-send');
+        arm(function () {
+          dropPanels();
+          if (inline) inline.appendChild(panel(liveMessage(), false));
+          else document.body.appendChild(panel(liveMessage(), true));
+        });
+      });
+    };
+
+    // The sheet (C3, V24): the same builder, moved into a <dialog> while it is open. showModal() gives the focus trap,
+    // Esc and an inert page; the lists below are belt and braces. It needs nothing from the CDN.
+    var sheet = function () {
+      var dlg = document.getElementById('boxsheet'), app = document.getElementById('boxcount-app'), body = document.getElementById('boxsheet-body');
+      if (!dlg || !app || !body || app.hidden || typeof dlg.showModal !== 'function') return;
+      var html = document.documentElement, home = { parent: app.parentNode, next: app.nextSibling }, opener = null;
+      var behind = function () {
+        return [document.getElementById('main'), document.querySelector('.header'), document.querySelector('.footer'), document.querySelector('.callbar')].filter(Boolean);
+      };
+      var pick = function (service) {
+        var r = service && app.querySelector('input[name="bc-service"][value="' + service + '"]');
+        if (!r || r.checked) return;
+        r.checked = true;
+        r.dispatchEvent(new Event('change', { bubbles: true }));
+      };
+      EZ.openBox = function (service, from) {
+        if (dlg.open) { pick(service); return; }
+        opener = from || document.activeElement;
+        disarm();
+        dropPanels();
+        body.appendChild(app);
+        pick(service);
+        behind().forEach(function (el) { el.inert = true; });
+        html.classList.add('sheet-open');
+        dlg.showModal();
+        dlg.scrollTop = 0;
+        var chip = app.querySelector('input[name="bc-service"]:checked') || app.querySelector('input[name="bc-service"]');
+        if (chip) chip.focus({ preventScroll: true });
+      };
+      dlg.addEventListener('close', function () {
+        home.parent.insertBefore(app, home.next);
+        behind().forEach(function (el) { el.inert = false; });
+        html.classList.remove('sheet-open');
+        // after the browser's own focus restore, which goes to <body> when the opener was never focused (Safari taps)
+        var back = opener;
+        opener = null;
+        setTimeout(function () { if (back && back.isConnected && back.focus) back.focus({ preventScroll: true }); }, 0);
+      });
+      dlg.querySelector('[data-sheet-close]').addEventListener('click', function () { dlg.close(); });
+      // every quote button and service row opens the sheet; the menu's link keeps going to #boxcount
+      document.addEventListener('click', function (e) {
+        var a = e.target.closest ? e.target.closest('a[data-box], a[data-service]') : null;
+        if (!a || e.defaultPrevented || e.button || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+        e.preventDefault();
+        EZ.openBox(a.getAttribute('data-service') || undefined, a);
+      }, true);   // capture: the page script's anchor scroller runs on the bubble and skips a click that is already handled
     };
 
     var hidePrices = function () {
       if (EZ.PRICES) return;
       Array.prototype.forEach.call(document.querySelectorAll('[data-ez-prices]'), function (el) { el.hidden = true; });
     };
-    var start = function () { hidePrices(); boxCount(); stickyBar(); };
+    var start = function () { hidePrices(); boxCount(); sheet(); didnt(); stickyBar(); };
     if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start); else start();
   }
 

@@ -210,6 +210,236 @@ async function boxCountRun(ctx, { price = true, cdn = true } = {}) {
   return out.concat(consoleErrors.filter(e => cdn || !/cdn\.jsdelivr\.net|ERR_FAILED/.test(e)).map(e => `console: ${e}`));
 }
 
+/** C3/C4: build "2 dressers + 1 bed" with notes in whichever page or frame holds Box Count; returns EZ.message(state) as the page sees it. */
+const SEND_NOTES = 'Gate code: 4#2 & leave by the shed?\nThanks 🙂';
+async function buildSendJob(fr) {
+  await fr.locator('#boxcount-app label.bc-opt:has(input[data-service="furniture"])').click();
+  for (const [k, n] of [['dresser', 2], ['bed', 1]]) {
+    const plus = fr.locator(`#boxcount-app [data-step="${k}"][data-dir="1"]`);
+    for (let i = 0; i < n; i++) await plus.click();
+  }
+  await fr.locator('#bc-notes').fill(SEND_NOTES);
+  await sleep(300);
+  return fr.evaluate(() => document.querySelector('#bc-message').value);
+}
+const norm = t => t.replace(/’/g, "'");
+
+/** C3 part 2: the buttons, the "Didn't open?" panel, the clipboard, the QR (desktop) and the service rows. */
+async function boxSendRun(ctx) {
+  const { page, viewport } = ctx;
+  const out = [];
+  const desktop = !viewport.mobile;
+  const panelText = () => page.evaluate(() => {
+    const p = Array.from(document.querySelectorAll('.bc-didnt')).find(e => e.getClientRects().length && getComputedStyle(e).visibility !== 'hidden');
+    return p ? { text: p.textContent, area: (p.querySelector('textarea') || {}).value, ro: p.querySelector('textarea') ? p.querySelector('textarea').readOnly : null } : null;
+  });
+  if (desktop) {
+    // the QR library blocked: the number shows where the QR would be (a failed request leaves one network line; that is expected here)
+    await page.route('**/cdn.jsdelivr.net/npm/qrcode-generator@**', route => route.abort());
+    await buildSendJob(page);
+    await sleep(1500);
+    const f = await page.evaluate(() => { const q = document.querySelector('#bc-qr'); return q && { text: q.textContent, svg: !!q.querySelector('svg'), shown: q.getClientRects().length > 0 }; });
+    if (!f || !f.shown) out.push('no visible #bc-qr area on desktop when the QR library fails');
+    else {
+      if (f.svg) out.push('a QR image shows although its library was blocked');
+      if (!f.text.includes('(707) 849-7077')) out.push(`with the QR library blocked #bc-qr reads "${f.text.trim()}", expected the number`);
+    }
+    await page.unroute('**/cdn.jsdelivr.net/npm/qrcode-generator@**');
+    await page.reload({ waitUntil: 'load' });
+    await page.waitForFunction(() => !document.querySelector('.loader'), null, { timeout: 15000 }).catch(() => {});
+    await sleep(500);
+  }
+  const msg = await buildSendJob(page);
+  if (!msg.includes('Gate code: 4#2 & leave by the shed?') || !msg.includes('2 × dresser')) out.push(`the message lacks the job or the notes: ${JSON.stringify(msg)}`);
+  const box = page.locator('#boxcount-app');
+  const text = box.getByRole('link', { name: /Text it to Elab/, includeHidden: true });
+  const call = box.getByRole('link', { name: /^Call \(707\) 849-7077/ });
+  const copy = box.getByRole('button', { name: 'Copy message' });
+  const tt = box.getByRole('link', { name: /Prefer Thumbtack\?/ });
+  // Lenis and the pins lag a scroll: bring the control to the middle, let the page settle, then tap it
+  const tap = async l => { await l.evaluate(e => e.scrollIntoView({ block: 'center' })); await sleep(1300); await l.click(); };
+  const attrs = async l => l.evaluate(a => ({ href: a.getAttribute('href'), shown: a.getClientRects().length > 0, target: a.target }));
+  const c = await attrs(call);
+  if (c.href !== 'tel:+17078497077' || !c.shown) out.push(`Call is ${JSON.stringify(c)}`);
+  const t = await tt.count() ? await attrs(tt) : null;
+  const want = await page.evaluate(() => window.EZ.THUMBTACK.cabinets);
+  if (!t || t.href !== want || t.target !== '_blank') out.push(`Prefer Thumbtack is ${JSON.stringify(t)}, expected ${want} in a new tab`);
+  if (!(await copy.count())) out.push('no "Copy message" button');
+  const t0 = await text.count() ? await attrs(text) : null;
+  if (!t0) out.push('no "Text it to Elab" link');
+  if (desktop) {
+    if (t0 && t0.shown) out.push('"Text it to Elab" is shown on desktop');
+    // the QR appears (lazy library from jsDelivr, with SRI) and carries the sms link
+    await page.waitForFunction(() => { const q = document.querySelector('#bc-qr'); return q && q.querySelector('svg'); }, null, { timeout: 8000 }).catch(() => {});
+    const q = await page.evaluate(() => {
+      const el = document.querySelector('#bc-qr'), s = Array.from(document.scripts).find(x => /qrcode-generator/.test(x.src));
+      const r = el && el.querySelector('svg') && el.querySelector('svg').getBoundingClientRect();
+      return { href: el && el.getAttribute('data-href'), svg: !!(el && el.querySelector('svg')), w: r ? r.width : 0, shown: !!el && el.getClientRects().length > 0,
+        src: s && s.src, integrity: s && s.getAttribute('integrity'), cross: s && s.getAttribute('crossorigin'), sms: (document.querySelector('#bc-text') || {getAttribute: () => null}).getAttribute('href') };
+    });
+    if (!q.shown || !q.svg || q.w < 100) out.push(`QR not visible: ${JSON.stringify(q)}`);
+    if (!q.href || !q.href.startsWith('sms:+17078497077') || q.href !== q.sms) out.push(`QR data-href is ${q.href}, expected the Text link's href ${q.sms}`);
+    else if (decodeURIComponent(q.href.split(/[?&]body=/)[1]) !== msg) out.push('QR data-href body is not the message');
+    if (q.src !== 'https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js') out.push(`QR script src is ${q.src}`);
+    if (!/^sha384-/.test(q.integrity || '') || q.cross !== 'anonymous') out.push(`QR script integrity ${q.integrity}, crossorigin ${q.cross}`);
+  } else {
+    if (!t0 || !t0.shown) out.push('"Text it to Elab" is not shown on a phone');
+    else {
+      if (!t0.href.startsWith('sms:+17078497077')) out.push(`Text href is ${t0.href}`);
+      const body = t0.href.split(/[?&]body=/)[1];
+      if (body === undefined || decodeURIComponent(body) !== msg) out.push(`Text body is not the message: ${body}`);
+    }
+    if (await page.evaluate(() => !!document.querySelector('#bc-qr') && document.querySelector('#bc-qr').getClientRects().length > 0)) out.push('a QR shows on a phone');
+    // no response to the tap: the panel shows within 1500 ms, with the number and the whole message
+    await tap(text);
+    await sleep(1450);
+    const p = await panelText();
+    if (!p) out.push('no "Didn\'t open?" panel 1450 ms after tapping Text');
+    else {
+      if (!norm(p.text).includes("Didn't open?")) out.push('the panel has no "Didn\'t open?" heading');
+      if (!p.text.includes('(707) 849-7077')) out.push('the panel lacks the number');
+      if (p.area !== msg) out.push('the panel textarea is not the whole message');
+      if (p.ro !== true) out.push('the panel textarea is not read-only');
+    }
+  }
+  // the clipboard: with permission the message lands there; without it Copy leaves the message selected and says so
+  await page.context().grantPermissions(['clipboard-read', 'clipboard-write'], { origin: new URL(page.url()).origin });
+  await tap(copy);
+  await sleep(300);
+  const clip = await page.evaluate(() => navigator.clipboard.readText().catch(e => 'ERR ' + e.message));
+  if (clip !== msg) out.push(`the clipboard holds ${JSON.stringify(String(clip).slice(0, 60))}, expected the message`);
+  await page.evaluate(() => { window.getSelection().removeAllRanges(); document.activeElement.blur(); });
+  await page.evaluate(() => { Object.defineProperty(navigator, 'clipboard', { value: { writeText: () => Promise.reject(new Error('denied')) }, configurable: true }); });
+  await tap(copy);
+  await sleep(300);
+  const sel = await page.evaluate(() => {
+    const ta = document.querySelector('#bc-message'), hint = document.querySelector('#bc-copyhint');
+    return { all: document.activeElement === ta && ta.selectionStart === 0 && ta.selectionEnd === ta.value.length, hint: hint && hint.getClientRects().length > 0 ? hint.textContent.trim() : '' };
+  });
+  if (!sel.all) out.push('after a refused copy the message is not selected');
+  if (!sel.hint) out.push('after a refused copy there is no hint');
+  // every service row opens the sheet with that chip chosen
+  const rows = await page.evaluate(() => Array.from(document.querySelectorAll('.service__link[data-service]')).map(a => a.getAttribute('data-service')));
+  if (rows.length !== 6) out.push(`${rows.length} service rows carry data-service, expected 6`);
+  for (const id of rows) {
+    const row = page.locator(`.service__link[data-service="${id}"]`);
+    await row.evaluate(e => e.scrollIntoView({ block: 'center' }));
+    await sleep(1300);
+    await row.click();
+    await sleep(400);
+    const d = await page.evaluate(id2 => {
+      const dlg = document.querySelector('dialog[open]');
+      const chip = dlg && dlg.querySelector(`input[name="bc-service"][value="${id2}"]`);
+      return { open: !!dlg, checked: !!(chip && chip.checked), inside: !!(dlg && dlg.querySelector('#bc-message')) };
+    }, id);
+    if (!d.open) out.push(`row "${id}" did not open a dialog`);
+    else if (!d.checked) out.push(`row "${id}" opened the dialog without its chip checked`);
+    await page.keyboard.press('Escape');
+    await sleep(300);
+  }
+  const mailto = await page.evaluate(() => document.querySelectorAll('a[href^="mailto:" i]').length);
+  if (mailto) out.push(`${mailto} mailto: links`);
+  return out;
+}
+
+/** In an app frame (desktop 1200x609 and phone 390x844) the scheme links may be blocked: the panel must still show. */
+async function boxSendFrameRun(ctx) {
+  const { page, frame } = ctx;
+  const out = [];
+  const hasPanel = () => frame.evaluate(() => Array.from(document.querySelectorAll('.bc-didnt')).some(e => e.getClientRects().length && getComputedStyle(e).visibility !== 'hidden' && e.textContent.includes('(707) 849-7077')));
+  if (ctx.frameName === 'desktop') {
+    await buildSendJob(frame);
+    await frame.locator('#bc-call').click();
+    await sleep(1450);
+    if (!(await hasPanel())) out.push('no "Didn\'t open?" panel 1450 ms after tapping Box Count\'s Call in the 1200x609 frame');
+  } else {
+    await frame.evaluate(() => { const r = document.querySelector('#services').getBoundingClientRect(); scrollTo(0, scrollY + r.top + 100); });
+    await sleep(1300);
+    await frame.locator('.callbar__text').click();
+    await sleep(1450);
+    if (!(await hasPanel())) out.push('no "Didn\'t open?" panel 1450 ms after tapping the sticky bar\'s Text in the 390x844 frame');
+    const cover = await frame.evaluate(() => {
+      const p = Array.from(document.querySelectorAll('.bc-didnt')).find(e => e.getClientRects().length), b = document.querySelector('.callbar');
+      if (!p) return null;
+      const pr = p.getBoundingClientRect(), br = b.getBoundingClientRect();
+      return { overlap: Math.min(pr.bottom, br.bottom) - Math.max(pr.top, br.top), ro: p.querySelector('textarea') ? p.querySelector('textarea').readOnly : true, trapped: !!document.querySelector('dialog[open]') };
+    });
+    if (cover && cover.overlap > 0) out.push(`the panel covers the bar by ${Math.round(cover.overlap)} px`);
+    if (cover && !cover.ro) out.push('the panel textarea is not read-only');
+  }
+  return out;
+}
+
+/** C4 and V26: one 64 px "Price my job" in #contact, the text and Thumbtack alternatives, and no old quote wording. */
+async function ctaRun(ctx) {
+  const { page } = ctx;
+  const out = [];
+  const info = await page.evaluate(() => {
+    const sec = document.querySelector('#contact');
+    const prim = Array.from(sec.querySelectorAll('a, button')).filter(e => /^Price my job/.test(e.textContent.trim()));
+    const smsEl = Array.from(sec.querySelectorAll('a[href^="sms:"]')).find(a => a.textContent.includes('(707) 849-7077'));
+    const ttEl = Array.from(sec.querySelectorAll('a')).find(a => /Request on Thumbtack\s*↗/.test(a.textContent.trim()));
+    const old = Array.from(document.querySelectorAll('a, button')).map(e => e.textContent.replace(/\s+/g, ' ').trim()).filter(t => /^(Start a project|Get a quote|Get a free quote)/i.test(t));
+    const bad = Array.from(document.querySelectorAll('a, button')).filter(e => /Price my job/.test(e.textContent)).map(e => ({ t: e.textContent.trim(), href: e.getAttribute('href'), where: e.closest('.header, .menu, .hero, .work__outro, #contact, .footer') ? e.closest('.header, .menu, .hero, .work__outro, #contact, .footer').className.split(' ')[0] || e.closest('#contact').id : '?' }));
+    return {
+      prim: prim.map(e => ({ h: e.getBoundingClientRect().height, href: e.getAttribute('href') })), sms: smsEl && smsEl.getAttribute('href'),
+      tt: ttEl && { href: ttEl.getAttribute('href'), target: ttEl.target }, old, bad, thumb: window.EZ.THUMBTACK.cabinets,
+      strong: document.querySelectorAll('#contact .btn').length,
+    };
+  });
+  if (info.prim.length !== 1) out.push(`${info.prim.length} "Price my job" buttons in #contact, expected 1`);
+  else if (info.prim[0].h < 64) out.push(`the #contact button is ${info.prim[0].h.toFixed(0)} px tall, expected at least 64`);
+  if (info.strong !== 1) out.push(`${info.strong} .btn elements in #contact, expected one primary action`);
+  if (!info.sms || !info.sms.startsWith('sms:+17078497077')) out.push(`#contact sms link is ${info.sms}`);
+  if (!info.tt || info.tt.href !== info.thumb || info.tt.target !== '_blank') out.push(`#contact Thumbtack link is ${JSON.stringify(info.tt)}`);
+  if (info.old.length) out.push(`old quote wording on buttons or links: ${info.old.join(' | ')}`);
+  // header, hero, work outro and #contact open the sheet; the menu keeps a plain link to #boxcount
+  const opener = [['.header__cta', true], ['.hero__ctas .btn', true], ['.work__outro .btn', true], ['#contact .btn', true]];
+  if (ctx.viewport.mobile) opener[0][1] = false; // the header button is desktop only; phones have the menu
+  const press = async (el, sel) => {
+    if (sel !== '.work__outro .btn' || ctx.viewport.mobile) return el.click();
+    const r = await el.evaluate(e => { const b = e.getBoundingClientRect(); return { x: b.left + b.width / 2, y: b.top + b.height / 2 }; });
+    return page.mouse.click(r.x, r.y);
+  };
+  for (const [sel, expect] of opener) {
+    if (!expect) continue;
+    const el = page.locator(sel).first();
+    if (sel === '.header__cta') await page.evaluate(() => scrollTo(0, 0));
+    else if (sel === '.work__outro .btn' && !ctx.viewport.mobile) await scrollPin(page, '.work', 0.99); // the outro rides the pinned track's last frame; a mouse click at its centre, as the cursor check does
+    else await el.scrollIntoViewIfNeeded();
+    await sleep(900);
+    if (!(await el.evaluate(e => e.getClientRects().length))) { out.push(`${sel} is not visible`); continue; }
+    if (await el.getAttribute('href') !== '#boxcount') out.push(`${sel} href is ${await el.getAttribute('href')}, expected #boxcount`);
+    await press(el, sel);
+    await sleep(900);
+    const d = await page.evaluate(() => { const dlg = document.querySelector('dialog[open]'); return { open: !!dlg, focusIn: !!dlg && dlg.contains(document.activeElement), bar: getComputedStyle(document.querySelector('.callbar')).display === 'none' ? 'hidden' : getComputedStyle(document.querySelector('.callbar')).visibility, mainInert: document.querySelector('main').inert }; });
+    if (!d.open) { out.push(`${sel} did not open the sheet`); continue; }
+    if (!d.focusIn) out.push(`${sel}: focus did not move into the sheet`);
+    if (!d.mainInert) out.push(`${sel}: the page behind is not inert`);
+    if (d.bar !== 'hidden') out.push(`${sel}: the sticky bar is ${d.bar} while the sheet is open`);
+    // a visible Close button, and Esc, close it with focus back on the opener
+    await page.keyboard.press('Escape');
+    await sleep(400);
+    const back = await page.evaluate(sel2 => ({ open: !!document.querySelector('dialog[open]'), onOpener: document.activeElement === document.querySelector(sel2) }), sel);
+    if (back.open) out.push(`${sel}: Esc did not close the sheet`);
+    if (!back.onOpener) out.push(`${sel}: focus did not return to the opener (${await page.evaluate(() => document.activeElement.outerHTML.slice(0, 80).replace(/\n/g, " "))})`);
+    await press(el, sel);
+    await sleep(400);
+    const close = page.locator('dialog[open] [data-sheet-close]');
+    if (!(await close.count()) || !(await close.first().evaluate(e => e.getClientRects().length))) { out.push(`${sel}: no visible close button`); await page.keyboard.press('Escape'); continue; }
+    const cb = await close.first().boundingBox();
+    if (cb.width < 43.5 || cb.height < 43.5) out.push(`${sel}: the close button is ${cb.width}x${cb.height}`);
+    await close.first().click();
+    await sleep(400);
+    if (await page.evaluate(() => !!document.querySelector('dialog[open]'))) out.push(`${sel}: the close button did not close the sheet`);
+  }
+  const menuLink = await page.evaluate(() => { const a = document.querySelector('.menu__foot a'); return a && { t: a.textContent.trim(), href: a.getAttribute('href') }; });
+  if (!menuLink || !/^Price my job/.test(menuLink.t) || menuLink.href !== '#boxcount') out.push(`menu quote link is ${JSON.stringify(menuLink)}`);
+  const anyMail = await page.evaluate(() => document.querySelectorAll('a[href^="mailto:" i]').length);
+  if (anyMail) out.push(`${anyMail} mailto: links`);
+  return out;
+}
+
 /** Step down the whole page, then step every horizontal scroller through its scrollLeft. */
 async function scrollThrough(page) {
   const vh = await page.evaluate(() => innerHeight);
@@ -2551,6 +2781,23 @@ const CHECKS = {
   // R4: with PRICES null there is no "$<digit>" anywhere (the static price lines hide, the result shows no figure)
   boxcountnoprice: { viewports: ['390x844'], initScript: () => { window.EZ_OVERRIDES = { PRICES: null }; }, run: ctx => boxCountRun(ctx, { price: false }) },
   boxcountnocdn: { viewports: ['390x844'], blockCdn: true, run: ctx => boxCountRun(ctx, { cdn: false }) },
+  // C3 part 2 (V24): the send buttons, the "Didn't open?" panel, the clipboard, the desktop QR and the service rows
+  boxsend: { viewports: ['390x844', '1440x900'], run: ctx => boxSendRun(ctx) },
+  boxsendframe: {
+    viewports: ['1440x900'],
+    frame: { width: 1200, height: 609 },
+    run: ctx => boxSendFrameRun({ ...ctx, frameName: 'desktop' }),
+  },
+  boxsendframephone: {
+    viewports: ['1440x900'],
+    frame: { width: 390, height: 844 },
+    run: ctx => boxSendFrameRun({ ...ctx, frameName: 'phone' }),
+  },
+  // C4, V26: the one primary action in #contact and the vocabulary of every quote button
+  cta: { viewports: ['1440x900', '390x844'], run: ctx => ctaRun(ctx) },
+  ctarm: { viewports: ['390x844'], reducedMotion: true, run: ctx => ctaRun(ctx) },
+  // the sheet needs nothing from the CDN: no GSAP, no Lenis, no pins
+  ctanocdn: { viewports: ['390x844'], blockCdn: true, run: ctx => ctaRun(ctx) },
   // without JS: a short line with plain sms and tel links, and no builder
   boxcountnojs: {
     viewports: ['390x844'],

@@ -238,6 +238,42 @@ class NewCopy(unittest.TestCase):
         self.assertFalse("mailto:" in RAW)
 
 
+class QuoteEntryPoints(unittest.TestCase):
+    """V24, V26, C4: every quote button reads "Price my job" and goes to #boxcount; #contact's links come from the config."""
+
+    def test_quote_buttons_read_price_my_job(self):
+        for sel in ('class="header__cta btn btn--line magnetic"', 'class="btn btn--brass magnetic"', 'class="btn btn--ink btn--xl magnetic"'):
+            for m in re.finditer(r'<a ' + re.escape(sel) + r'([^>]*)>(.*?)</a>', RAW, re.S):
+                self.assertIn('href="#boxcount"', m.group(1), sel)
+                self.assertTrue(to_text(m.group(2)).startswith("Price my job"), sel)
+        menu = re.search(r'<div class="menu__foot">\s*<a ([^>]*)>(.*?)</a>', RAW, re.S)
+        self.assertIn('href="#boxcount"', menu.group(1))
+        self.assertEqual(to_text(menu.group(2)), "Price my job")
+        for old in ("Get a quote", "Get a free quote", "Message on Thumbtack"):
+            self.assertNotIn(old, TEXT)
+
+    def test_service_rows_carry_their_chip(self):
+        rows = re.findall(r'<a class="service__link" href="#boxcount" data-service="(\w+)">', RAW)
+        self.assertEqual(rows, ["cabinets", "rta", "furniture", "repair", "custom", "outdoor"])
+
+    def test_contact_block_is_tied_to_the_config(self):
+        c, tt = EZ["CONTACT"], EZ["THUMBTACK"]["cabinets"]
+        contact = re.search(r'<section class="cta" id="contact".*?</section>', RAW, re.S).group(0)
+        actions = re.search(r'<div class="cta__actions">(.*?)\n        </div>', contact, re.S).group(1)
+        self.assertEqual(len(re.findall(r'class="btn ', actions)), 1)
+        self.assertRegex(actions, r'<a class="btn btn--ink btn--xl magnetic" href="#boxcount" data-box>Price my job')
+        self.assertIn('href="sms:%s"' % c["sms"], actions)
+        self.assertIn("or text " + c["display"], to_text(actions))
+        self.assertIn('href="%s"' % tt, actions)
+        self.assertIn("Request on Thumbtack \u2197", to_text(actions))
+
+    def test_sheet_is_a_labelled_dialog_with_a_close_button(self):
+        d = re.search(r'<dialog class="sheet" id="boxsheet".*?</dialog>', RAW, re.S).group(0)
+        self.assertIn('aria-labelledby="boxsheet-title"', d)
+        self.assertIn('data-sheet-close', d)
+        self.assertTrue(RAW.index("<dialog") > RAW.index("</main>"), "the dialog sits outside main, so the page behind can go inert")
+
+
 class FaqEntries(unittest.TestCase):
     QUESTIONS = (
         "How do you price a job?", "How does it work?", "Is there a guarantee?", "What are your hours?",
