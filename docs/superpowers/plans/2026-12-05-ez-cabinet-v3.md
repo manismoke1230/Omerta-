@@ -144,6 +144,7 @@ These are the inputs a real visitor will hit that no task's main tests cover. Ea
 | Phase A: a98a717 | 18 OK | 95/8 | 96/8 |
 | Phase A fixes: 76c586c (re-run `assembly,nojs`; all 8 failures were `assembly`) | 21 OK | 10/0 | 10/0 |
 | Phase B: dc3f252 | 34 OK | 130/0 | 130/1 (`loaderfast` 4616 ms vs 4600; re-runs flake at the threshold — 2 of 7 over at dc3f252, 1 of 4 at c1a5307 (Task 11's head), so not a Phase B regression; routed to the final fix wave) |
+| Phase C: 99e87cc | 70 OK, node 14/14 | 158/1 (`longtask` 822 ms vs 815 under a concurrent implementer run; re-run idle) | 158/2 (`pairs` @390 is a test defect: it selects `img[data-primary]`, which build.py strips by design — mini-fix queued; `loaderfast` 4681 ms, the known threshold flake routed to the final fix wave) |
 
 ---
 
