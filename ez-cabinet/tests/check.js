@@ -1832,7 +1832,7 @@ const CHECKS = {
             card.parentElement.scrollLeft = card.offsetLeft + card.offsetWidth / 2 - innerWidth / 2;
           }, idx);
           await sleep(1200);
-          const m = await page.evaluate(i => ({ imgBottom: document.querySelectorAll('.work-card')[i].querySelector('.work-card__frame img[data-primary]').getBoundingClientRect().bottom }), idx);
+          const m = await page.evaluate(i => ({ imgBottom: document.querySelectorAll('.work-card')[i].querySelector('.work-card__frame img:not(.bp)').getBoundingClientRect().bottom }), idx);
           const o = await opacity();
           if (o.top < m.imgBottom - 0.5) out.push(`${pair.reviewer}'s quote top ${Math.round(o.top)} is above the card image bottom ${Math.round(m.imgBottom)}`);
           if (o.a < 0.99 || o.vis === 'hidden') out.push(`${pair.reviewer}'s quote is not visible on a phone (opacity ${o.a})`);
