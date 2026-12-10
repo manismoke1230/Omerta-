@@ -1191,6 +1191,107 @@ function counterFailures(samples, tag) {
   return out;
 }
 
+/* ------------------------------------------------------ D4: Your turn */
+// the build order (the flattened ASSEMBLY_FLIGHTS) and the chips A-L: each one's part and the name its label and the hints use
+const TURN_ORDER = ['bottom', 'cams', 'side-l', 'side-r', 'back', 'top', 'plinth', 'shelf', 'hinges', 'door-l', 'door-r', 'pulls'];
+const TURN_CHIPS = [['A', 'side-l', 'left side'], ['B', 'side-r', 'right side'], ['C', 'top', 'top'], ['D', 'bottom', 'bottom'], ['E', 'back', 'back panel'], ['F', 'shelf', 'shelf'],
+  ['G', 'plinth', 'plinth'], ['H', 'door-l', 'left door'], ['I', 'door-r', 'right door'], ['J', 'hinges', 'hinges'], ['K', 'cams', 'cam locks'], ['L', 'pulls', 'pulls']];
+const TURN_HELLO = "Tap the parts in the order I'd put them on.";
+const TURN_DOORS = "Doors before hinges? That's how they hang crooked.";
+const TURN_END = /^12 parts, (\d+) s\. Want me to do yours\?$/;
+const assemblyExplode = () => JSON.parse(fs.readFileSync(path.join(ROOT, 'src', 'index.html'), 'utf8').match(/const ASSEMBLY_EXPLODE = (\{.*\});$/m)[1].replace(/'/g, '"'));
+
+/** The Your turn block as shown: its other buttons, the status line's visible text (’ as '), the chips, and focus. */
+const turnRead = page => page.evaluate(() => {
+  const b = document.querySelector('.yourturn'), st = b && b.querySelector('[role="status"]'), a = document.activeElement;
+  return b && {
+    shown: b.getClientRects().length > 0,
+    go: Array.from(b.querySelectorAll('button:not(.yt-chip)')).filter(x => x.getClientRects().length).map(x => x.textContent.trim()),
+    status: st ? st.innerText.replace(/’/g, "'").replace(/\s+/g, ' ').trim() : null,
+    chips: Array.from(b.querySelectorAll('.yt-chip')).map(c => {
+      const r = c.getBoundingClientRect();
+      return { part: c.dataset.part, name: c.textContent.replace(/\s+/g, ' ').trim(), shown: c.getClientRects().length > 0, disabled: c.disabled, type: c.getAttribute('type'), w: r.width, h: r.height, bg: getComputedStyle(c).backgroundColor };
+    }),
+    focus: !a || a === document.body ? 'body' : a.matches('.yt-chip') ? a.dataset.part : a.matches('.yourturn [role="status"] a[href="#boxcount"][data-service="rta"]') ? 'end link' : a.tagName.toLowerCase() + '.' + a.className,
+  };
+});
+
+/** Scrolls the "Your turn" button to the middle of the viewport (clear of the phone bar), then presses it. */
+async function turnGo(page) {
+  await page.evaluate(() => { const g = document.querySelector('.yourturn__go'); window.scrollTo(0, scrollY + g.getBoundingClientRect().top - innerHeight / 2); });
+  await sleep(700);
+  await page.click('.yourturn__go');
+}
+
+/** Ruling 5: while playing, the exploded parts, every chip and the status line are on screen together, clear of the
+ *  header and of the phone bar (the band between them). Thresholds: each part's box at least 90% inside the band and
+ *  inside the viewport's width, its centre on the drawing (not on the photo or anything over the frame); every chip and
+ *  the status line wholly inside the band; the drawing at full opacity. */
+async function turnInView(page, tag) {
+  const r = await page.evaluate(() => {
+    const hdr = document.querySelector('.header').getBoundingClientRect(), bar = document.querySelector('.callbar'), bs = getComputedStyle(bar);
+    const top = Math.max(0, hdr.bottom);
+    const bottom = bs.display !== 'none' && bs.visibility !== 'hidden' && parseFloat(bs.opacity) > 0.1 ? bar.getBoundingClientRect().top : innerHeight;
+    const op = el => { let o = 1; for (let n = el; n && n.nodeType === 1; n = n.parentElement) o *= parseFloat(getComputedStyle(n).opacity); return o; };
+    const span = el => { const b = el.getBoundingClientRect(); return [b.top, b.bottom]; };
+    return {
+      top, bottom, vw: innerWidth, svg: op(document.querySelector('.assembly__svg')),
+      parts: Array.from(document.querySelectorAll('.assembly__svg .part')).map(p => {
+        const b = p.getBoundingClientRect(), hit = document.elementFromPoint(b.left + b.width / 2, b.top + b.height / 2);
+        return { part: p.dataset.part, inside: (Math.min(b.bottom, bottom) - Math.max(b.top, top)) / b.height, l: b.left, r: b.right, on: !!hit && !!hit.closest('.assembly__frame') && !hit.closest('.assembly__photo') };
+      }),
+      chips: Array.from(document.querySelectorAll('.yourturn .yt-chip')).map(c => [c.dataset.part, ...span(c)]),
+      status: span(document.querySelector('.yourturn [role="status"]')),
+    };
+  });
+  const out = [], band = `${Math.round(r.top)}-${Math.round(r.bottom)}`;
+  const outside = ([t, b]) => t < r.top - 0.5 || b > r.bottom + 0.5;
+  r.parts.forEach(p => {
+    if (!(p.inside >= 0.9) || p.l < -0.5 || p.r > r.vw + 0.5) out.push(`${tag}: the ${p.part} part is ${Math.round(Math.max(0, p.inside) * 100)}% inside the clear band ${band} (x ${Math.round(p.l)}-${Math.round(p.r)})`);
+    else if (!p.on) out.push(`${tag}: the middle of the ${p.part} part is not on the drawing`);
+  });
+  r.chips.filter(c => outside(c.slice(1))).forEach(([p, t, b]) => out.push(`${tag}: the ${p} chip (${Math.round(t)}-${Math.round(b)}) is outside the clear band ${band}`));
+  if (outside(r.status)) out.push(`${tag}: the status line (${r.status.map(Math.round).join('-')}) is outside the clear band ${band}`);
+  if (r.svg < 0.99) out.push(`${tag}: the drawing's opacity is ${r.svg.toFixed(2)}`);
+  return out;
+}
+
+/** Ruling 4: back up in the pin the timeline owns the parts again, and going down through it builds the cabinet as
+ *  before. At p=0.5 (scrub settled) each part sits where its own flight tween says (home once done, fully exploded
+ *  before it starts; one mid-flight is not judged) and the block is idle; at p=0.999 every part is home, the photo is
+ *  in, the drawing faded under it and the counter at 04. */
+async function turnHandedBack(page, EX, tag) {
+  const out = [];
+  const settle = async p => {
+    await scrollPin(page, '.assembly', p);
+    for (let a = NaN, b = -1, end = Date.now() + 5000; a !== b && Date.now() < end; await sleep(300)) { a = b; b = await page.evaluate(() => __asmTl().time()); }
+  };
+  await settle(0.5);
+  const r = await page.evaluate(() => {
+    const tl = __asmTl(), t = tl.time();
+    return { t, parts: Array.from(document.querySelectorAll('.assembly__svg .part')).map(p => {
+      const tw = tl.getTweensOf(p)[0], s = tw.startTime(), e = s + tw.totalDuration(), m = p.parentNode.getCTM().inverse().multiply(p.getCTM());
+      return { part: p.dataset.part, d: Math.hypot(m.e, m.f), at: t >= e - 1e-6 ? 'home' : t <= s + 1e-6 ? 'out' : 'mid' };
+    }) };
+  });
+  r.parts.forEach(p => {
+    const want = p.at === 'home' ? 0 : p.at === 'out' ? Math.hypot(...EX[p.part]) : null;
+    if (want !== null && Math.abs(p.d - want) > 0.5) out.push(`${tag}, back in the pin (t=${r.t.toFixed(2)}): the ${p.part} part is ${p.d.toFixed(1)} units out, its flight says ${want.toFixed(1)}`);
+  });
+  const s = await turnRead(page);
+  if (s.chips.some(c => c.shown) || s.status !== TURN_HELLO) out.push(`${tag}, back in the pin: ${s.chips.filter(c => c.shown).length} chips shown, the line reads "${s.status}"`);
+  await settle(0.999);
+  const off = notHome(await partOffsets(page));
+  if (off.length) out.push(`${tag}, down through the pin again: parts not home at p=0.999: ${off.join(', ')}`);
+  if (!(await visibleAt(page, '.assembly__photo img'))) out.push(`${tag}, down through the pin again: the photo is not visible at p=0.999`);
+  const end = await page.evaluate(() => ({
+    count: document.querySelector('.assembly__count').textContent.replace(/\s+/g, ' ').trim(),
+    svgOp: parseFloat(getComputedStyle(document.querySelector('.assembly__svg')).opacity),
+  }));
+  if (end.count !== '04 / 04' || end.svgOp > 0.2) out.push(`${tag}, down through the pin again: counter "${end.count}", drawing opacity ${end.svgOp}`);
+  return out;
+}
+
 const CHECKS = {
   drawing: { viewports: ['1440x900', '390x844'], run: async ({ page }) => page.evaluate(() => {
     const tl = __asmTl(), out = [];
@@ -3114,6 +3215,231 @@ const CHECKS = {
       }
       if (moved > 0) out.push(`the bubble moved ${moved.toFixed(2)} px under reduced motion`);
       return out;
+    },
+  },
+  // D4: Your turn. Past the pin a button explodes the drawing again; chips A-L bring the parts home in build order (the
+  // flattened ASSEMBLY_FLIGHTS, the doors either way round); a wrong part stays put and gets a hint; the end line opens
+  // Box Count. Also the rulings: chip names and focus (1), the hints (2), the timer and the end link (3), ownership (4)
+  // and the view (5)
+  yourturn: {
+    viewports: ['1440x900', '1200x609', '390x844'],
+    run: async ctx => {
+      const { page } = ctx;
+      const out = [], EX = assemblyExplode();
+      if (!(await hasPin(page, '.assembly'))) return ['no pinned ScrollTrigger for .assembly'];
+      const tap = p => page.click(`.yourturn .yt-chip[data-part="${p}"]`);
+      const say = async (want, what) => { const s = await turnRead(page); if (s.status !== want) out.push(`${what}: the line reads "${s.status}", expected "${want}"`); };
+      const exploded = async what => {
+        const off = (await partOffsets(page)).filter(o => Math.abs(o.d - Math.hypot(...EX[o.part])) > 1);
+        if (off.length) out.push(`${what}: parts not at their exploded offsets: ${off.map(o => `${o.part} ${o.d.toFixed(1)}`).join(', ')}`);
+      };
+      await scrollPin(page, '.assembly', 1);
+      await page.evaluate(() => window.scrollBy(0, innerHeight / 2));
+      await sleep(900);
+      let s = await turnRead(page);
+      if (!s || !s.shown) return ['no visible .yourturn block past the pin'];
+      if (s.go.join() !== 'Your turn') out.push(`the block's buttons read ${JSON.stringify(s.go)}, expected one "Your turn"`);
+      if (s.chips.some(c => c.shown)) out.push('chips show before "Your turn" is pressed');
+      if (s.status !== TURN_HELLO) out.push(`idle: the line reads "${s.status}", expected "${TURN_HELLO}"`);
+
+      const t0 = Date.now();
+      await turnGo(page);
+      await sleep(2200); // the explode and the scroll that frames it
+      s = await turnRead(page);
+      if (s.chips.length !== 12) out.push(`${s.chips.length} chips, expected 12`);
+      TURN_CHIPS.forEach(([L, p, name], i) => {
+        const c = s.chips[i];
+        if (!c || c.part !== p || c.name !== `${L}, ${name}`) out.push(`chip ${i + 1} is ${c && c.part} "${c && c.name}", expected ${p} "${L}, ${name}"`);
+        else if (!c.shown || c.w < 43.5 || c.h < 43.5 || c.disabled || c.type !== 'button') out.push(`chip ${L}: shown ${c.shown}, ${c.w.toFixed(0)}x${c.h.toFixed(0)}, disabled ${c.disabled}, type ${c.type}`);
+      });
+      await exploded('after "Your turn"');
+      out.push(...await turnInView(page, 'playing'));
+
+      // a wrong part stays put: a door before the hinges, then any other part
+      const before = (await partOffsets(page)).find(o => o.part === 'door-l');
+      await tap('door-l');
+      await sleep(400);
+      await say(TURN_DOORS, 'H first');
+      const after = (await partOffsets(page)).find(o => o.part === 'door-l');
+      if (Math.abs(after.d - before.d) > 0.01) out.push(`H first: the left door moved from ${before.d.toFixed(1)} to ${after.d.toFixed(1)} units out`);
+      await tap('top');
+      await sleep(300);
+      await say('Not yet. That one goes on after the bottom.', 'C first');
+      // D from the keyboard: home, its chip placed (distinct, still 44 px, disabled) and focus on the next unplaced chip
+      await page.focus('.yourturn .yt-chip[data-part="bottom"]');
+      await page.keyboard.press('Enter');
+      await sleep(1000);
+      s = await turnRead(page);
+      const D = s.chips.find(c => c.part === 'bottom'), A = s.chips.find(c => c.part === 'side-l');
+      if (!D.disabled || D.w < 43.5 || D.h < 43.5 || D.bg === A.bg) out.push(`placed D: disabled ${D.disabled}, ${D.w.toFixed(0)}x${D.h.toFixed(0)}, background ${D.bg} (an unplaced chip's ${A.bg})`);
+      if (s.focus !== 'back') out.push(`after D from the keyboard focus is on ${s.focus}, expected the next unplaced chip, E (back)`);
+      const bottom = (await partOffsets(page)).find(o => o.part === 'bottom');
+      if (bottom.d > 0.5) out.push(`D: the bottom is ${bottom.d.toFixed(1)} units from home 1 s on`);
+      if (s.status !== TURN_HELLO) out.push(`after a right part the line reads "${s.status}", expected the instruction back`);
+      await tap('top');
+      await sleep(300);
+      await say('Not yet. That one goes on after the cam locks.', 'C after D');
+      for (const p of TURN_ORDER.slice(1, 9)) await tap(p);
+      await tap('pulls');
+      await sleep(300);
+      await say('Not yet. That one goes on after the doors.', 'L before either door');
+      await tap('door-r'); // either door first
+      await tap('pulls');
+      await sleep(300);
+      await say('Not yet. That one goes on after the left door.', 'L after the right door');
+      await tap('door-l');
+      await tap('pulls');
+      const t1 = Date.now();
+      await sleep(1200);
+      s = await turnRead(page);
+      const m = TURN_END.exec(s.status || '');
+      if (!m) out.push(`the end line reads "${s.status}", expected ${TURN_END}`);
+      else if (Math.abs(+m[1] - Math.max(1, Math.round((t1 - t0) / 1000))) > 2) out.push(`the end line says ${m[1]} s; the game took about ${((t1 - t0) / 1000).toFixed(1)} s`);
+      if (s.focus !== 'end link') out.push(`at the end focus is on ${s.focus}, expected the link to Box Count (rta)`);
+      if (s.chips.some(c => !c.disabled)) out.push(`at the end ${s.chips.filter(c => !c.disabled).length} chips are still enabled`);
+      const home = notHome(await partOffsets(page));
+      if (home.length) out.push(`at the end parts not home: ${home.join(', ')}`);
+      // the link opens the Box Count sheet on Cabinet assembly (RTA)
+      await page.click('.yourturn [role="status"] a');
+      await sleep(800);
+      const box = await page.evaluate(() => ({ open: !!document.querySelector('#boxsheet[open]'), rta: !!document.querySelector('#boxsheet input[name="bc-service"][value="rta"]:checked') }));
+      if (!box.open || !box.rta) out.push(`the end link: Box Count sheet open ${box.open}, RTA picked ${box.rta}`);
+      await page.keyboard.press('Escape');
+      await sleep(600);
+
+      // "Your turn" again starts over; two parts in, the game is left and the visitor scrolls back up into the pin
+      await turnGo(page);
+      await sleep(2200);
+      s = await turnRead(page);
+      if (s.chips.some(c => c.disabled || !c.shown) || s.status !== TURN_HELLO) out.push(`restart: ${s.chips.filter(c => c.disabled).length} chips still placed, the line reads "${s.status}"`);
+      await exploded('restart');
+      await tap('bottom');
+      await tap('cams');
+      await sleep(900);
+      out.push(...await turnHandedBack(page, EX, 'abandoned game'));
+      // a whole game, then up through the pin and down again
+      await scrollPin(page, '.assembly', 1);
+      await turnGo(page);
+      await sleep(1500);
+      for (const p of TURN_ORDER) await tap(p);
+      await sleep(1200);
+      s = await turnRead(page);
+      if (!TURN_END.test(s.status || '')) out.push(`second whole game: the end line reads "${s.status}"`);
+      out.push(...await turnHandedBack(page, EX, 'finished game'));
+      return out.concat(ctx.consoleErrors.map(e => `console: ${e}`));
+    },
+  },
+  // D4 under reduced motion: the explode and a right part's flight home are instant (within one frame); the static
+  // drawing plays the same game and is framed with the chips (ruling 5's thresholds)
+  yourturnrm: {
+    viewports: ['1440x900', '390x844'],
+    reducedMotion: true,
+    run: async ctx => {
+      const { page } = ctx;
+      const out = [], EX = assemblyExplode();
+      if (await hasPin(page, '.assembly')) out.push('the assembly is pinned under reduced motion');
+      await page.evaluate(() => { const g = document.querySelector('.yourturn__go'); if (g) window.scrollTo(0, scrollY + g.getBoundingClientRect().top - innerHeight / 2); });
+      await sleep(600);
+      const r = await page.evaluate(async () => {
+        const go = document.querySelector('.yourturn__go');
+        if (!go || !go.getClientRects().length) return null;
+        const off = q => { const p = document.querySelector(`.assembly__svg .part[data-part="${q}"]`), m = p.parentNode.getCTM().inverse().multiply(p.getCTM()); return Math.hypot(m.e, m.f); };
+        const names = Array.from(document.querySelectorAll('.assembly__svg .part')).map(p => p.dataset.part);
+        const frame = () => new Promise(requestAnimationFrame);
+        go.click();
+        await frame();
+        const out = Object.fromEntries(names.map(q => [q, off(q)]));
+        document.querySelector('.yourturn .yt-chip[data-part="bottom"]').click();
+        await frame();
+        return { out, bottom: off('bottom'), cams: off('cams') };
+      });
+      if (!r) return out.concat('no visible "Your turn" button under reduced motion');
+      const late = Object.entries(r.out).filter(([q, d]) => Math.abs(d - Math.hypot(...EX[q])) > 0.5).map(([q, d]) => `${q} ${d.toFixed(1)}`);
+      if (late.length) out.push(`one frame after "Your turn" parts are not at their exploded offsets: ${late.join(', ')}`);
+      if (!(r.bottom <= 0.5)) out.push(`one frame after D the bottom is ${r.bottom.toFixed(1)} units from home, expected (0, 0)`);
+      if (Math.abs(r.cams - Math.hypot(...EX.cams)) > 0.5) out.push(`one frame after D the cam locks moved too (${r.cams.toFixed(1)} units out)`);
+      await sleep(500);
+      out.push(...await turnInView(page, 'reduced motion'));
+      await page.click('.yourturn .yt-chip[data-part="door-r"]');
+      await sleep(200);
+      let s = await turnRead(page);
+      if (s.status !== TURN_DOORS) out.push(`I before J: the line reads "${s.status}", expected "${TURN_DOORS}"`);
+      for (const p of TURN_ORDER.slice(1)) await page.click(`.yourturn .yt-chip[data-part="${p}"]`);
+      await sleep(300);
+      s = await turnRead(page);
+      if (!TURN_END.test(s.status || '')) out.push(`the end line reads "${s.status}", expected ${TURN_END}`);
+      const home = notHome(await partOffsets(page));
+      if (home.length) out.push(`at the end parts not home: ${home.join(', ')}`);
+      return out.concat(ctx.consoleErrors.map(e => `console: ${e}`));
+    },
+  },
+  // D4 with the 3D on (forced): the game's one state drives the 3D render too. Each frame's G carries the parts
+  // (G.part, which js/gl.js reads before the flight's G.left, so one door lands alone), the dimensions go while playing
+  // and come back at the end, the callouts hang from each part's own place, and back in the pin the timeline drives it
+  yourturn3d: {
+    viewports: ['1440x900'],
+    initScript: () => { window.EZ_FORCE_3D = true; },
+    run: async ctx => {
+      const { page } = ctx;
+      const s = await ez3dSettled(page, 30000);
+      if (s.state !== 'on') return [`__ez3d.state is ${s.state} (${s.reason}), expected on`].concat(ctx.consoleErrors.map(e => `console: ${e}`));
+      const out = [], model = assemblyModel(), P = TURN_ORDER;
+      const tap = p => page.click(`.yourturn .yt-chip[data-part="${p}"]`);
+      await scrollPin(page, '.assembly', 1);
+      await sleep(1200);
+      // every 3D frame's G, as rendered
+      await page.evaluate(() => { // G's own fields (a tweened object also carries GSAP's cache)
+        const gl = __ez3d.gl, render = gl.render;
+        window.__G = null;
+        gl.render = (G, t) => { window.__G = { ...['draw', 'solid', 'cam', 'dims', 'hinge'].reduce((o, k) => ({ ...o, [k]: G[k] }), {}), left: [...G.left], part: G.part && { ...G.part } }; return render(G, t); };
+      });
+      const look = () => page.evaluate(() => ({ G: window.__G, renders: __ez3d.renders, state: __ez3d.state, canvas: parseFloat(getComputedStyle(document.querySelector('.assembly__gl')).opacity) }));
+      const r0 = (await look()).renders;
+      await turnGo(page);
+      await sleep(2200);
+      let g = await look();
+      if (!g.G || !g.G.part || !(g.renders > r0)) out.push(`playing: ${g.renders - r0} 3D renders since "Your turn", last G ${JSON.stringify(g.G)}`);
+      else {
+        if (P.some(p => g.G.part[p] !== 1)) out.push(`playing: G.part ${JSON.stringify(g.G.part)}, expected every part at 1`);
+        if (g.G.dims !== 0) out.push(`playing: G.dims is ${g.G.dims}, expected 0 (the dimensions go while the parts are out)`);
+      }
+      if (!(g.canvas > 0.99)) out.push(`playing: the canvas opacity is ${g.canvas}`);
+      for (const p of P.slice(0, 9)) await tap(p);
+      await tap('door-r');
+      await sleep(1200);
+      g = await look();
+      if (!g.G || !g.G.part || g.G.part['door-r'] !== 0 || g.G.part['door-l'] !== 1 || P.slice(0, 9).some(p => g.G.part[p] !== 0)) out.push(`the right door alone: G.part ${JSON.stringify(g.G && g.G.part)}`);
+      // its callout hangs from its own place: H's dot on the exploded left door, I's on the landed right door
+      const hang = await page.evaluate(m => {
+        const svg = document.querySelector('.assembly__svg'), root = svg.getScreenCTM().inverse();
+        return [['door-l', 1], ['door-r', 0]].map(([p, k]) => {
+          const dot = svg.querySelector(`.callout[data-for="${p}"] .callout__dot`), a = m.anchors[p], e = m.explode[p];
+          const at = new DOMPoint(+dot.getAttribute('cx'), +dot.getAttribute('cy')).matrixTransform(root.multiply(dot.getScreenCTM()));
+          const want = __ez3d.gl.project([a[0] + e[0] * k, a[1] + e[1] * k, a[2] + e[2] * k]);
+          return [p, Math.hypot(at.x - want[0], at.y - want[1])];
+        });
+      }, model);
+      hang.filter(([, d]) => !(d <= 1)).forEach(([p, d]) => out.push(`the right door alone: the ${p} callout dot is ${d.toFixed(1)} units from its part's projected anchor`));
+      await tap('door-l');
+      await tap('pulls');
+      await sleep(1500);
+      g = await look();
+      if (!g.G || !g.G.part || P.some(p => g.G.part[p] !== 0) || g.G.dims !== 1) out.push(`the end: G.part ${JSON.stringify(g.G && g.G.part)}, G.dims ${g.G && g.G.dims}, expected every part at 0 and the dimensions back (1)`);
+      // js/gl.js: G.part moves one part on its own and wins over its flight's G.left
+      const px = await page.evaluate(n => {
+        const gl = __ez3d.gl, base = { draw: 1, left: Array(n).fill(0), solid: 1, cam: 1, dims: 0, hinge: 0 }, doors = base.left.map((v, i) => (i === n - 2 ? 1 : 0));
+        const shot = G => { gl.render(G); return gl.canvas.toDataURL(); };
+        const a = shot(base), b = shot({ ...base, part: { 'door-l': 1 } }), c = shot({ ...base, left: doors, part: { 'door-l': 0, 'door-r': 0 } });
+        return { moved: a !== b, wins: a === c };
+      }, model.flights.length);
+      if (!px.moved) out.push('js/gl.js: G.part { door-l: 1 } renders the same as without it');
+      if (!px.wins) out.push('js/gl.js: G.part does not win over its flight\'s G.left');
+      // back in the pin the timeline drives the 3D again
+      await scrollPin(page, '.assembly', 0.5);
+      await sleep(1500);
+      g = await look();
+      if (!g.G || g.G.part || g.state !== 'on') out.push(`back in the pin: the last 3D frame's G ${g.G && g.G.part ? 'still carries the game\'s parts' : JSON.stringify(g.G)}, state ${g.state}`);
+      return out.concat(ctx.consoleErrors.map(e => `console: ${e}`));
     },
   },
   // C4, V26: the one primary action in #contact and the vocabulary of every quote button

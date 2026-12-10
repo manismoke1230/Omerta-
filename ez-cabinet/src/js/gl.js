@@ -13,6 +13,7 @@
  *          draw   the brass edges draw in through the parity camera, part after part in model.pen order
  *          left   per flight, 1 while it is still exploded. A part solidifies as it lands (opacity 1 - left), its edges
  *                 easing to 0.6, and the cam discs turn half a turn as theirs lands
+ *          part   optional, by part name: that part's own left, in place of its flight's (one door can land alone)
  *          solid  the frame's progress: the hidden-line ghosts, which come in as the camera lifts, fade out as it goes to 1
  *          cam    the camera: to 1/3 it lifts from the parity camera into a three-quarter perspective, to 2/3 it orbits
  *                 from -30 to -18 degrees of yaw and dollies in 8%, to 1 it settles on a frontal pose like the photo's
@@ -247,7 +248,7 @@
       sets.push(s);
     }
     const byName = new Map(sets.map(s => [s.p.name, s]));
-    const flights = model.flights.map(f => f.map(name => [byName.get(name), model.explode[name] || [0, 0, 0]]));
+    const flights = model.flights.map(f => f.map(name => [byName.get(name), model.explode[name] || [0, 0, 0], name]));
     const camsFlight = model.flights.findIndex(f => f.includes('cams'));
 
     // the dimensions, for the assembled model: each line with its extension lines (from the model's box to just past
@@ -375,9 +376,9 @@
       layout();
       aim(G.cam);
       const ghost = GHOST * lifted * (1 - G.solid);
-      flights.forEach((f, i) => f.forEach(([s, e]) => {
+      flights.forEach((f, i) => f.forEach(([s, e, name]) => {
         if (!s) return;
-        const left = G.left[i], solid = 1 - left, drawn = clamp((G.draw - s.start) / DRAW_LEN);
+        const left = G.part?.[name] ?? G.left[i], solid = 1 - left, drawn = clamp((G.draw - s.start) / DRAW_LEN);
         s.holder.position.set(e[0] * left, e[1] * left, -e[2] * left);
         if (s.swing) s.swing.rotation.y = s.sense * SWING * G.hinge;
         s.solidMat.opacity = solid;

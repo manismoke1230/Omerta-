@@ -688,6 +688,33 @@ figcaption{display:flex;justify-content:space-between;gap:1rem;margin-top:.85rem
 .assembly--pin .assembly__shot::after{content:"";position:absolute;inset:auto 0 0;height:30%;background:linear-gradient(transparent,rgba(13,12,10,.6));pointer-events:none}
 .assembly--pin .assembly__photo figcaption{position:absolute;left:1rem;right:1rem;bottom:.85rem;margin:0;z-index:1}
 
+/* ---------- Your turn (D4): under the drawing; the script shows it. While the game holds the drawing (--turn) it shows
+   over the photo, and the static one gets its whole viewBox, its photo out of the way; while the parts are out (--play)
+   their letters show (until each is placed) and the dimensions wait. The chips' row is kept, so the page below never moves ---------- */
+.yourturn{padding:1.25rem 0 clamp(4rem,8vw,7rem);background:var(--bg);color:var(--fg)}
+.yourturn[hidden],.yourturn [hidden]{display:none!important}
+.yourturn__inner{row-gap:1rem;align-items:start}
+.yourturn__board,.yourturn__status,.yourturn__go{grid-column:5/-1}
+.yourturn__board{min-height:2.75rem}
+.yourturn__chips{display:flex;flex-wrap:wrap;gap:.5rem}
+.yt-chip{position:relative;width:2.75rem;height:2.75rem;border-radius:50%;box-shadow:inset 0 0 0 1px var(--muted-ink);font:500 .95rem/1 var(--f-mono);color:var(--bone);transition:background-color .3s var(--ease-out),color .3s var(--ease-out),box-shadow .3s var(--ease-out)}
+.yt-chip:hover{box-shadow:inset 0 0 0 1px var(--brass);color:var(--brass)}
+.yt-chip.is-placed{background:var(--brass);color:var(--ink);box-shadow:none;cursor:default}
+.yourturn__status{min-height:1.5em;font-size:clamp(.95rem,1.05vw,1.05rem);line-height:1.5}
+.yourturn__more{color:var(--brass);font-weight:700}
+.yourturn__go{justify-self:start}
+.assembly--turn.assembly--pin .assembly__photo{visibility:hidden}
+.assembly--turn:not(.assembly--pin) .assembly__photo{display:none}
+.assembly--turn:not(.assembly--pin) .assembly__inner{padding-bottom:1rem}
+.assembly--turn:not(.assembly--pin) .assembly__svg{aspect-ratio:4/3}
+.assembly--turn .assembly__svg,.assembly--turn .assembly__gl,.assembly--play .assembly__svg .callout{opacity:1!important}
+.assembly--play .assembly__svg .callout.is-placed,.assembly--play .assembly__dims{opacity:0!important}
+@media (max-width:1023px){.yourturn__board{min-height:6rem}}
+@media (max-width:899px){
+  .yourturn__board,.yourturn__status,.yourturn__go{grid-column:1/-1}
+  .yourturn__status{min-height:3em}
+}
+
 /* ---------- Work (native carousel by default, horizontal pin on desktop) ---------- */
 .work{position:relative;padding-block:clamp(5rem,10vw,8rem);overflow:hidden}
 .work__track{display:flex;gap:1.25rem;overflow-x:auto;scroll-snap-type:x mandatory;padding:0 var(--margin) 1.5rem;scrollbar-width:none;overscroll-behavior-x:contain;scroll-padding-inline:var(--margin)}
@@ -1610,6 +1637,30 @@ textarea.bc-input{min-height:6.5rem;resize:vertical;line-height:1.45}
           </figure>
         </div>
       </div>
+    </div>
+  </section>
+
+  <!-- ============================== YOUR TURN (D4; the script shows it) ============================== -->
+  <section class="yourturn" id="yourturn" data-theme="ink" aria-label="Your turn" hidden>
+    <div class="yourturn__inner grid">
+      <div class="yourturn__board">
+        <div class="yourturn__chips" hidden>
+          <button type="button" class="yt-chip" data-part="side-l">A<span class="visually-hidden">, left side</span></button>
+          <button type="button" class="yt-chip" data-part="side-r">B<span class="visually-hidden">, right side</span></button>
+          <button type="button" class="yt-chip" data-part="top">C<span class="visually-hidden">, top</span></button>
+          <button type="button" class="yt-chip" data-part="bottom">D<span class="visually-hidden">, bottom</span></button>
+          <button type="button" class="yt-chip" data-part="back">E<span class="visually-hidden">, back panel</span></button>
+          <button type="button" class="yt-chip" data-part="shelf">F<span class="visually-hidden">, shelf</span></button>
+          <button type="button" class="yt-chip" data-part="plinth">G<span class="visually-hidden">, plinth</span></button>
+          <button type="button" class="yt-chip" data-part="door-l">H<span class="visually-hidden">, left door</span></button>
+          <button type="button" class="yt-chip" data-part="door-r">I<span class="visually-hidden">, right door</span></button>
+          <button type="button" class="yt-chip" data-part="hinges">J<span class="visually-hidden">, hinges</span></button>
+          <button type="button" class="yt-chip" data-part="cams">K<span class="visually-hidden">, cam locks</span></button>
+          <button type="button" class="yt-chip" data-part="pulls">L<span class="visually-hidden">, pulls</span></button>
+        </div>
+      </div>
+      <p class="yourturn__status" role="status"><span class="yourturn__say">Tap the parts in the order I’d put them on.</span> <a class="u-link yourturn__more" href="#boxcount" data-service="rta" hidden>Want me to do yours?</a></p>
+      <button type="button" class="btn btn--brass yourturn__go">Your turn</button>
     </div>
   </section>
 
@@ -2696,6 +2747,7 @@ textarea.bc-input{min-height:6.5rem;resize:vertical;line-height:1.45}
  *          draw   the brass edges draw in through the parity camera, part after part in model.pen order
  *          left   per flight, 1 while it is still exploded. A part solidifies as it lands (opacity 1 - left), its edges
  *                 easing to 0.6, and the cam discs turn half a turn as theirs lands
+ *          part   optional, by part name: that part's own left, in place of its flight's (one door can land alone)
  *          solid  the frame's progress: the hidden-line ghosts, which come in as the camera lifts, fade out as it goes to 1
  *          cam    the camera: to 1/3 it lifts from the parity camera into a three-quarter perspective, to 2/3 it orbits
  *                 from -30 to -18 degrees of yaw and dollies in 8%, to 1 it settles on a frontal pose like the photo's
@@ -2930,7 +2982,7 @@ textarea.bc-input{min-height:6.5rem;resize:vertical;line-height:1.45}
       sets.push(s);
     }
     const byName = new Map(sets.map(s => [s.p.name, s]));
-    const flights = model.flights.map(f => f.map(name => [byName.get(name), model.explode[name] || [0, 0, 0]]));
+    const flights = model.flights.map(f => f.map(name => [byName.get(name), model.explode[name] || [0, 0, 0], name]));
     const camsFlight = model.flights.findIndex(f => f.includes('cams'));
 
     // the dimensions, for the assembled model: each line with its extension lines (from the model's box to just past
@@ -3058,9 +3110,9 @@ textarea.bc-input{min-height:6.5rem;resize:vertical;line-height:1.45}
       layout();
       aim(G.cam);
       const ghost = GHOST * lifted * (1 - G.solid);
-      flights.forEach((f, i) => f.forEach(([s, e]) => {
+      flights.forEach((f, i) => f.forEach(([s, e, name]) => {
         if (!s) return;
-        const left = G.left[i], solid = 1 - left, drawn = clamp((G.draw - s.start) / DRAW_LEN);
+        const left = G.part?.[name] ?? G.left[i], solid = 1 - left, drawn = clamp((G.draw - s.start) / DRAW_LEN);
         s.holder.position.set(e[0] * left, e[1] * left, -e[2] * left);
         if (s.swing) s.swing.rotation.y = s.sense * SWING * G.hinge;
         s.solidMat.opacity = solid;
@@ -3405,6 +3457,21 @@ textarea.bc-input{min-height:6.5rem;resize:vertical;line-height:1.45}
   // assembled: no offsets, strokes drawn, callouts and dimensions shown, the photo below. Here the section pins;
   // the strokes draw in, the parts slide home one flight at a time while their callouts fade, and the photo wipes
   // in over the drawing. Each line piece's data-v says, for every hidden-line state, whether it is visible.
+  // Callouts move to their exploded layout (data-x: tag position and its offset from the anchor); geom/place save and
+  // put back a layout (the pin's build and the static drawing's Your turn both use them).
+  const geom = c => [c.getAttribute('transform'), ...['cx', 'cy'].map(a => c.querySelector('.callout__dot').getAttribute(a)),
+    ...['x1', 'y1', 'x2', 'y2'].map(a => c.querySelector('line').getAttribute(a))];
+  const place = (c, g) => {
+    const dot = c.querySelector('.callout__dot'), ln = c.querySelector('line');
+    c.setAttribute('transform', g[0]);
+    ['cx', 'cy'].forEach((a, i) => dot.setAttribute(a, g[1 + i]));
+    ['x1', 'y1', 'x2', 'y2'].forEach((a, i) => ln.setAttribute(a, g[3 + i]));
+  };
+  const exploded = (c, x, y) => {
+    const [, , tx, ty] = c.dataset.x.split(' ').map(Number), L = Math.hypot(tx, ty);
+    return [`translate(${x} ${y})`, -tx, -ty, -tx, -ty, (-tx * ASSEMBLY_RING / L).toFixed(3) + 'em', (-ty * ASSEMBLY_RING / L).toFixed(3) + 'em'];
+  };
+  const toExploded = c => { const [x, y] = c.dataset.x.split(' ').map(Number); place(c, exploded(c, x, y)); };
   function assembly(desktop) {
     const sec = $('.assembly'), svg = $('.assembly__svg', sec);
     sec.classList.add('assembly--pin');
@@ -3423,21 +3490,7 @@ textarea.bc-input{min-height:6.5rem;resize:vertical;line-height:1.45}
     ScrollTrigger.addEventListener('refreshInit', unfit);
     ScrollTrigger.addEventListener('refresh', fit);
 
-    // callouts move to their exploded layout (data-x: tag position and its offset from the anchor)
-    const geom = c => [c.getAttribute('transform'), ...['cx', 'cy'].map(a => c.querySelector('.callout__dot').getAttribute(a)),
-      ...['x1', 'y1', 'x2', 'y2'].map(a => c.querySelector('line').getAttribute(a))];
     const saved = callouts.map(geom);
-    const place = (c, g) => {
-      const dot = c.querySelector('.callout__dot'), ln = c.querySelector('line');
-      c.setAttribute('transform', g[0]);
-      ['cx', 'cy'].forEach((a, i) => dot.setAttribute(a, g[1 + i]));
-      ['x1', 'y1', 'x2', 'y2'].forEach((a, i) => ln.setAttribute(a, g[3 + i]));
-    };
-    const exploded = (c, x, y) => {
-      const [, , tx, ty] = c.dataset.x.split(' ').map(Number), L = Math.hypot(tx, ty);
-      return [`translate(${x} ${y})`, -tx, -ty, -tx, -ty, (-tx * ASSEMBLY_RING / L).toFixed(3) + 'em', (-ty * ASSEMBLY_RING / L).toFixed(3) + 'em'];
-    };
-    const toExploded = c => { const [x, y] = c.dataset.x.split(' ').map(Number); place(c, exploded(c, x, y)); };
     callouts.forEach(toExploded);
 
     // hidden lines: the state is the number of finished flights times ASSEMBLY_SUB, plus the current flight's
@@ -3487,6 +3540,7 @@ textarea.bc-input{min-height:6.5rem;resize:vertical;line-height:1.45}
     }).filter(Boolean);
     const view = asmView = {
       sec, svg, frame, onLeave: null, // onLeave: run once when the pin goes inactive (a swap that waits for it)
+      sync: setState, // the hidden lines for the parts where they are (Your turn moves them past the pin)
       active: () => !!(tl && tl.scrollTrigger && tl.scrollTrigger.isActive),
       G() {
         flightG.forEach((f, i) => { G.left[i] = f.left; });
@@ -3500,7 +3554,7 @@ textarea.bc-input{min-height:6.5rem;resize:vertical;line-height:1.45}
       },
       hang(project, g) {
         callouts.forEach(c => {
-          const p = c.dataset.for, a = ASSEMBLY_MODEL.anchors[p], e = ASSEMBLY_MODEL.explode[p], k = g.left[flightOf[p]];
+          const p = c.dataset.for, a = ASSEMBLY_MODEL.anchors[p], e = ASSEMBLY_MODEL.explode[p], k = g.part?.[p] ?? g.left[flightOf[p]];
           const [, , tx, ty] = c.dataset.x.split(' ').map(Number), [x, y] = project([a[0] + e[0] * k, a[1] + e[1] * k, a[2] + e[2] * k]);
           place(c, exploded(c, (x + tx).toFixed(2), (y + ty).toFixed(2)));
         });
@@ -3534,7 +3588,11 @@ textarea.bc-input{min-height:6.5rem;resize:vertical;line-height:1.45}
       scrollTrigger: {
         trigger: sec, start: 'top top', end: () => '+=' + Math.round(innerHeight * (desktop ? 3.2 : 2.6)),
         pin: true, toggleClass: { targets: sec, className: 'is-pinned' }, scrub: 1, anticipatePin: 1, refreshPriority: 3, invalidateOnRefresh: true,
-        onToggle: self => { html.classList.toggle('pin-active', self.isActive); if (!self.isActive && view.onLeave) view.onLeave(); },
+        onToggle: self => {
+          html.classList.toggle('pin-active', self.isActive);
+          if (self.isActive) yourTurnReset(); // back in the pin: the timeline owns the parts again
+          else if (view.onLeave) view.onLeave();
+        },
         onScrubComplete: self => { if (!self.isActive) draw3D(true); } // the scrub settled past the pin: one frame to match
       }
     });
@@ -3687,12 +3745,12 @@ textarea.bc-input{min-height:6.5rem;resize:vertical;line-height:1.45}
     ro3d.observe(asmView.frame);
   }
 
-  // one 3D frame of the timeline's current state, only while the pin is active unless forced (the swap, a resize, the
-  // scrub settling past the pin): the callouts hang from the projected anchors, and the canvas fades with the drawing
-  // under the photo
+  // one 3D frame of the timeline's current state (or Your turn's, while it holds the parts), only while the pin is active
+  // unless forced (the swap, a resize, the scrub settling past the pin, the game): the callouts hang from the projected
+  // anchors, and the canvas fades with the drawing under the photo
   function draw3D(force) {
     if (!ez3d.gl || !asmView || !(force || asmView.active())) return;
-    const G = asmView.G();
+    const G = turnG ? turnG() : asmView.G();
     const timed = ez3d.gl.render(G, !!watch);
     ez3d.renders++;
     asmView.hang(ez3d.gl.project, G);
@@ -3745,6 +3803,138 @@ textarea.bc-input{min-height:6.5rem;resize:vertical;line-height:1.45}
       if (asmView) asmView.tagsIn();
     }
     gl.dispose();
+  }
+
+  /* =========================================================== YOUR TURN */
+  // D4: after the build the visitor puts the sideboard together again, tapping its lettered parts in build order (the
+  // flattened ASSEMBLY_FLIGHTS; the two doors either way round). One state, each part's distance from home (1 exploded,
+  // 0 home), moves the SVG parts and, with the 3D on, makes its frames (turnG: G.part, which js/gl.js and hang read).
+  // The game holds the parts only past the pin, or in the static drawing that has none: entering the pin again, or a
+  // matchMedia rebuild, gives them back to the timeline home, where it left them (yourTurnReset). Nothing after the
+  // timeline's fade label is touched: while the game holds the drawing, CSS shows it over the photo (.assembly--turn).
+  let turnG = null, yourTurnReset = () => {};
+  function yourTurn() {
+    const block = $('.yourturn'), svg = $('.assembly__svg'), sec = $('.assembly');
+    if (!block || !svg) return;
+    const go = $('.yourturn__go', block), board = $('.yourturn__chips', block), chips = $$('.yt-chip', block);
+    const say = $('.yourturn__say', block), more = $('.yourturn__more', block), hello = say.textContent, header = $('.header');
+    const callouts = $$('.callout', svg), parts = {}, left = {}, names = Object.keys(ASSEMBLY_EXPLODE), placed = new Set();
+    names.forEach(p => { parts[p] = $(`.part[data-part="${p}"]`, svg); left[p] = { v: 0 }; });
+    const nameOf = p => $('.visually-hidden', chips.find(c => c.dataset.part === p)).textContent.slice(2); // ", bottom"
+    const G = { draw: 1, left: ASSEMBLY_FLIGHTS.map(() => 0), part: {}, solid: 1, cam: 1, dims: 1, hinge: 0 }; // as the build ends
+    let state = 'idle', next = 0, t0 = 0, tweens = [], saved = null;
+
+    const pose = () => names.forEach(p => gsap.set(parts[p], { x: ASSEMBLY_EXPLODE[p][0] * left[p].v, y: ASSEMBLY_EXPLODE[p][1] * left[p].v }));
+    const paint = () => { pose(); if (asmView) asmView.sync(); draw3D(true); }; // draw3D: only while the 3D is on
+    const frame3D = () => {
+      ASSEMBLY_FLIGHTS.forEach((f, i) => { G.left[i] = Math.max(...f.map(p => left[p].v)); });
+      names.forEach(p => { G.part[p] = left[p].v; });
+      return G;
+    };
+    // [target, values] pairs over one time and ease, painted once a frame; under reduced motion, at once
+    const animate = (pairs, duration, ease) => {
+      if (reduce) { pairs.forEach(([t, v]) => [].concat(t).forEach(o => Object.assign(o, v))); paint(); return; }
+      const tl = gsap.timeline({ onUpdate: paint });
+      pairs.forEach(([t, v]) => tl.to(t, { ...v, duration, ease, overwrite: 'auto' }, 0));
+      tweens.push(tl);
+    };
+    // the exploded parts, the chips and the line under them in view: clear of the header (hidden when they do not fit
+    // below it) and of the phone bar, and never back in the pin
+    const frameIt = () => {
+      const was = names.map(p => left[p].v);
+      names.forEach(p => { left[p].v = 1; });
+      pose();
+      const top = Math.min(...names.map(p => parts[p].getBoundingClientRect().top)) - 8;
+      names.forEach((p, i) => { left[p].v = was[i]; });
+      pose();
+      const bottom = say.parentNode.getBoundingClientRect().bottom + 8;
+      const room = innerHeight - (parseFloat(getComputedStyle(html).scrollPaddingBottom) || 0), hide = bottom - top > room - header.offsetHeight;
+      const lo = hide ? 0 : header.offsetHeight, dy = bottom - top > room - lo ? bottom - room : (top + bottom - lo - room) / 2;
+      const pin = asmTl && asmTl.scrollTrigger, y = Math.max(scrollY + dy, pin ? pin.end + 2 : 0);
+      const settled = () => requestAnimationFrame(() => requestAnimationFrame(() => { if (hide && state !== 'idle') header.classList.add('is-hidden'); }));
+      if (Math.abs(y - scrollY) < 1) settled();
+      else if (lenis) lenis.scrollTo(y, { duration: 1, easing: easeInOutQuint, onComplete: settled });
+      else { window.scrollTo(0, y); settled(); }
+    };
+
+    const start = () => {
+      const pin = asmTl && asmTl.scrollTrigger;
+      if (pin && (pin.isActive || pin.progress < 1)) return; // the build still holds the parts
+      if (pin && pin.getTween()) pin.getTween().progress(1); // a scrub still catching up ends now
+      tweens.forEach(t => t.kill());
+      tweens = [];
+      if (!pin && !saved) { saved = callouts.map(geom); callouts.forEach(toExploded); }
+      const h = block.offsetHeight;
+      state = 'play'; next = 0; t0 = performance.now(); turnG = frame3D;
+      placed.clear();
+      sec.classList.add('assembly--turn', 'assembly--play');
+      chips.forEach(c => { c.disabled = false; c.classList.remove('is-placed'); });
+      callouts.forEach(c => c.classList.remove('is-placed'));
+      board.hidden = false; more.hidden = true; say.textContent = hello;
+      if (!pin || block.offsetHeight !== h) ScrollTrigger.refresh(); // the static drawing changed size, or the chips took more rows than kept for them
+      animate([[names.map(p => left[p]), { v: 1 }], [G, { cam: 2 / 3, dims: 0 }]], 0.9, E.inOut);
+      frameIt();
+      chips[0].focus({ preventScroll: true });
+    };
+
+    const tap = chip => {
+      if (state !== 'play' || chip.disabled) return;
+      const p = chip.dataset.part, flight = ASSEMBLY_FLIGHTS[next];
+      if (!flight.includes(p)) { // a wrong part stays put
+        const rest = flight.filter(q => !placed.has(q));
+        say.textContent = p.startsWith('door-') && !placed.has('hinges') ? 'Doors before hinges? That’s how they hang crooked.'
+          : `Not yet. That one goes on after the ${rest.length > 1 ? 'doors' : nameOf(rest[0])}.`;
+        return;
+      }
+      const had = document.activeElement === chip, i = chips.indexOf(chip);
+      placed.add(p);
+      chip.disabled = true;
+      chip.classList.add('is-placed');
+      $(`.callout[data-for="${p}"]`, svg).classList.add('is-placed');
+      if (had) { // focus goes on to the next unplaced chip, never to the page
+        const rest = chips.filter(c => !c.disabled), to = rest.find(c => chips.indexOf(c) > i) || rest[0];
+        if (to) to.focus({ preventScroll: true });
+      }
+      say.textContent = hello;
+      animate([[left[p], { v: 0 }]], 0.6, E.out);
+      if (flight.every(q => placed.has(q))) next++;
+      if (next === ASSEMBLY_FLIGHTS.length) finish();
+    };
+
+    const finish = () => {
+      state = 'done';
+      say.textContent = `${names.length} parts, ${Math.max(1, Math.round((performance.now() - t0) / 1000))} s.`;
+      more.hidden = false;
+      sec.classList.remove('assembly--play');
+      if (saved) { callouts.forEach((c, i) => place(c, saved[i])); saved = null; }
+      animate([[G, { cam: 1, dims: 1 }]], 0.8, E.out);
+      more.focus();
+    };
+
+    // quiet: from a matchMedia teardown, which refreshes once the new layout is built
+    const reset = quiet => {
+      if (state === 'idle') return;
+      tweens.forEach(t => t.kill());
+      tweens = [];
+      const inside = block.contains(document.activeElement) && document.activeElement !== go;
+      state = 'idle'; turnG = null;
+      names.forEach(p => { left[p].v = 0; });
+      Object.assign(G, { cam: 1, dims: 1 });
+      sec.classList.remove('assembly--turn', 'assembly--play');
+      chips.forEach(c => { c.disabled = false; c.classList.remove('is-placed'); });
+      callouts.forEach(c => c.classList.remove('is-placed'));
+      if (saved) { callouts.forEach((c, i) => place(c, saved[i])); saved = null; }
+      board.hidden = true; more.hidden = true; say.textContent = hello;
+      paint();
+      if (!asmTl && !quiet) ScrollTrigger.refresh();
+      if (inside) go.focus({ preventScroll: true });
+    };
+    yourTurnReset = reset;
+
+    go.addEventListener('click', start);
+    board.addEventListener('click', e => { const c = e.target.closest('.yt-chip'); if (c) tap(c); });
+    ScrollTrigger.addEventListener('refresh', () => { if (state !== 'idle') paint(); }); // a refresh re-renders the timeline's end over the game
+    block.hidden = false;
   }
 
   /* ============================================================= PROCESS */
@@ -4237,7 +4427,7 @@ textarea.bc-input{min-height:6.5rem;resize:vertical;line-height:1.45}
       })();
       if (initial) firstSequence = sequence;
       else sequence.catch(err => console.error(err));
-      return () => { cancelled = true; bag.forEach(fn => fn()); };
+      return () => { yourTurnReset(true); cancelled = true; bag.forEach(fn => fn()); }; // the game gives the parts back first
     });
     return (firstSequence || Promise.resolve()).then(async () => { // no breakpoint query matches at some fractional widths
       frameSystems();
@@ -4245,6 +4435,7 @@ textarea.bc-input{min-height:6.5rem;resize:vertical;line-height:1.45}
       headerHide();
       cursor();
       magnetic();
+      yourTurn(); // shown before the refresh, which measures the page with it
       await new Promise(requestAnimationFrame); // the refresh is the one long task left; it gets a frame to itself
       performance.mark('ez:build:refresh');
       ScrollTrigger.sort();
