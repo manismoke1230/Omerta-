@@ -3,7 +3,8 @@
  * window.EZ. A null value hides its UI (no placeholder). The no-JS fallback text in index.html is checked against
  * this block by tests/test_copy.py, so the two cannot drift.
  * window.EZ_OVERRIDES, when set before this script runs, is shallow-merged in. It is for tests only.
- * This file must stay require()-able by Node: touch `document` only inside a typeof guard. */
+ * This file must stay require()-able by Node: touch `document`, `navigator` and `IntersectionObserver` only inside a
+ * typeof guard. It also runs the sticky phone bar (C2), so the bar works without the CDN. */
 (function () {
   'use strict';
 
@@ -46,12 +47,49 @@
     FRANKLIN_ZIPS: FRANKLIN_ZIPS, THUMBTACK: THUMBTACK, PHOTOS: PHOTOS, SITE: SITE, AS_OF: AS_OF
   };
 
+  // tel: and sms: links (C2). iOS wants `&body=`, everything else `?body=`; no body gives the plain link.
+  EZ.telHref = function () { return 'tel:' + EZ.CONTACT.tel; };
+  EZ.smsHref = function (body, ua) {
+    if (ua === undefined) ua = typeof navigator !== 'undefined' && navigator.userAgent ? navigator.userAgent : '';
+    var href = 'sms:' + EZ.CONTACT.sms;
+    if (!body) return href;
+    return href + (/iPhone|iPad|iPod/.test(ua) ? '&' : '?') + 'body=' + encodeURIComponent(body);
+  };
+
   var root = typeof window !== 'undefined' ? window : globalThis;
   var o = root.EZ_OVERRIDES;
   if (o && typeof o === 'object') {
     Object.keys(o).forEach(function (k) { EZ[k] = o[k]; });
   }
   root.EZ = EZ;
+
+  // The sticky bar: shown once the hero's button has scrolled off the top, hidden over #contact and the footer.
+  // The menu and the Assembly / Process pins hide it in CSS (.menu-open, .pin-active). Without IntersectionObserver
+  // (or without JS) it simply never shows.
+  if (typeof document !== 'undefined') {
+    var wire = function () {
+      var bar = document.querySelector('.callbar');
+      if (!bar) return;
+      Array.prototype.forEach.call(document.querySelectorAll('[data-ez-tel]'), function (a) { a.setAttribute('href', EZ.telHref()); });
+      Array.prototype.forEach.call(document.querySelectorAll('[data-ez-sms]'), function (a) { a.setAttribute('href', EZ.smsHref()); });
+      if (typeof IntersectionObserver === 'undefined') return;
+      var gone = false, over = {};
+      var apply = function () {
+        bar.classList.toggle('callbar--on', gone);
+        bar.classList.toggle('callbar--away', !!(over.contact || over.footer));
+      };
+      var watch = function (el, fn, margin) {
+        if (!el) return;
+        new IntersectionObserver(function (entries) { fn(entries[entries.length - 1]); apply(); }, { rootMargin: margin || '0px' }).observe(el);
+      };
+      // gone: the button left through the top of the screen (not merely below it)
+      watch(document.querySelector('.hero__ctas .btn'), function (e) { gone = !e.isIntersecting && e.boundingClientRect.top < 0; });
+      // the bar is 52 px tall inset 12 px: treat the bottom 64 px as already inside the section
+      watch(document.getElementById('contact'), function (e) { over.contact = e.isIntersecting; }, '0px 0px -64px 0px');
+      watch(document.querySelector('.footer'), function (e) { over.footer = e.isIntersecting; }, '0px 0px -64px 0px');
+    };
+    if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', wire); else wire();
+  }
 
   if (typeof module !== 'undefined' && module.exports) module.exports = EZ;
 })();

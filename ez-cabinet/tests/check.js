@@ -45,6 +45,75 @@ async function scrollPin(page, sectionSelector, progress) {
   await sleep(900);
 }
 
+/** C2 sticky bar run: `pins` also asserts it hides while the Assembly and Process pins are active. */
+async function stickyBarRun({ page }, pins, sections = ['#about', '#services', '#work', '#reviews', '#faq']) {
+  const out = [];
+  const state = () => page.evaluate(() => {
+    const b = document.querySelector('.callbar');
+    if (!b) return null;
+    const cs = getComputedStyle(b), r = b.getBoundingClientRect();
+    return { op: parseFloat(cs.opacity), pe: cs.pointerEvents, display: cs.display, tf: cs.transform, top: r.top, bottom: r.bottom, vh: innerHeight,
+      links: Array.from(b.querySelectorAll('a')).map(a => ({ t: a.textContent.trim(), h: a.getAttribute('href') })) };
+  });
+  const visible = s => s && s.display !== 'none' && s.op >= 0.99 && s.pe === 'auto' && s.top >= 0 && s.bottom <= s.vh + 0.5;
+  const hidden = s => !s || s.display === 'none' || (s.op <= 0.01 && s.pe === 'none');
+  const jump = async (sel, off) => {
+    await page.evaluate(([q, o]) => { const r = document.querySelector(q).getBoundingClientRect(); window.scrollTo(0, scrollY + r.top + o); }, [sel, off]);
+    await sleep(1100);
+  };
+  const first = await state();
+  if (!first) return ['no .callbar'];
+  const bad = (what, s) => out.push(`${what}: opacity ${s && s.op}, pointer-events ${s && s.pe}, top ${s && Math.round(s.top)}, bottom ${s && Math.round(s.bottom)}`);
+  if (!hidden(first)) bad('the bar shows over the hero', first);
+  for (const sel of sections) {
+    await jump(sel, 100);
+    const s = await state();
+    if (!visible(s)) bad(`bar not visible in ${sel}`, s);
+    else if (sel === sections[0]) {
+      const hrefs = s.links.map(l => l.h);
+      if (!(hrefs[0] || '').startsWith('sms:+17078497077')) out.push(`first bar link is ${hrefs[0]}, expected sms:+17078497077`);
+      if (!(hrefs[1] || '').startsWith('tel:+17078497077')) out.push(`second bar link is ${hrefs[1]}, expected tel:+17078497077`);
+      if (s.links.length !== 2 || !/^text/i.test(s.links[0].t) || !/^call/i.test(s.links[1].t)) out.push(`bar links read ${JSON.stringify(s.links.map(l => l.t))}, expected Text photos then Call`);
+    }
+  }
+  if (sections.includes('#faq')) {
+    // the last FAQ item can be scrolled fully clear of the bar while the bar still shows
+    await page.evaluate(() => {
+      const items = document.querySelectorAll('.faq__item');
+      const r = items[items.length - 1].getBoundingClientRect();
+      window.scrollTo(0, scrollY + r.bottom - (innerHeight - 90));
+    });
+    await sleep(1100);
+    const r = await page.evaluate(() => { const items = document.querySelectorAll('.faq__item'); return items[items.length - 1].getBoundingClientRect().bottom; });
+    const s = await state();
+    if (!visible(s)) bad('bar hidden with the last FAQ item just above it', s);
+    else if (r > s.top) out.push(`last FAQ item bottom ${Math.round(r)} is below the bar top ${Math.round(s.top)}`);
+  }
+  if (pins) {
+    for (const sel of ['.assembly', '.process']) {
+      await scrollPin(page, sel, 0.5);
+      const s = await state();
+      if (!hidden(s)) bad(`bar not hidden while ${sel} is pinned`, s);
+    }
+  }
+  if (sections.length > 1) {
+    await jump('#contact', 100);
+    let s = await state();
+    if (!hidden(s)) bad('bar not hidden over #contact', s);
+    await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+    await sleep(1100);
+    s = await state();
+    if (!hidden(s)) bad('bar not hidden at the footer', s);
+    await jump('#services', 100);
+    await page.click('.menu-btn');
+    await sleep(1000);
+    s = await state();
+    if (!hidden(s)) bad('bar not hidden while the menu is open', s);
+    if (!pins && s && s.tf !== 'none') out.push(`bar transform is ${s.tf} under reduced motion, expected none`);
+  }
+  return out;
+}
+
 /** Step down the whole page, then step every horizontal scroller through its scrollLeft. */
 async function scrollThrough(page) {
   const vh = await page.evaluate(() => innerHeight);
@@ -2101,7 +2170,7 @@ const CHECKS = {
           await page.setViewportSize({ width: w, height: h });
           await page.evaluate(() => window.scrollTo(0, 0));
           await sleep(1200);
-          (await overlaps(page, ['.brand', '.nav a', '.header__cta'])).forEach(m => out.push(`${at}: ${m}`));
+          (await overlaps(page, ['.brand', '.nav a', '.header__tel', '.header__cta'])).forEach(m => out.push(`${at}: ${m}`));
           const nav = await page.evaluate(() => {
             const as = Array.from(document.querySelectorAll('.nav a'));
             return {
@@ -2340,6 +2409,34 @@ const CHECKS = {
     run: async ctx => {
       const r = await ctx.page.evaluate(() => ({ b: document.querySelector('.hero__foot').getBoundingClientRect().bottom, h: innerHeight }));
       return r.b <= r.h + 0.5 ? [] : [`hero foot at ${Math.round(r.b)} > ${r.h}`];
+    },
+  },
+  // C2: the sticky phone bar (phones only). Visible = opacity >= 0.99, pointer-events auto, inside the viewport.
+  stickybar: { viewports: ['390x844', '375x667'], run: ctx => stickyBarRun(ctx, true) },
+  stickybarrm: { viewports: ['390x844', '375x667'], reducedMotion: true, run: ctx => stickyBarRun(ctx, false) },
+  // without the CDN there is no GSAP and no pins; the bar's show/hide logic lives in core.js
+  stickybarnocdn: { viewports: ['390x844'], blockCdn: true, run: ctx => stickyBarRun(ctx, false, ['#services']) },
+  // C2: direct contact (a tel or sms link wherever a visitor decides), and never an email address
+  contactlinks: {
+    viewports: ['1440x900', '390x844'],
+    run: async ({ page, viewport }) => {
+      const out = [];
+      const has = async (sel, what) => { if (!(await page.locator(sel).count())) out.push(`no ${what}`); };
+      if (!viewport.mobile) {
+        const tel = page.locator('.header a[href="tel:+17078497077"]');
+        if (!(await tel.count())) out.push('no tel link in the header');
+        else if (!(await tel.first().isVisible())) out.push('the header tel link is not visible');
+        else if ((await tel.first().textContent()).trim() !== '(707) 849-7077') out.push(`header tel link reads "${(await tel.first().textContent()).trim()}"`);
+      }
+      for (const [box, name] of [['#contact', '#contact'], ['.footer', 'the footer']]) {
+        await has(`${box} a[href^="tel:+17078497077"]`, `tel link in ${name}`);
+        await has(`${box} a[href^="sms:+17078497077"]`, `sms link in ${name}`);
+      }
+      await has('.faq__aside a[href^="sms:+17078497077"]', 'sms link in the FAQ aside');
+      await has('.step:first-child a[href^="sms:+17078497077"]', 'sms link in process step 01');
+      const mail = await page.locator('a[href^="mailto:" i]').count();
+      if (mail) out.push(`${mail} mailto: links`);
+      return out;
     },
   },
   size: {

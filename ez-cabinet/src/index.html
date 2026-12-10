@@ -361,6 +361,18 @@ main [data-theme],footer[data-theme]{background:var(--bg)} /* not main>section: 
 .js .loader__fill{animation:tape 8s var(--ease-out) both}
 @media (prefers-reduced-motion:reduce){.js .loader__fill{animation-timing-function:steps(8,end)}}
 
+/* ---------- Sticky phone bar (phones; core.js adds --on and --away) ---------- */
+.callbar{display:none}
+@media (max-width:899px){
+  .callbar{position:fixed;z-index:55;left:12px;right:12px;bottom:calc(12px + env(safe-area-inset-bottom,0px));height:52px;display:grid;grid-template-columns:1.5fr 1fr;gap:6px;padding:4px;border-radius:999px;background:var(--ink);box-shadow:inset 0 0 0 1px rgba(201,162,77,.45),0 10px 30px rgba(0,0,0,.35);visibility:hidden;opacity:0;pointer-events:none;transform:translateY(1.25rem);transition:opacity .6s var(--ease-out),transform .6s var(--ease-out),visibility 0s linear .6s}
+  .callbar a{display:flex;align-items:center;justify-content:center;border-radius:999px;font-size:.8rem;font-weight:700;letter-spacing:.1em;text-transform:uppercase;line-height:1}
+  .callbar__text{background:var(--brass);color:var(--ink)}
+  .callbar__call{color:var(--bone);box-shadow:inset 0 0 0 1.5px rgba(238,231,219,.5)}
+  .callbar--on{visibility:visible;opacity:1;pointer-events:auto;transform:none;transition-delay:0s}
+  .pin-active .callbar,.menu-open .callbar,.callbar--away{visibility:hidden;opacity:0;pointer-events:none;transition-delay:0s,0s,.6s}
+}
+@media (prefers-reduced-motion:reduce){.callbar{transform:none!important;transition-duration:.4s,.4s,0s}}
+
 /* ---------- Header ---------- */
 .header{position:fixed;inset:0 0 auto;z-index:60;padding-block:1.1rem;align-items:center;transition:transform .9s var(--ease-out),color .5s ease}
 .header::before{content:"";position:absolute;inset:0 0 -2.5rem;z-index:-1;pointer-events:none;background:linear-gradient(180deg,var(--bg) 0%,color-mix(in srgb,var(--bg) 70%,transparent) 55%,transparent 100%);opacity:0;transition:opacity .6s ease}
@@ -372,8 +384,12 @@ html:not(.js) .header{position:absolute}
 .brand__mark{display:grid;place-items:center;width:2.75rem;height:2.75rem;border-radius:50%;box-shadow:inset 0 0 0 1.5px currentColor;font:900 1.35rem/1 var(--f-display);letter-spacing:-.02em;transition:background-color .5s var(--ease-out),color .5s var(--ease-out)}
 .brand:hover .brand__mark,.brand:focus-visible .brand__mark{background:var(--brass);color:var(--ink);box-shadow:none}
 .brand__name{font-size:.68rem;line-height:1.2;font-weight:700;letter-spacing:.14em;text-transform:uppercase}
-.nav{grid-column:5/span 5;display:flex;justify-content:center;gap:clamp(1.1rem,2.2vw,2.5rem);font-size:.74rem;font-weight:500;letter-spacing:.14em;text-transform:uppercase}
-.header__cta{grid-column:10/span 3;justify-self:end;padding:.85rem 1.25rem}
+.nav{grid-column:5/span 4;display:flex;justify-content:center;gap:clamp(1.1rem,2.2vw,2.5rem);font-size:.74rem;font-weight:500;letter-spacing:.14em;text-transform:uppercase}
+.header__act{grid-column:9/span 4;justify-self:end;display:flex;align-items:center;gap:clamp(1rem,1.8vw,1.75rem)}
+.header__tel{position:relative;font-size:.74rem;font-weight:700;letter-spacing:.1em;white-space:nowrap}
+.header__tel::after{content:"";position:absolute;left:0;right:0;bottom:-.3em;height:1px;background:currentColor;transform:scaleX(0);transform-origin:right;transition:transform .7s var(--ease-out)}
+.header__tel:hover::after,.header__tel:focus-visible::after{transform:scaleX(1);transform-origin:left}
+.header__cta{padding:.85rem 1.25rem}
 .menu-btn{display:none;align-items:center;gap:.7rem;font-size:.74rem;font-weight:700;letter-spacing:.14em;text-transform:uppercase;padding:.6rem 0;min-height:2.75rem}
 .menu-btn__icon{position:relative;width:1.6rem;height:.6rem}
 .menu-btn__icon i{position:absolute;left:0;right:0;height:1.5px;background:currentColor;transition:transform .6s var(--ease-out)}
@@ -390,6 +406,16 @@ html:not(.js) .header{position:absolute}
 .menu__list a small{font:500 .75rem/1 var(--f-body);letter-spacing:.14em}
 .menu__foot .btn{min-height:3.5rem;justify-content:center}
 .menu__foot{display:flex;align-items:center;justify-content:space-between;gap:1rem;margin-top:2rem;font-size:.75rem;font-weight:700;letter-spacing:.14em;text-transform:uppercase}
+
+/* 900-1099 px: the nav, the number and the quote button must all clear each other */
+@media (min-width:900px) and (max-width:1099px){
+  .brand{grid-column:1/span 3}
+  .nav{grid-column:4/span 5;gap:.85rem;letter-spacing:.06em;font-size:.7rem}
+  .header__act{gap:.8rem}
+  .header__tel{font-size:.66rem;letter-spacing:.02em}
+  .header__cta{padding:.8rem .95rem;gap:.5rem}
+  .brand__name{letter-spacing:.08em}
+}
 
 /* ---------- Hero ---------- */
 .hero{position:relative;min-height:100vh;min-height:100svh;display:flex;flex-direction:column;overflow:hidden}
@@ -816,7 +842,7 @@ figcaption{display:flex;justify-content:space-between;gap:1rem;margin-top:.85rem
 
 @media (max-width:899px){
   .grid{grid-template-columns:repeat(6,minmax(0,1fr))}
-  .nav,.header__cta{display:none}
+  .nav,.header__act{display:none}
   .brand{grid-column:1/span 4}
   .menu-btn{display:inline-flex;grid-column:5/span 2;justify-self:end}
 
@@ -978,7 +1004,10 @@ figcaption{display:flex;justify-content:space-between;gap:1rem;margin-top:.85rem
     <a class="u-link" href="#reviews">Reviews</a>
     <a class="u-link" href="#faq">FAQ</a>
   </nav>
-  <a class="header__cta btn btn--line magnetic" href="https://www.thumbtack.com/oh/reynoldsburg/cabinet-installation/ez-cabinet-assembly-installation/service/564187683095027717" target="_blank" rel="noopener">Get a quote<svg class="arrow" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 18L18 6M18 6H8.5M18 6v9.5" fill="none" stroke="currentColor" stroke-width="1.8"/></svg><span class="visually-hidden"> (opens Thumbtack in a new tab)</span></a>
+  <div class="header__act">
+    <a class="header__tel" href="tel:+17078497077" data-ez-tel>(707) 849-7077</a>
+    <a class="header__cta btn btn--line magnetic" href="https://www.thumbtack.com/oh/reynoldsburg/cabinet-installation/ez-cabinet-assembly-installation/service/564187683095027717" target="_blank" rel="noopener">Get a quote<svg class="arrow" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 18L18 6M18 6H8.5M18 6v9.5" fill="none" stroke="currentColor" stroke-width="1.8"/></svg><span class="visually-hidden"> (opens Thumbtack in a new tab)</span></a>
+  </div>
   <button class="menu-btn" type="button" aria-expanded="false" aria-controls="menu"><span class="menu-btn__label">Menu</span><span class="menu-btn__icon" aria-hidden="true"><i></i><i></i></span></button>
 </header>
 
@@ -1555,7 +1584,7 @@ figcaption{display:flex;justify-content:space-between;gap:1rem;margin-top:.85rem
           <div class="step__text">
             <span class="step__num">01</span>
             <h3 class="step__title">Send it over</h3>
-            <p class="step__body">Snap a photo of the box, the room or the broken drawer. Model numbers and instructions help — I review everything before we talk price.</p>
+            <p class="step__body">Snap a photo of the box, the room or the broken drawer. Model numbers and instructions help — I review everything before we talk price. <a class="u-link" href="sms:+17078497077" data-ez-sms>Text it to (707) 849-7077</a>.</p>
           </div>
         </li>
         <li class="step">
@@ -1825,7 +1854,7 @@ figcaption{display:flex;justify-content:space-between;gap:1rem;margin-top:.85rem
           <div><dt>Service area</dt><dd>Franklin County, Ohio</dd></div>
           <div><dt>Hours</dt><dd>Every day, 8 am–10 pm</dd></div>
           <div><dt>Payment</dt><dd>Cash · Card · Check · PayPal · Venmo · Zelle</dd></div>
-          <div><dt>Text or call</dt><dd><a class="u-link" href="sms:+17078497077">Text</a> · <a class="u-link" href="tel:+17078497077">(707) 849-7077</a></dd></div>
+          <div><dt>Text or call</dt><dd><a class="u-link" href="sms:+17078497077" data-ez-sms>Text photos</a> · <a class="u-link" href="tel:+17078497077" data-ez-tel>Call (707) 849-7077</a></dd></div>
         </dl>
       </div>
     </div>
@@ -1845,6 +1874,8 @@ figcaption{display:flex;justify-content:space-between;gap:1rem;margin-top:.85rem
       </div>
       <div class="footer__col">
         <p class="label">Book</p>
+        <a class="u-link" href="sms:+17078497077" data-ez-sms>Text photos</a>
+        <a class="u-link" href="tel:+17078497077" data-ez-tel>Call (707) 849-7077</a>
         <a class="u-link" href="https://www.thumbtack.com/oh/reynoldsburg/cabinet-installation/ez-cabinet-assembly-installation/service/564187683095027717" target="_blank" rel="noopener">Thumbtack profile ↗<span class="visually-hidden"> (opens in a new tab)</span></a>
         <a class="u-link" href="#contact">Get a free quote</a>
         <a class="u-link" href="#faq">FAQ</a>
@@ -1865,6 +1896,12 @@ figcaption{display:flex;justify-content:space-between;gap:1rem;margin-top:.85rem
     </div>
   </div>
 </footer>
+
+<!-- C2: the sticky phone bar (phones). core.js shows it once the hero button has left the screen. -->
+<div class="callbar" aria-label="Contact">
+  <a class="callbar__text" href="sms:+17078497077" data-ez-sms>Text photos</a>
+  <a class="callbar__call" href="tel:+17078497077" data-ez-tel>Call</a>
+</div>
 
 <!-- Floating preview for the services list (desktop, fine pointer only). Fixed and hidden until used, it sits last
      so that the first use of each photo in page order, the copy the build embeds, is one that shows without JS. -->
@@ -2254,7 +2291,7 @@ figcaption{display:flex;justify-content:space-between;gap:1rem;margin-top:.85rem
       scrollTrigger: {
         trigger: sec, start: 'top top', end: () => '+=' + Math.round(innerHeight * (desktop ? 3.2 : 2.6)),
         pin: true, toggleClass: { targets: sec, className: 'is-pinned' }, scrub: 1, anticipatePin: 1, refreshPriority: 3, invalidateOnRefresh: true,
-        onToggle: self => { if (!self.isActive && view.onLeave) view.onLeave(); },
+        onToggle: self => { html.classList.toggle('pin-active', self.isActive); if (!self.isActive && view.onLeave) view.onLeave(); },
         onScrubComplete: self => { if (!self.isActive) draw3D(true); } // the scrub settled past the pin: one frame to match
       }
     });
@@ -2478,6 +2515,7 @@ figcaption{display:flex;justify-content:space-between;gap:1rem;margin-top:.85rem
       scrollTrigger: {
         trigger: sec, start: 'top top', end: () => '+=' + Math.round(innerHeight * n * 0.85),
         pin: true, toggleClass: { targets: sec, className: 'is-pinned' }, scrub: 1, anticipatePin: 1, refreshPriority: 2, invalidateOnRefresh: true,
+        onToggle: self => html.classList.toggle('pin-active', self.isActive),
         onUpdate: self => {
           const idx = Math.min(n - 1, Math.floor(self.progress * n * 1.05));
           ticks.forEach((t, k) => t.classList.toggle('is-active', k <= idx));
@@ -2809,7 +2847,7 @@ figcaption{display:flex;justify-content:space-between;gap:1rem;margin-top:.85rem
 
   /* ------------------------------------------------------------ Menu */
   const menuBtn = $('.menu-btn'), menu = $('#menu'), menuLabel = $('.menu-btn__label');
-  const inertTargets = [$('main'), $('.footer')];
+  const inertTargets = [$('main'), $('.footer'), $('.callbar')];
   let menuOpen = false;
   function openMenu() {
     menuOpen = true;
