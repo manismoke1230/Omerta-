@@ -689,8 +689,9 @@ figcaption{display:flex;justify-content:space-between;gap:1rem;margin-top:.85rem
 .assembly--pin .assembly__photo figcaption{position:absolute;left:1rem;right:1rem;bottom:.85rem;margin:0;z-index:1}
 
 /* ---------- Your turn (D4): under the drawing; the script shows it. While the game holds the drawing (--turn) it shows
-   over the photo, and the static one gets its whole viewBox, its photo out of the way; while the parts are out (--play)
-   their letters show (until each is placed) and the dimensions wait. The chips' row is kept, so the page below never moves ---------- */
+   over the photo, and the static one gets its whole viewBox (4:3, which slice fills; narrower on short screens so the
+   chips and their line fit under it), its photo out of the way until the end; while the parts are out (--play) their
+   letters show (until each is placed) and the dimensions wait. The chips' row is kept, so the page below never moves ---------- */
 .yourturn{padding:1.25rem 0 clamp(4rem,8vw,7rem);background:var(--bg);color:var(--fg)}
 .yourturn[hidden],.yourturn [hidden]{display:none!important}
 .yourturn__inner{row-gap:1rem;align-items:start}
@@ -705,8 +706,8 @@ figcaption{display:flex;justify-content:space-between;gap:1rem;margin-top:.85rem
 .yourturn__go{justify-self:start}
 .assembly--turn.assembly--pin .assembly__photo{visibility:hidden}
 .assembly--turn:not(.assembly--pin) .assembly__photo{display:none}
-.assembly--turn:not(.assembly--pin) .assembly__inner{padding-bottom:1rem}
-.assembly--turn:not(.assembly--pin) .assembly__svg{aspect-ratio:4/3}
+.assembly--turn:not(.assembly--pin) .assembly__inner{padding-bottom:0}
+.assembly--turn:not(.assembly--pin) .assembly__svg{aspect-ratio:4/3;max-width:calc((100svh - 9rem) * 4 / 3)}
 .assembly--turn .assembly__svg,.assembly--turn .assembly__gl,.assembly--play .assembly__svg .callout{opacity:1!important}
 .assembly--play .assembly__svg .callout.is-placed,.assembly--play .assembly__dims{opacity:0!important}
 @media (max-width:1023px){.yourturn__board{min-height:6rem}}
@@ -3811,7 +3812,8 @@ textarea.bc-input{min-height:6.5rem;resize:vertical;line-height:1.45}
   // 0 home), moves the SVG parts and, with the 3D on, makes its frames (turnG: G.part, which js/gl.js and hang read).
   // The game holds the parts only past the pin, or in the static drawing that has none: entering the pin again, or a
   // matchMedia rebuild, gives them back to the timeline home, where it left them (yourTurnReset). Nothing after the
-  // timeline's fade label is touched: while the game holds the drawing, CSS shows it over the photo (.assembly--turn).
+  // timeline's fade label is touched: while the game holds the drawing, CSS shows it over the photo (.assembly--turn);
+  // the static drawing, with no pin to hand back to, gets its photo back when the game ends.
   let turnG = null, yourTurnReset = () => {};
   function yourTurn() {
     const block = $('.yourturn'), svg = $('.assembly__svg'), sec = $('.assembly');
@@ -3906,7 +3908,16 @@ textarea.bc-input{min-height:6.5rem;resize:vertical;line-height:1.45}
       say.textContent = `${names.length} parts, ${Math.max(1, Math.round((performance.now() - t0) / 1000))} s.`;
       more.hidden = false;
       sec.classList.remove('assembly--play');
-      if (saved) { callouts.forEach((c, i) => place(c, saved[i])); saved = null; }
+      if (saved) { // the static drawing (it has no pin to hand back to): its callouts and photo come back now, the end line stays put
+        callouts.forEach((c, i) => place(c, saved[i]));
+        saved = null;
+        const y = say.getBoundingClientRect().top;
+        sec.classList.remove('assembly--turn');
+        ScrollTrigger.refresh();
+        const to = scrollY + say.getBoundingClientRect().top - y;
+        if (lenis) lenis.scrollTo(to, { immediate: true, force: true });
+        else window.scrollTo(0, to);
+      }
       animate([[G, { cam: 1, dims: 1 }]], 0.8, E.out);
       more.focus();
     };

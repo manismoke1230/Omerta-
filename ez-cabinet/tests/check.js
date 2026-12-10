@@ -1229,8 +1229,8 @@ async function turnGo(page) {
  *  the status line wholly inside the band; the drawing at full opacity. */
 async function turnInView(page, tag) {
   const r = await page.evaluate(() => {
-    const hdr = document.querySelector('.header').getBoundingClientRect(), bar = document.querySelector('.callbar'), bs = getComputedStyle(bar);
-    const top = Math.max(0, hdr.bottom);
+    const head = document.querySelector('.header'), hdr = head.getBoundingClientRect(), hs = getComputedStyle(head), bar = document.querySelector('.callbar'), bs = getComputedStyle(bar);
+    const top = hs.visibility !== 'hidden' && parseFloat(hs.opacity) > 0.1 ? Math.max(0, hdr.bottom) : 0; // hidden under reduced motion it stays put, see-through
     const bottom = bs.display !== 'none' && bs.visibility !== 'hidden' && parseFloat(bs.opacity) > 0.1 ? bar.getBoundingClientRect().top : innerHeight;
     const op = el => { let o = 1; for (let n = el; n && n.nodeType === 1; n = n.parentElement) o *= parseFloat(getComputedStyle(n).opacity); return o; };
     const span = el => { const b = el.getBoundingClientRect(); return [b.top, b.bottom]; };
@@ -3332,7 +3332,7 @@ const CHECKS = {
   // D4 under reduced motion: the explode and a right part's flight home are instant (within one frame); the static
   // drawing plays the same game and is framed with the chips (ruling 5's thresholds)
   yourturnrm: {
-    viewports: ['1440x900', '390x844'],
+    viewports: ['1440x900', '1200x609', '390x844'],
     reducedMotion: true,
     run: async ctx => {
       const { page } = ctx;
@@ -3370,6 +3370,18 @@ const CHECKS = {
       if (!TURN_END.test(s.status || '')) out.push(`the end line reads "${s.status}", expected ${TURN_END}`);
       const home = notHome(await partOffsets(page));
       if (home.length) out.push(`at the end parts not home: ${home.join(', ')}`);
+      // the static drawing gets its photo back at the end (a finished game is the usual way out of it), and the end line
+      // stays on screen while it does: wholly inside the band between the header and the phone bar, the focus on its link
+      const end = await page.evaluate(() => {
+        const head = document.querySelector('.header'), hdr = head.getBoundingClientRect(), hs = getComputedStyle(head), bar = document.querySelector('.callbar'), bs = getComputedStyle(bar);
+        const top = hs.visibility !== 'hidden' && parseFloat(hs.opacity) > 0.1 ? Math.max(0, hdr.bottom) : 0;
+        const bottom = bs.display !== 'none' && bs.visibility !== 'hidden' && parseFloat(bs.opacity) > 0.1 ? bar.getBoundingClientRect().top : innerHeight;
+        const b = document.querySelector('.yourturn [role="status"]').getBoundingClientRect();
+        return { top, bottom, t: b.top, b: b.bottom };
+      });
+      if (end.t < end.top - 0.5 || end.b > end.bottom + 0.5) out.push(`at the end the end line (${Math.round(end.t)}-${Math.round(end.b)}) is outside the clear band ${Math.round(end.top)}-${Math.round(end.bottom)}`);
+      if (s.focus !== 'end link') out.push(`at the end the focus is on ${s.focus}, expected the end link`);
+      out.push(...await assemblyStatic(page, 'reduced motion, after the end'));
       return out.concat(ctx.consoleErrors.map(e => `console: ${e}`));
     },
   },
