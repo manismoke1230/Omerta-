@@ -1,24 +1,49 @@
-/* The assembly section's 3D sideboard (spec B5): an optional three.js view of ASSEMBLY_MODEL drawn through the SVG
- * drawing's own projection, so it starts identical to the drawing it stands in for. The page decides whether to use
- * it (want3D), swaps it in over the SVG's parts and drives it from the assembly timeline; the SVG stays as the fallback.
+/* The assembly section's 3D sideboard (spec B5): an optional three.js view of ASSEMBLY_MODEL that starts in the SVG
+ * drawing's own projection, so it begins identical to the drawing it stands in for, then lifts into perspective and
+ * builds the black lacquer cabinet. The page decides whether to use it (want3D), swaps it in over the SVG's parts and
+ * drives it from the assembly timeline; the SVG stays as the fallback.
  *
- *   window.ezAssemblyGL({ frame, model, proj }) -> Promise<{ canvas, render(G), project([x, y, z]), stats(), dispose() }>
+ *   window.ezAssemblyGL({ frame, model, proj })
+ *     -> Promise<{ canvas, render(G, timed), project([x, y, z]), stats(), setPixelRatio(r), dispose() }>
  *
  * frame  the .assembly__frame the canvas will cover; its SVG lays out the user units (viewBox, xMidYMid slice).
  * model  ASSEMBLY_MODEL: inches, with z running into the drawing (the scene flips it, as three.js is right-handed).
  * proj   ASSEMBLY_PROJ: its column-major matrix takes (x, y, -z, 1) to SVG user units, with z as the depth row.
- * G      { draw, left: [per flight], solid, cam, dims, hinge }, each 0-1; left 1 is a flight still exploded.
- * project takes a model point (inches, before the z flip, explode offset included) to SVG user units.
+ * G      each value 0-1:
+ *          draw   the brass edges draw in through the parity camera, part after part in model.pen order
+ *          left   per flight, 1 while it is still exploded. A part solidifies as it lands (opacity 1 - left), its edges
+ *                 easing to 0.6, and the cam discs turn half a turn as theirs lands
+ *          solid  the frame's progress: the hidden-line ghosts, which come in as the camera lifts, fade out as it goes to 1
+ *          cam    the camera: to 1/3 it lifts from the parity camera into a three-quarter perspective, to 2/3 it orbits
+ *                 from -30 to -18 degrees of yaw and dollies in 8%, to 1 it settles on a frontal pose like the photo's
+ *          dims   the dimensions draw in
+ *          hinge  the doors swing open on their hinge lines, 1 being 25 degrees
+ * render(G, true) also times the frame: it returns a promise of the ms until the GPU has finished it.
+ * project takes a model point (inches, before the z flip, explode offset included) to SVG user units, through the
+ * camera of the last render.
  * The promise rejects when three cannot be imported or no WebGL2 context is to be had. The canvas is not inserted:
  * the page places it.
  */
 (() => {
   'use strict';
   const THREE_URL = 'https://cdn.jsdelivr.net/npm/three@0.187.0';
-  const BRASS = 0xc9a24d;                       // --brass
-  const LINE_PX = { e: 1.5, d: 1.1, h: 0.9 };   // CSS px: edges, door arches and drilled holes, in the SVG's ratios
-  const DEPTH = 100;                            // inches either side of z = 0 that fit the depth range
+  const BRASS = 0xc9a24d, LACQUER = 0x141210, MUTED = 0xa49d91; // --brass, the black lacquer, --muted-ink (dimensions)
+  const LINE_PX = { e: 1.5, d: 1.1, h: 0.9 }, DIM_PX = 1;       // CSS px: edges, door arches, drilled holes; as the SVG
+  const DEPTH = 100;                            // inches either side of the depth origin that fit the depth range
   const ROUND = 20;                             // segments in a cylinder's rim (the drawing's prisms have 10 to 18)
+  const HARDWARE = ['hinges', 'cams', 'pulls']; // brass; every other part is lacquer
+  const GHOST = 0.24, FINISHED = 0.6;           // hidden-line ghost opacity; a landed part's edge opacity
+  // the draw-in: each part draws over DRAW_LEN of G.draw, the starts spread over DRAW_SPREAD in pen order (the SVG's
+  // own strokes take 1.1 of 1.6 units, starting over the first 0.5)
+  const DRAW_LEN = 0.6875, DRAW_SPREAD = 0.3125;
+  const SWING = 25 * Math.PI / 180;             // the doors' swing; each turns on the vertical line at its outer edge,
+  const HINGE_LINES = { 'door-l': [0, -1], 'door-r': [60, 1] }; // [x, sense], on the back face (z = 0.75)
+  // camera poses about the model's centre: yaw and pitch in degrees (negative yaw looks from the left, as the drawing
+  // does), the distance in inches and the lens (lens / dist is the scale at the centre, in SVG units per inch); the
+  // centre lands on (cx, cy) in SVG units
+  const LIFT = { yaw: -30, pitch: 22, dist: 170, lens: 1564, cx: 600, cy: 452 };
+  const ORBIT = { ...LIFT, yaw: -18, dist: LIFT.dist * 0.92 }; // dollied in 8% on the same lens
+  const FRONT = { yaw: -6, pitch: 12, dist: 240, lens: 2640, cx: 600, cy: 470 };
 
   window.ezAssemblyGL = async ({ frame, model, proj }) => {
     const [THREE, { LineSegments2 }, { LineSegmentsGeometry }, { LineMaterial }] = await Promise.all([
@@ -32,24 +57,33 @@
     canvas.setAttribute('aria-hidden', 'true');
     const context = canvas.getContext('webgl2', { alpha: true, antialias: true, depth: true, premultipliedAlpha: true });
     if (!context) throw new Error('no WebGL2 context');
-    const renderer = new THREE.WebGLRenderer({ canvas, context });
+    let renderer = null;
+    try {
+      renderer = new THREE.WebGLRenderer({ canvas, context });
+      return sideboard({ THREE, LineSegments2, LineSegmentsGeometry, LineMaterial }, renderer, frame, model, proj);
+    } catch (err) {
+      // a renderer or scene that fails half built gives its context back
+      if (renderer) { renderer.dispose(); renderer.forceContextLoss(); }
+      else context.getExtension('WEBGL_lose_context')?.loseContext();
+      throw err;
+    }
+  };
+
+  function sideboard({ THREE, LineSegments2, LineSegmentsGeometry, LineMaterial }, renderer, frame, model, proj) {
+    const canvas = renderer.domElement, gl = renderer.getContext();
     renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
     renderer.setClearColor(0x000000, 0);
 
-    /* ---- the model, per part: its solids (for depth only, so edges behind them are hidden as in the drawing) and
-     * its line segments by class (e edges of every solid, d arches, h holes) in world space (z flipped) */
+    /* ---- the model, per part: its solids, its line segments by class (e edges of every solid, d arches, h holes) and
+     * its draw-in lines (the exploded state's visible edges in pen order), in world space (z flipped) */
     const parts = new Map();
     const partOf = name => {
-      if (!parts.has(name)) parts.set(name, { solids: [], lines: { e: [], d: [], h: [] } });
+      if (!parts.has(name)) parts.set(name, { name, solids: [], lines: { e: [], d: [], h: [] }, poly: [], cyls: [], discs: [] });
       return parts.get(name);
     };
     const seg = (list, a, b) => list.push(a[0], a[1], -a[2], b[0], b[1], -b[2]);
     const polyline = (list, pts) => { for (let i = 1; i < pts.length; i++) seg(list, pts[i - 1], pts[i]); };
-
-    // the view direction, the one along which nothing moves on screen: the cross product of the projection's x and y
-    // rows, taken in model axes (z's column negated). A cylinder's two silhouette lines lie where it grazes the side.
-    const m = proj.matrix, rx = [m[0], m[4], -m[8]], ry = [m[1], m[5], -m[9]];
-    const look = [rx[1] * ry[2] - rx[2] * ry[1], rx[2] * ry[0] - rx[0] * ry[2], rx[0] * ry[1] - rx[1] * ry[0]];
+    const lo = [Infinity, Infinity, Infinity], hi = [-Infinity, -Infinity, -Infinity]; // the assembled model's box
 
     const box = (p, { min: [x0, y0, z0], max: [x1, y1, z1] }) => {
       const g = new THREE.BoxGeometry(x1 - x0, y1 - y0, z1 - z0);
@@ -61,10 +95,17 @@
         seg(p.lines.e, v(i, 0, j), v(i, 1, j));
         seg(p.lines.e, v(i, j, 0), v(i, j, 1));
       }
+      [x0, y0, z0].forEach((c, i) => { lo[i] = Math.min(lo[i], c); });
+      [x1, y1, z1].forEach((c, i) => { hi[i] = Math.max(hi[i], c); });
     };
-    const cyl = (p, { axis, centre, r, a0, a1 }) => {
-      const ax = 'xyz'.indexOf(axis), [u, w] = [0, 1, 2].filter(i => i !== ax);
-      const at = (t, a) => { const q = centre.slice(); q[u] += r * Math.cos(t); q[w] += r * Math.sin(t); q[ax] = a; return q; };
+    // a point on a cylinder's rim: angle t about its axis, at a along it
+    const rim = ({ axis, centre, r }, t, a) => {
+      const ax = 'xyz'.indexOf(axis), [u, w] = [0, 1, 2].filter(i => i !== ax), q = centre.slice();
+      q[u] += r * Math.cos(t); q[w] += r * Math.sin(t); q[ax] = a;
+      return q;
+    };
+    const cyl = (p, c) => {
+      const { axis, centre, r, a0, a1 } = c, ax = 'xyz'.indexOf(axis);
       const g = new THREE.CylinderGeometry(r, r, a1 - a0, ROUND); // stands on y: turn it onto its axis
       if (axis === 'x') g.rotateZ(Math.PI / 2);
       else if (axis === 'z') g.rotateX(Math.PI / 2);
@@ -74,11 +115,11 @@
       p.solids.push(g);
       for (let i = 0; i < ROUND; i++) {
         const t0 = 2 * Math.PI * i / ROUND, t1 = 2 * Math.PI * (i + 1) / ROUND;
-        seg(p.lines.e, at(t0, a0), at(t1, a0));
-        seg(p.lines.e, at(t0, a1), at(t1, a1));
+        seg(p.lines.e, rim(c, t0, a0), rim(c, t1, a0));
+        seg(p.lines.e, rim(c, t0, a1), rim(c, t1, a1));
       }
-      const t = Math.atan2(-look[u], look[w]);
-      if (look[u] || look[w]) for (const s of [t, t + Math.PI]) seg(p.lines.e, at(s, a0), at(s, a1));
+      p.cyls.push({ ...c, mid }); // its two silhouette lines follow the camera (sils)
+      if (p.name === 'cams' && axis === 'y') p.discs.push(c); // a cam disc, which turns as it locks
     };
     // plane-local 2D points onto their axis plane: 'z' takes (x, y), 'x' takes (z, y), 'y' takes (x, z)
     const lift = (plane, value) => ([a, b]) => (plane === 'z' ? [a, b, value] : plane === 'x' ? [value, b, a] : [a, value, b]);
@@ -91,11 +132,17 @@
 
     for (const s of model.prims) (s.kind === 'box' ? box : cyl)(partOf(s.part), s);
     for (const l of model.lines) {
-      const list = partOf(l.part).lines[l.cls];
-      if (l.kind === 'arch') polyline(list, arch(l).map(lift(l.plane, l.value)));
-      else if (l.kind === 'circle') for (const c of l.c) polyline(list, circle(c, l.r, l.n).map(lift(l.plane, l.value)));
-      // 'poly' lines are the exploded state's visible subset of the solids' edges, in pen order, for a draw-in
+      const p = partOf(l.part);
+      if (l.kind === 'arch') polyline(p.lines[l.cls], arch(l).map(lift(l.plane, l.value)));
+      else if (l.kind === 'circle') for (const c of l.c) polyline(p.lines[l.cls], circle(c, l.r, l.n).map(lift(l.plane, l.value)));
+      else polyline(p.poly, l.pts);
     }
+    // each cylinder's silhouette pair goes last, as placeholders rewritten for the camera of each render
+    for (const p of parts.values()) {
+      p.silAt = p.lines.e.length / 6;
+      for (let i = 0; i < 2 * p.cyls.length; i++) p.lines.e.push(0, 0, 0, 0, 0, 1);
+    }
+    const centre = new THREE.Vector3((lo[0] + hi[0]) / 2, (lo[1] + hi[1]) / 2, -(lo[2] + hi[2]) / 2);
 
     // one geometry per part: the solids' triangles end to end (three's own merge lives in another addon)
     const merge = geos => {
@@ -109,31 +156,166 @@
       [...geos, ...flat].forEach(g => g.dispose());
       return out;
     };
-    const scene = new THREE.Scene();
-    const depthOnly = new THREE.MeshBasicMaterial({ colorWrite: false, polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1 });
-    const lineMats = [];
+    // distances along a line set for its dashes: cumulative (a draw-in in segment order), or 0-1 on each segment
+    const distances = (geo, each) => {
+      const n = geo.attributes.instanceStart.count, d = new Float32Array(2 * n);
+      if (each) for (let i = 0; i < n; i++) d[2 * i + 1] = 1;
+      else {
+        const a = new THREE.Vector3(), b = new THREE.Vector3();
+        for (let i = 0; i < n; i++) {
+          a.fromBufferAttribute(geo.attributes.instanceStart, i);
+          b.fromBufferAttribute(geo.attributes.instanceEnd, i);
+          d[2 * i] = i ? d[2 * i - 1] : 0;
+          d[2 * i + 1] = d[2 * i] + a.distanceTo(b);
+        }
+        const total = d[2 * n - 1] || 1;
+        for (let i = 0; i < 2 * n; i++) d[i] /= total;
+      }
+      const buf = new THREE.InstancedInterleavedBuffer(d, 2, 1);
+      geo.setAttribute('instanceDistanceStart', new THREE.InterleavedBufferAttribute(buf, 1, 0));
+      geo.setAttribute('instanceDistanceEnd', new THREE.InterleavedBufferAttribute(buf, 1, 1));
+      return geo;
+    };
+
+    const scene = new THREE.Scene(), mats = [], geos = new Set();
+    const lineMat = (cls, extra) => { const m = new LineMaterial({ color: BRASS, linewidth: LINE_PX[cls], transparent: true, ...extra }); mats.push(m); return m; };
+    const lineObj = (geo, mat, order, into) => {
+      geos.add(geo);
+      const l = new LineSegments2(geo, mat);
+      l.renderOrder = order; // the solids' depth first (0), then edges (1), ghosts (2) and dimensions (3)
+      l.frustumCulled = false;
+      into.push(l);
+      return l;
+    };
+    const pen = model.pen;
+    const sets = [];
     for (const p of parts.values()) {
-      p.group = new THREE.Group();
-      const solid = new THREE.Mesh(merge(p.solids), depthOnly);
-      solid.frustumCulled = false;
-      p.group.add(solid);
+      const brass = HARDWARE.includes(p.name), s = { p, final: [], drawIn: [], ghosts: [], edgeMats: [], ghostMats: [] };
+      s.start = DRAW_SPREAD * Math.max(0, pen.indexOf(p.name)) / (pen.length - 1);
+      // the explode offset moves the holder; a door turns inside it on its hinge line
+      s.holder = new THREE.Group();
+      let content = s.holder;
+      if (HINGE_LINES[p.name]) {
+        const [x, sense] = HINGE_LINES[p.name];
+        s.swing = new THREE.Group();
+        s.swing.position.set(x, 0, -0.75);
+        s.sense = sense;
+        content = new THREE.Group();
+        content.position.set(-x, 0, 0.75);
+        s.swing.add(content);
+        s.holder.add(s.swing);
+      }
+      // black lacquer or brass, solid as the part lands; at opacity 0 it still writes the depth that hides edges behind it
+      s.solidMat = new THREE.MeshStandardMaterial({ color: brass ? BRASS : LACQUER, roughness: 0.35, metalness: brass ? 0.5 : 0,
+        transparent: true, opacity: 0, polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1 });
+      mats.push(s.solidMat);
+      const mesh = new THREE.Mesh(merge(p.solids), s.solidMat);
+      geos.add(mesh.geometry);
+      mesh.frustumCulled = false;
+      content.add(mesh);
+      const objs = [];
       for (const [cls, list] of Object.entries(p.lines)) {
         if (!list.length) continue;
-        const mat = new LineMaterial({ color: BRASS, linewidth: LINE_PX[cls], transparent: true });
-        const line = new LineSegments2(new LineSegmentsGeometry().setPositions(list), mat);
-        line.renderOrder = 1; // after the depth of every solid is in
-        line.frustumCulled = false;
-        p.group.add(line);
-        lineMats.push(mat);
+        const geo = new LineSegmentsGeometry().setPositions(list);
+        if (cls === 'e') s.edges = geo;
+        const mat = lineMat(cls);
+        s.edgeMats.push(mat);
+        lineObj(geo, mat, 1, s.final);
+        // the hidden-line ghost: the same edges where a solid is in front of them
+        const ghost = lineMat(cls, { depthFunc: THREE.GreaterDepth, depthWrite: false });
+        s.ghostMats.push(ghost);
+        lineObj(geo, ghost, 2, s.ghosts);
+        // arches and holes draw in as themselves; the edges draw in from the pen-order lines
+        if (cls !== 'e') {
+          const dash = lineMat(cls, { dashed: true, gapSize: 2 });
+          s.edgeMats.push(dash);
+          lineObj(distances(geo), dash, 1, s.drawIn);
+        }
       }
-      scene.add(p.group);
+      if (p.poly.length) {
+        const dash = lineMat('e', { dashed: true, gapSize: 2 });
+        s.edgeMats.push(dash);
+        lineObj(distances(new LineSegmentsGeometry().setPositions(p.poly)), dash, 1, s.drawIn);
+      }
+      // a slot across each cam disc's top, to show it turn (the drawing has none: it comes in as the camera lifts)
+      if (p.discs.length) {
+        s.slotMat = lineMat('e');
+        s.slot = lineObj(new LineSegmentsGeometry().setPositions(new Array(6 * p.discs.length).fill(0)), s.slotMat, 1, objs);
+      }
+      content.add(...s.final, ...s.ghosts, ...s.drawIn, ...objs);
+      scene.add(s.holder);
+      sets.push(s);
     }
+    const byName = new Map(sets.map(s => [s.p.name, s]));
+    const flights = model.flights.map(f => f.map(name => [byName.get(name), model.explode[name] || [0, 0, 0]]));
+    const camsFlight = model.flights.findIndex(f => f.includes('cams'));
 
-    /* ---- the parity camera: world -> SVG user units is ASSEMBLY_PROJ; user units -> frame px is the SVG's own screen
-     * matrix (viewBox, slice crop and scale as laid out); frame px -> NDC is the canvas covering the frame */
+    // the dimensions, for the assembled model: each line with its extension lines (from the model's box to just past
+    // the line) and 45 degree ticks, every segment drawing in from its start
+    const dimSegs = [];
+    const add = (a, b) => dimSegs.push(a[0], a[1], -a[2], b[0], b[1], -b[2]);
+    for (const { p0, p1 } of model.dims) {
+      add(p0, p1);
+      const len = Math.hypot(p1[0] - p0[0], p1[1] - p0[1], p1[2] - p0[2]), dir = [0, 1, 2].map(i => (p1[i] - p0[i]) / len);
+      // the axis on which the line stands off the model, and to which side
+      const off = [0, 1, 2].map(i => (p0[i] > hi[i] ? p0[i] - hi[i] : p0[i] < lo[i] ? p0[i] - lo[i] : 0));
+      const ax = off.reduce((k, v, i) => (Math.abs(v) > Math.abs(off[k]) ? i : k), 0), sign = Math.sign(off[ax]);
+      for (const q of [p0, p1]) {
+        const from = q.slice(), to = q.slice();
+        from[ax] = (sign > 0 ? hi[ax] : lo[ax]) + sign * 0.8;
+        to[ax] = q[ax] + sign * 0.8;
+        add(from, to);
+        const t = [0, 1, 2].map(i => 0.4 * (dir[i] + (i === ax ? sign : 0)));
+        add(q.map((v, i) => v - t[i]), q.map((v, i) => v + t[i]));
+      }
+    }
+    const dimMat = new LineMaterial({ color: MUTED, linewidth: DIM_PX, transparent: true, dashed: true, gapSize: 2, depthTest: false, depthWrite: false });
+    mats.push(dimMat);
+    const dims = lineObj(distances(new LineSegmentsGeometry().setPositions(dimSegs), true), dimMat, 3, []);
+    scene.add(dims);
+
+    // a warm key light from the upper left, a faint rim from behind on the right, and a low fill, so the black reads on ink
+    const key = new THREE.DirectionalLight(0xffe4bf, 3.2);
+    key.position.set(-1, 1.5, 1.1);
+    const rimLight = new THREE.DirectionalLight(0xffdcaa, 0.9);
+    rimLight.position.set(1.2, 0.7, -1.4);
+    scene.add(key, rimLight, new THREE.HemisphereLight(0xfff2e0, 0x0d0c0a, 0.4));
+
+    /* ---- the camera. Parity: world -> SVG user units is ASSEMBLY_PROJ; user units -> frame px is the SVG's own screen
+     * matrix (viewBox, slice crop and scale as laid out); frame px -> NDC is the canvas covering the frame. The
+     * perspective poses are built in the same user units, with w = 1 at the model's centre so that the clip matrices
+     * lerp evenly (otherwise the lift is front-loaded) */
     const svg = frame.querySelector('svg');
     const camera = new THREE.Camera();
-    const view = new THREE.Matrix4().fromArray(m), toNdc = new THREE.Matrix4(), fromNdc = new THREE.Matrix4();
+    const oblique = new THREE.Matrix4().fromArray(proj.matrix), toNdc = new THREE.Matrix4(), fromNdc = new THREE.Matrix4();
+    const persp = new THREE.Matrix4(), userUnits = new THREE.Matrix4(), turn = new THREE.Matrix4(), step = new THREE.Matrix4();
+    const mix = (a, b, k) => Object.fromEntries(Object.keys(a).map(n => [n, a[n] + (b[n] - a[n]) * k]));
+    const perspective = ({ yaw, pitch, dist, lens, cx, cy }) => {
+      const scale = lens / dist;
+      // eye space: E = Rx(pitch) Ry(-yaw) (X - centre) - (0, 0, dist)
+      persp.makeTranslation(0, 0, -dist)
+        .multiply(turn.makeRotationX(pitch * Math.PI / 180))
+        .multiply(turn.makeRotationY(-yaw * Math.PI / 180))
+        .multiply(step.makeTranslation(-centre.x, -centre.y, -centre.z));
+      // eye -> user units, homogeneous: w = depth / dist (1 at the centre), u = cx w + scale Ex, v = cy w - scale Ey,
+      // and z / w running from -DEPTH at the near plane to DEPTH at the far one
+      const n = dist - 90, f = dist + 90;
+      userUnits.set(scale, 0, -cx / dist, 0,
+        0, -scale, -cy / dist, 0,
+        0, 0, -DEPTH * (f + n) / ((f - n) * dist), -2 * DEPTH * n * f / ((f - n) * dist),
+        0, 0, -1 / dist, 0);
+      return persp.premultiply(userUnits);
+    };
+    const blend = new THREE.Matrix4();
+    let lifted = 0; // how far the camera has left the parity projection (0-1)
+    const aim = cam => {
+      lifted = Math.min(1, cam * 3);
+      const pose = cam <= 1 / 3 ? LIFT : cam <= 2 / 3 ? mix(LIFT, ORBIT, cam * 3 - 1) : mix(ORBIT, FRONT, cam * 3 - 2);
+      const p = perspective(pose).elements, o = oblique.elements;
+      for (let i = 0; i < 16; i++) blend.elements[i] = o[i] + (p[i] - o[i]) * lifted;
+      camera.projectionMatrix.multiplyMatrices(toNdc, blend);
+      camera.projectionMatrixInverse.copy(camera.projectionMatrix).invert();
+    };
     let size = [0, 0];
     const layout = () => {
       const f = frame.getBoundingClientRect(), c = svg.getScreenCTM();
@@ -148,31 +330,101 @@
         0, 0, 1 / DEPTH, 0,
         0, 0, 0, 1);
       fromNdc.copy(toNdc).invert();
-      camera.projectionMatrix.multiplyMatrices(toNdc, view);
-      camera.projectionMatrixInverse.copy(camera.projectionMatrix).invert();
     };
     layout();
+    aim(0);
 
-    const flights = model.flights.map(f => f.map(name => [parts.get(name), model.explode[name] || [0, 0, 0]]));
-    let last = { calls: 0, triangles: 0 };
-    const render = G => {
+    // where every ray of the projection meets: the null vector of its x, y and w rows (w = 0 is a direction, as for
+    // the oblique); a cylinder's silhouette lines lie where its side turns from there
+    const eye = () => {
+      const e = camera.projectionMatrix.elements, row = k => [e[k], e[4 + k], e[8 + k], e[12 + k]], [a, b, c] = [row(0), row(1), row(3)];
+      const det = (i, j, k) => a[i] * (b[j] * c[k] - b[k] * c[j]) - a[j] * (b[i] * c[k] - b[k] * c[i]) + a[k] * (b[i] * c[j] - b[j] * c[i]);
+      return [det(1, 2, 3), -det(0, 2, 3), det(0, 1, 3), -det(0, 1, 2)];
+    };
+    const write = (array, at, a, b) => array.set([a[0], a[1], -a[2], b[0], b[1], -b[2]], at * 6);
+    const sils = C => {
+      for (const s of sets) {
+        if (!s.p.cyls.length) continue;
+        const data = s.edges.attributes.instanceStart.data, o = s.holder.position;
+        s.p.cyls.forEach((c, k) => {
+          const ax = 'xyz'.indexOf(c.axis), [u, w] = [0, 1, 2].filter(i => i !== ax);
+          const X = [c.mid[0] + o.x, c.mid[1] + o.y, -c.mid[2] + o.z];
+          const V = [C[0] - C[3] * X[0], C[1] - C[3] * X[1], -(C[2] - C[3] * X[2])]; // towards the eye, in model axes
+          const t = Math.atan2(-V[u], V[w]);
+          write(data.array, s.p.silAt + 2 * k, rim(c, t, c.a0), rim(c, t, c.a1));
+          write(data.array, s.p.silAt + 2 * k + 1, rim(c, t + Math.PI, c.a0), rim(c, t + Math.PI, c.a1));
+        });
+        data.clearUpdateRanges();
+        data.addUpdateRange(s.p.silAt * 6, s.p.cyls.length * 12);
+        data.needsUpdate = true;
+      }
+    };
+    const slots = (s, angle) => {
+      const data = s.slot.geometry.attributes.instanceStart.data;
+      s.p.discs.forEach((c, k) => {
+        const r = 0.7 * c.r, dx = r * Math.cos(angle), dz = r * Math.sin(angle);
+        write(data.array, k, [c.centre[0] - dx, c.a1, c.centre[2] - dz], [c.centre[0] + dx, c.a1, c.centre[2] + dz]);
+      });
+      data.needsUpdate = true;
+    };
+
+    let last = { calls: 0, triangles: 0 }, disposed = false;
+    const clamp = v => Math.min(1, Math.max(0, v));
+    const render = (G, timed) => {
+      const t0 = performance.now();
       layout();
-      flights.forEach((f, i) => f.forEach(([p, e]) => p && p.group.position.set(e[0] * G.left[i], e[1] * G.left[i], -e[2] * G.left[i])));
-      for (const mat of lineMats) mat.opacity = G.draw;
+      aim(G.cam);
+      const ghost = GHOST * lifted * (1 - G.solid);
+      flights.forEach((f, i) => f.forEach(([s, e]) => {
+        if (!s) return;
+        const left = G.left[i], solid = 1 - left, drawn = clamp((G.draw - s.start) / DRAW_LEN);
+        s.holder.position.set(e[0] * left, e[1] * left, -e[2] * left);
+        if (s.swing) s.swing.rotation.y = s.sense * SWING * G.hinge;
+        s.solidMat.opacity = solid;
+        for (const m of s.edgeMats) m.opacity = 1 - (1 - FINISHED) * solid;
+        for (const m of s.ghostMats) m.opacity = ghost;
+        for (const o of s.final) o.visible = drawn >= 1;
+        for (const o of s.ghosts) o.visible = drawn >= 1 && ghost > 0;
+        for (const o of s.drawIn) { o.visible = drawn > 0 && drawn < 1; o.material.dashSize = drawn; }
+        if (s.slot) {
+          s.slot.visible = drawn >= 1 && lifted > 0;
+          s.slotMat.opacity = lifted * (1 - (1 - FINISHED) * solid);
+          slots(s, Math.PI / 4 + Math.PI * (1 - G.left[camsFlight]));
+        }
+      }));
+      sils(eye());
+      dims.visible = G.dims > 0;
+      dimMat.dashSize = G.dims;
       renderer.render(scene, camera);
       last = { calls: renderer.info.render.calls, triangles: renderer.info.render.triangles };
+      return timed ? finished(t0) : undefined;
     };
+    // the GPU's own time: a fence after the frame, polled (its status only changes between tasks) until it signals
+    const finished = t0 => new Promise(resolve => {
+      const sync = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0);
+      gl.flush();
+      const poll = () => {
+        if (disposed) return; // never resolves: a disposed view's frames no longer count
+        if (gl.getSyncParameter(sync, gl.SYNC_STATUS) !== gl.SIGNALED) { setTimeout(poll, 0); return; }
+        gl.deleteSync(sync);
+        resolve(performance.now() - t0);
+      };
+      setTimeout(poll, 0);
+    });
     const v = new THREE.Vector3();
     const project = ([x, y, z]) => {
       v.set(x, y, -z).project(camera).applyMatrix4(fromNdc);
       return [v.x, v.y];
     };
     const dispose = () => {
-      scene.traverse(o => { if (o.geometry) o.geometry.dispose(); });
-      [depthOnly, ...lineMats].forEach(mat => mat.dispose());
+      disposed = true;
+      geos.forEach(g => g.dispose());
+      mats.forEach(m => m.dispose());
       renderer.dispose();
+      renderer.forceContextLoss();
       canvas.remove();
     };
-    return { canvas, render, project, stats: () => ({ ...last }), dispose };
-  };
+    renderer.compile(scene, camera); // every program now, not mid-scroll when a set first shows
+    return { canvas, render, project, stats: () => ({ ...last }), setPixelRatio: r => renderer.setPixelRatio(r), dispose };
+  }
 })();

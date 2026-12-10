@@ -621,6 +621,8 @@ figcaption{display:flex;justify-content:space-between;gap:1rem;margin-top:.85rem
 /* the 3D sideboard (js/gl.js) under the SVG, which keeps its callouts and dimensions; the parts cross-fade to it */
 .assembly__gl{position:absolute;inset:0;width:100%;height:100%;display:block;pointer-events:none;animation:asm-gl-in .6s var(--ease-out)}
 .assembly--gl .part{opacity:0;animation:asm-gl-out .6s var(--ease-out)}
+/* the 3D draws its own dimension lines; their labels stay SVG text, placed by the script */
+.assembly--gl .dim path{visibility:hidden}
 @keyframes asm-gl-in{from{opacity:0}}
 @keyframes asm-gl-out{from{opacity:1}}
 .assembly--pin .assembly__photo{position:absolute;inset:0;margin:0}
@@ -2089,30 +2091,46 @@ figcaption{display:flex;justify-content:space-between;gap:1rem;margin-top:.85rem
       lines.forEach(l => { l.style.visibility = d && l.dataset.v[s] === '1' ? 'visible' : 'hidden'; });
     };
 
-    // What the 3D view plugs into (start3D, draw3D). G is read from this timeline's own tweens, so a 3D frame matches
-    // the drawing wherever the scrub is: flights from the parts' offsets, draw and dims from their strokes; camera,
-    // solids and hinge keep the drawing's pose. With 3D on, the callouts leave their hidden parts for a layer of
-    // their own and hang from the projected anchors.
-    let drawIn = null, dimsIn = null; // the draw-in and dimension stroke tweens, once the timeline has them
+    // What the 3D view plugs into (start3D, draw3D). G is tweened on this timeline beside the drawing (js/gl.js says
+    // what each value does): the draw-in, the camera, the frame, each flight at its parts' own time, the door swing
+    // and the dimensions. With 3D on, the callouts leave their hidden parts for a layer of their own and hang from
+    // the projected anchors, and the dimension labels follow the 3D dimension lines.
     const G = { draw: 0, left: ASSEMBLY_FLIGHTS.map(() => 1), solid: 0, cam: 0, dims: 0, hinge: 0 };
+    const flightG = ASSEMBLY_FLIGHTS.map(() => ({ left: 1 })); // tweened per flight: GSAP reads an array as a target list
     const flightOf = Object.fromEntries(ASSEMBLY_FLIGHTS.flatMap((f, i) => f.map(p => [p, i])));
     const layer = document.createElementNS('http://www.w3.org/2000/svg', 'g');
     layer.setAttribute('class', 'assembly__tags');
+    // each dimension label keeps its offset from the line's middle in the drawing's own projection
+    const M = ASSEMBLY_PROJ.matrix, oblique = ([x, y, z]) => [M[0] * x + M[4] * y - M[8] * z + M[12], M[1] * x + M[5] * y - M[9] * z + M[13]];
+    const dimLabels = $$('.dim text', svg).map(t => {
+      const d = ASSEMBLY_MODEL.dims.find(m => m.label === t.textContent.trim());
+      if (!d) return null;
+      const mid = [0, 1, 2].map(i => (d.p0[i] + d.p1[i]) / 2), [u, v] = oblique(mid), x = t.getAttribute('x'), y = t.getAttribute('y');
+      return { t, mid, x, y, dx: +x - u, dy: +y - v };
+    }).filter(Boolean);
     const view = asmView = {
       sec, svg, frame, onLeave: null, // onLeave: run once when the pin goes inactive (a swap that waits for it)
+      active: () => !!(tl && tl.scrollTrigger && tl.scrollTrigger.isActive),
       G() {
-        G.draw = drawIn ? drawIn.progress() : 0;
-        ASSEMBLY_FLIGHTS.forEach((f, i) => { G.left[i] = flightLeft(f); });
-        G.dims = dimsIn ? dimsIn.progress() : 0;
+        flightG.forEach((f, i) => { G.left[i] = f.left; });
         return G;
       },
       tagsOut() { $('.assembly__model', svg).append(layer); layer.append(...callouts); },
-      tagsIn() { callouts.forEach(c => { parts[c.dataset.for].append(c); toExploded(c); }); layer.remove(); },
+      tagsIn() {
+        callouts.forEach(c => { parts[c.dataset.for].append(c); toExploded(c); });
+        layer.remove();
+        dimLabels.forEach(d => { d.t.setAttribute('x', d.x); d.t.setAttribute('y', d.y); });
+      },
       hang(project, g) {
         callouts.forEach(c => {
           const p = c.dataset.for, a = ASSEMBLY_MODEL.anchors[p], e = ASSEMBLY_MODEL.explode[p], k = g.left[flightOf[p]];
           const [, , tx, ty] = c.dataset.x.split(' ').map(Number), [x, y] = project([a[0] + e[0] * k, a[1] + e[1] * k, a[2] + e[2] * k]);
           place(c, exploded(c, (x + tx).toFixed(2), (y + ty).toFixed(2)));
+        });
+        dimLabels.forEach(d => {
+          const [x, y] = project(d.mid);
+          d.t.setAttribute('x', (x + d.dx).toFixed(2));
+          d.t.setAttribute('y', (y + d.dy).toFixed(2));
         });
       },
     };
@@ -2138,13 +2156,19 @@ figcaption{display:flex;justify-content:space-between;gap:1rem;margin-top:.85rem
       scrollTrigger: {
         trigger: sec, start: 'top top', end: () => '+=' + Math.round(innerHeight * (desktop ? 3.2 : 2.6)),
         pin: true, toggleClass: { targets: sec, className: 'is-pinned' }, scrub: 1, anticipatePin: 1, refreshPriority: 3, invalidateOnRefresh: true,
-        onToggle: self => { if (!self.isActive && view.onLeave) view.onLeave(); }
+        onToggle: self => { if (!self.isActive && view.onLeave) view.onLeave(); },
+        onScrubComplete: self => { if (!self.isActive) draw3D(true); } // the scrub settled past the pin: one frame to match
       }
     });
+    // G's tweens (plain objects; lazy off, so no 3D frame reads a value a tick late)
+    const g = (target, vars, at) => tl.to(target, { lazy: false, ...vars }, at);
     tl.to(strokes, { strokeDashoffset: 0, autoRound: false, duration: 1.1, stagger: { amount: 0.5 } }, 0)
       .to($$('.callout :is(line, circle)', svg), { strokeDashoffset: 0, autoRound: false, duration: 0.6, ease: E.out, stagger: { amount: 0.4 } }, 0.6)
       .to($$('.callout text', svg), { opacity: 1, duration: 0.4, stagger: { amount: 0.4 } }, 0.9)
       .fromTo(cue, { '--cue': 0 }, { '--cue': 1, duration: 1.7 }, 0);
+    // PARTS: the 3D edges draw in through the parity camera; from 1.0 the camera lifts into a three-quarter view
+    g(G, { draw: 1, duration: 1 }, 0);
+    g(G, { cam: 1 / 3, duration: marks[0] - 1, ease: E.inOut }, 1);
 
     const swap = (from, to, at) => tl
       .to(steps[from], { autoAlpha: 0, yPercent: -30, duration: 0.3, ease: E.in }, at)
@@ -2152,11 +2176,20 @@ figcaption{display:flex;justify-content:space-between;gap:1rem;margin-top:.85rem
     swap(0, 1, 1.6);
     if (!ASSEMBLY_FLIGHTS.some(f => f.includes('hinges'))) throw new Error('assembly: no hinges flight');
     let t = 1.95;
+    // FRAME: each part solidifies as it lands, the hidden-line ghosts fade, and the camera orbits and dollies in
+    g(G, { solid: 1, duration: marks[1] - t }, t);
+    g(G, { cam: 2 / 3, duration: marks[1] - t, ease: E.inOut }, t);
     ASSEMBLY_FLIGHTS.forEach((f, i) => {
       if (f.includes('hinges')) { swap(1, 2, 5.75); t = Math.max(t, 6.1); }
       const els = f.map(p => parts[p]);
       tl.to(els, { x: 0, y: 0, duration: 0.42, ease: E.inOut }, t)
         .to(f.map(p => $(`.callout[data-for="${p}"]`, svg)), { opacity: 0, duration: 0.2 }, t);
+      g(flightG[i], { left: 0, duration: 0.42, ease: E.inOut }, t);
+      // DOORS: as they land they swing open on their hinge lines and close again, before the pulls arrive
+      if (f.includes('door-l')) {
+        g(G, { hinge: 1, duration: 0.2, ease: E.out }, t + 0.34);
+        g(G, { hinge: 0, duration: 0.24, ease: E.inOut }, t + 0.54);
+      }
       t += 0.48;
     });
     // the dimensions wait for the last flight (t has advanced 0.48 past its start; the flight itself lasts 0.42)
@@ -2164,16 +2197,19 @@ figcaption{display:flex;justify-content:space-between;gap:1rem;margin-top:.85rem
     tl.addLabel('flightsEnd', flightsEnd).addLabel('dims', dimsAt);
     tl.to($$('.dim path', svg), { strokeDashoffset: 0, autoRound: false, duration: 0.5, ease: E.out, stagger: 0.08 }, dimsAt)
       .to($$('.dim text', svg), { opacity: 1, duration: 0.3, stagger: 0.08 }, dimsAt + 0.2);
+    // DONE: the 3D dimensions draw as the SVG's do, and the camera settles on the photo's frontal pose by the wipe
+    g(G, { dims: 1, duration: 0.66, ease: E.out }, dimsAt);
+    g(G, { cam: 1, duration: marks[2] - dimsAt, ease: E.inOut }, dimsAt);
     swap(2, 3, 8.0);
+    // fade: where the drawing (the SVG, or the canvas copying its opacity) starts to fade under the photo
+    tl.addLabel('fade', 8.2);
     tl.to(shot, { clipPath: 'inset(0% 0% 0% 0%)', duration: 1.1, ease: E.inOut }, 8.3)
-      .to(svg, { opacity: 0.12, duration: 1, ease: E.inOut }, 8.2)
+      .to(svg, { opacity: 0.12, duration: 1, ease: E.inOut }, 'fade')
       .to(cap, { autoAlpha: 1, y: 0, duration: 0.4, ease: E.out }, 9.1)
       .to({}, { duration: 0.6 });
-    drawIn = tl.getTweensOf(strokes[0])[0];
-    dimsIn = tl.getTweensOf($('.dim path', svg))[0];
 
     return () => {
-      if (asmView === view) asmView = null;
+      if (asmView === view) { down3D(); asmView = null; } // the 3D goes with this pin: canvas, class and callouts back
       ScrollTrigger.removeEventListener('refreshInit', unfit);
       ScrollTrigger.removeEventListener('refresh', fit);
       frame.style.width = '';
@@ -2187,10 +2223,13 @@ figcaption{display:flex;justify-content:space-between;gap:1rem;margin-top:.85rem
   /* ========================================================= ASSEMBLY 3D */
   // The optional 3D sideboard (spec B5, js/gl.js). After the intro a capable desktop imports three.js from the CDN; the
   // canvas goes in under the SVG's callouts and dimensions while the pin is inactive, and the assembly timeline draws
-  // it on demand (draw3D). A failure after the gate disposes it, keeps the SVG and warns once.
+  // it on demand (draw3D), in the pin only. A failure after the gate, or frames the watchdog finds too slow, dispose it,
+  // keep the SVG and warn once. A matchMedia teardown takes it down quietly; the rebuilt assembly asks the gate again.
   const ez3d = window.__ez3d = { state: 'off', reason: '', renders: 0, gl: null }; // gl: the 3D view while it is on
   let asmView = null;          // set by assembly() while its pin is built: what the 3D view plugs into
   let gl3d = null, ro3d = null; // the loaded 3D view (swapped in or waiting), and the observer that redraws it on resize
+  let forced3d = false;        // ?3d=force or EZ_FORCE_3D: the watchdog stays off
+  let watch = null;            // the watchdog's frame times, while it runs
 
   // The gate: a fine-pointer screen of at least 1024x500 with motion allowed, no data saver or 2g, 4 GB and 4 cores,
   // and a hardware WebGL2 context (no iframe check: V10). ?3d=off wins; ?3d=force and EZ_FORCE_3D skip the capability
@@ -2209,27 +2248,44 @@ figcaption{display:flex;justify-content:space-between;gap:1rem;margin-top:.85rem
     }
     const gl = document.createElement('canvas').getContext('webgl2', force ? {} : { failIfMajorPerformanceCaveat: true });
     if (!gl) return { ok: false, reason: 'no WebGL2' };
-    if (force) return { ok: true, reason: 'forced' };
     // Chrome masks RENDERER; Firefox does not, and warns about the debug extension, so ask for it only when masked
-    let gpu = String(gl.getParameter(gl.RENDERER));
-    const info = /^webkit webgl$/i.test(gpu) && gl.getExtension('WEBGL_debug_renderer_info');
-    if (info) gpu = String(gl.getParameter(info.UNMASKED_RENDERER_WEBGL));
+    let gpu = '';
+    if (!force) {
+      gpu = String(gl.getParameter(gl.RENDERER));
+      const info = /^webkit webgl$/i.test(gpu) && gl.getExtension('WEBGL_debug_renderer_info');
+      if (info) gpu = String(gl.getParameter(info.UNMASKED_RENDERER_WEBGL));
+    }
+    gl.getExtension('WEBGL_lose_context')?.loseContext(); // the probe's context goes back at once
+    if (force) return { ok: true, reason: 'forced' };
     if (/swiftshader|llvmpipe|software|basic render/i.test(gpu)) return { ok: false, reason: 'software renderer' };
     return { ok: true, reason: gpu };
   }
 
+  // after the intro, and again after each rebuild of the assembly by matchMedia
+  function load3D() {
+    introDone.then(start3D).catch(err => fail3D(err && err.message || String(err)));
+  }
+
   async function start3D() {
+    if (ez3d.state !== 'off') return; // loading, on, or failed for good
     const want = want3D();
-    ez3d.reason = want.reason;
+    ez3d.reason = want.ok && !asmView ? 'no pin' : want.reason;
     if (!want.ok || !asmView) return; // a rejection is silent
     ez3d.state = 'loading';
+    forced3d = want.reason === 'forced';
     if (!window.ezAssemblyGL) throw new Error('js/gl.js did not load');
-    gl3d = await window.ezAssemblyGL({ frame: asmView.frame, model: ASSEMBLY_MODEL, proj: ASSEMBLY_PROJ });
-    gl3d.canvas.addEventListener('webglcontextlost', lost3D);
-    if (!asmView) { off3D(); Object.assign(ez3d, { state: 'off', reason: 'no pin' }); return; } // torn down meanwhile
+    const view = asmView;
+    const gl = await window.ezAssemblyGL({ frame: view.frame, model: ASSEMBLY_MODEL, proj: ASSEMBLY_PROJ });
+    if (asmView !== view) { // the assembly was torn down meanwhile: drop this one and ask again for the one there is now
+      gl.dispose();
+      ez3d.state = 'off';
+      return start3D();
+    }
+    gl3d = gl;
+    gl.canvas.addEventListener('webglcontextlost', lost3D);
     // swap only while the pin is inactive, so the drawing never changes under the visitor's eyes
-    const pin = anchorPin(asmView.sec);
-    if (pin && pin.isActive) asmView.onLeave = swapIn3D;
+    const pin = anchorPin(view.sec);
+    if (pin && pin.isActive) view.onLeave = swapIn3D;
     else swapIn3D();
   }
 
@@ -2237,22 +2293,37 @@ figcaption{display:flex;justify-content:space-between;gap:1rem;margin-top:.85rem
     if (!gl3d || !asmView) return;
     asmView.onLeave = null;
     Object.assign(ez3d, { state: 'on', gl: gl3d });
+    watch = forced3d ? null : [];
     asmView.frame.prepend(gl3d.canvas);
     asmView.tagsOut();
     asmView.sec.classList.add('assembly--gl');
-    ro3d = new ResizeObserver(draw3D); // its first call draws the current state; later ones follow the frame's size
+    ro3d = new ResizeObserver(() => draw3D(true)); // its first call draws the current state; later ones follow the frame's size
     ro3d.observe(asmView.frame);
   }
 
-  // one 3D frame of the timeline's current state: the callouts hang from the projected anchors, and the canvas fades
-  // with the drawing under the photo
-  function draw3D() {
-    if (!ez3d.gl || !asmView) return;
+  // one 3D frame of the timeline's current state, only while the pin is active unless forced (the swap, a resize, the
+  // scrub settling past the pin): the callouts hang from the projected anchors, and the canvas fades with the drawing
+  // under the photo
+  function draw3D(force) {
+    if (!ez3d.gl || !asmView || !(force || asmView.active())) return;
     const G = asmView.G();
-    ez3d.gl.render(G);
+    const timed = ez3d.gl.render(G, !!watch);
     ez3d.renders++;
     asmView.hang(ez3d.gl.project, G);
     ez3d.gl.canvas.style.opacity = gsap.getProperty(asmView.svg, 'opacity');
+    if (timed) timed.then(watchdog);
+  }
+
+  // The watchdog (off when forced) times the first 30 frames on the GPU: a median over 16 ms drops the pixel ratio to
+  // 1, and over 22 ms the 3D goes and the SVG stays
+  function watchdog(ms) {
+    if (!watch) return;
+    watch.push(ms);
+    if (watch.length < 30) return;
+    const s = watch.sort((a, b) => a - b), median = (s[14] + s[15]) / 2;
+    watch = null;
+    if (median > 22) fail3D(`frames take ${median.toFixed(1)} ms (median of the first 30)`);
+    else if (median > 16) { ez3d.gl.setPixelRatio(1); draw3D(true); }
   }
 
   function lost3D() { fail3D('the WebGL context was lost'); }
@@ -2264,9 +2335,18 @@ figcaption{display:flex;justify-content:space-between;gap:1rem;margin-top:.85rem
     console.warn('3D off: ' + why);
   }
 
-  // undo the swap, if it was made, and dispose the 3D view
+  // matchMedia is rebuilding or removing the assembly: the 3D goes with it, quietly (a load still in flight finds its
+  // assembly gone and starts again for the next one)
+  function down3D() {
+    if (!gl3d) return;
+    off3D();
+    Object.assign(ez3d, { state: 'off', reason: 'teardown' });
+  }
+
+  // undo the swap, if it was made, and dispose the 3D view (which removes its canvas)
   function off3D() {
     const gl = gl3d;
+    watch = null;
     if (!gl) return;
     gl3d = null;
     gl.canvas.removeEventListener('webglcontextlost', lost3D);
@@ -2746,7 +2826,7 @@ figcaption{display:flex;justify-content:space-between;gap:1rem;margin-top:.85rem
           if (cancelled) return;
           ctx.add(() => step()); // after an await, only ctx.add records what the step creates
         }
-        if (!initial) { ScrollTrigger.sort(); ScrollTrigger.refresh(); }
+        if (!initial) { ScrollTrigger.sort(); ScrollTrigger.refresh(); load3D(); }
       })();
       if (initial) firstSequence = sequence;
       else sequence.catch(err => console.error(err));
@@ -2839,7 +2919,7 @@ figcaption{display:flex;justify-content:space-between;gap:1rem;margin-top:.85rem
       finish();
       return;
     }
-    introDone.then(start3D).catch(err => fail3D(err && err.message || String(err))); // the 3D sideboard waits for the intro
+    load3D(); // the 3D sideboard waits for the intro
     if (late) { finish(); return; }
     firstRun.kill();
     gsap.to(counter, { v: 100, duration: reduce ? 0.2 : 0.6, ease: E.inOut, onUpdate: renderCount, onComplete: exitLoader });
