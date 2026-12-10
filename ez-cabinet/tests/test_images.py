@@ -38,6 +38,12 @@ class ImageToolTests(unittest.TestCase):
                      "tt-570487230627758091", "un-1586864387967-d02ef85d93e8"):
             self.assertTrue(images.BLUEPRINT_PARAMS[name].get("trace"), name)
 
+    def test_every_traced_blueprint_uses_the_one_stroke(self):
+        traced = {n: o for n, o in images.BLUEPRINT_PARAMS.items() if o.get("trace")}
+        self.assertEqual(len(traced), 7)
+        for name, o in traced.items():
+            self.assertEqual(o.get("stroke"), 1.25, name)
+
     def test_blueprint_sizes(self):
         files = sorted((Path(__file__).resolve().parent.parent / "src" / "img").glob("*.bp.webp"))
         self.assertTrue(files)

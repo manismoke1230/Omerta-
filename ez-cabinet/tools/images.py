@@ -385,14 +385,14 @@ def _hammer_trace():
 
 
 BLUEPRINT_PARAMS: dict[str, dict] = {
-    # the four formerly edge-detected drawings are redrawn clean: 1.25 px stroke at output scale
-    "un-1622372738946-62e02505feb3": dict(width=1000, trace=_kitchen_trace(), stroke=1.25),
-    "tt-570487231547645957": dict(width=700, trace=_hutches_trace(), stroke=1.25),
-    "tt-570487230627758091": dict(width=700, trace=_sideboard_trace(), stroke=1.25),
-    "un-1586864387967-d02ef85d93e8": dict(width=700, trace=_hammer_trace(), stroke=1.25),
-    "tt-594572736190496772": dict(width=420, trace=_dresser_trace(), min_len=1, max_density=1.0),
-    "tt-594572738206908417": dict(width=420, trace=_backyard_trace(), min_len=1, max_density=1.0),
-    "tt-575564470452658184": dict(width=560, trace=_deck_trace(), min_len=1, max_density=1.0),
+    # every traced drawing: one 1.25 px stroke. Width = the image's displayed width in its frame at 1440x900, so the apparent weight matches
+    "un-1622372738946-62e02505feb3": dict(width=1440, trace=_kitchen_trace(), stroke=1.25),
+    "tt-570487231547645957": dict(width=790, trace=_hutches_trace(), stroke=1.25),
+    "tt-570487230627758091": dict(width=600, trace=_sideboard_trace(), stroke=1.25),
+    "un-1586864387967-d02ef85d93e8": dict(width=733, trace=_hammer_trace(), stroke=1.25),
+    "tt-594572736190496772": dict(width=389, trace=_dresser_trace(), stroke=1.25),
+    "tt-594572738206908417": dict(width=389, trace=_backyard_trace(), stroke=1.25),
+    "tt-575564470452658184": dict(width=600, trace=_deck_trace(), stroke=1.25),
 }
 
 def _kmeans(x: np.ndarray, k: int, seed: int, iters: int = 12) -> np.ndarray:
@@ -445,37 +445,30 @@ def make_blueprint(photo: Path, out: Path, max_width: int = 900, **opts) -> int:
         rgb = np.asarray(im, dtype=np.float32)
         g = np.asarray(im.convert("L"), dtype=np.float32)
     if o["trace"] is not None:
-        # hand-traced architectural line drawing: ("line"|"poly"|"ellipse", [(x, y), ...]) in 0-1 fractions
+        # hand-traced architectural line drawing: ("line"|"poly"|"ellipse"|"arc", [(x, y), ...]) in 0-1 fractions,
+        # drawn antialiased at 4x so the line is `stroke` px wide at output scale
         h, wd = g.shape
-        canvas = Image.new("L", (wd, h), 0)
-        d = ImageDraw.Draw(canvas)
+        S, sw = 4, round((o["stroke"] or 1.25) * 4)
+        big = Image.new("L", (wd * S, h * S), 0)
+        d = ImageDraw.Draw(big)
         for kind, pts in o["trace"]:
-            xy = [(x * (wd - 1), y * (h - 1)) for x, y in pts]
+            xy = [(x * (wd - 1) * S, y * (h - 1) * S) for x, y in pts]
             if kind == "line":
-                d.line(xy, fill=255, width=1)
+                d.line(xy, fill=255, width=sw, joint="curve")
             elif kind == "poly":
-                d.line(xy + [xy[0]], fill=255, width=1)
+                d.line(xy + [xy[0]], fill=255, width=sw, joint="curve")
             elif kind == "ellipse":
-                d.ellipse([xy[0], xy[1]], outline=255, width=1)
+                d.ellipse([xy[0], xy[1]], outline=255, width=sw)
             elif kind == "arc":  # bbox + start/end degrees packed as the 3rd/4th point's x
-                d.arc([xy[0], xy[1]], start=pts[2][0], end=pts[3][0], fill=255, width=1)
-        edges = np.asarray(canvas) > 0
-        if o["stroke"]:  # antialiased: draw 4x, shrink, so the line is `stroke` px wide at output scale
-            S = 4
-            big = Image.new("L", (wd * S, h * S), 0)
-            d = ImageDraw.Draw(big)
-            for kind, pts in o["trace"]:
-                xy = [(x * (wd - 1) * S, y * (h - 1) * S) for x, y in pts]
-                if kind == "ellipse":
-                    d.ellipse([xy[0], xy[1]], outline=255, width=round(o["stroke"] * S))
-                else:
-                    d.line(xy + ([xy[0]] if kind == "poly" else []), fill=255, width=round(o["stroke"] * S), joint="curve")
-            a = np.asarray(big.resize((wd, h), Image.BOX), dtype=np.float32) / 255.0
-            rgba = np.zeros((h, wd, 4), dtype=np.uint8)
-            rgba[..., :3] = BRASS
-            rgba[..., 3] = np.round(a * 255 * BLUEPRINT_ALPHA).astype(np.uint8)
-            Image.fromarray(rgba, "RGBA").save(out, "WEBP", lossless=True, method=6)
-            return out.stat().st_size
+                d.arc([xy[0], xy[1]], start=pts[2][0], end=pts[3][0], fill=255, width=sw)
+            else:
+                raise ValueError(f"unknown trace kind: {kind}")
+        a = np.asarray(big.resize((wd, h), Image.BOX), dtype=np.float32) / 255.0
+        rgba = np.zeros((h, wd, 4), dtype=np.uint8)
+        rgba[..., :3] = BRASS
+        rgba[..., 3] = np.round(a * 255 * BLUEPRINT_ALPHA).astype(np.uint8)
+        Image.fromarray(rgba, "RGBA").save(out, "WEBP", lossless=True, method=6)
+        return out.stat().st_size
     elif o["mask_fn"] is not None:
         # subject mass picked by a colour rule (e.g. red chairs, grey sofa, white dresser): outline the mass
         sat = (rgb.max(2) - rgb.min(2)) / np.maximum(rgb.max(2), 1.0)
