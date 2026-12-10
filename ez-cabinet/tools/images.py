@@ -4,6 +4,7 @@
 Run: python3 ez-cabinet/tools/images.py
 Uses curl so the environment's proxy settings apply.
 """
+import math
 import subprocess
 import tempfile
 from pathlib import Path
@@ -187,7 +188,7 @@ def _canny_prune(mask: np.ndarray, min_len: int, min_extent: int = 0) -> np.ndar
 # Defaults suit clean interiors; textured photos override per name (see BLUEPRINT_PARAMS).
 BP_DEFAULTS = dict(width=700, passes=2, sigma_r=32.0, lo_pct=60.0, hi_pct=92.0, min_len=45, min_extent=0,
                    max_density=0.17, gamma=0.6, erase=(), silhouette=None, sil_blur=0, sil_dark=255, sil_light=0,
-                   trace=None, mask_fn=None, mask_area=0, regions=0, reg_passes=2, reg_mode=7, reg_median=5, reg_seed=3, canny_too=False)
+                   trace=None, stroke=None, mask_fn=None, mask_area=0, regions=0, reg_passes=2, reg_mode=7, reg_median=5, reg_seed=3, canny_too=False)
 # Busy photos (foliage, gravel, slats, floor planks) defeat edge detection, so these three carry a hand-traced
 # line drawing of the subject (fractions of the frame, read off the photo) instead of detected edges.
 def _lerp(a, b, t):
@@ -270,13 +271,125 @@ def _deck_trace():
          ("line", [(0.0, 0.9), (0.16, 0.92)]), ("line", [(0.84, 0.9), (1.0, 0.93)]), ("line", [(0.0, 0.97), (1.0, 0.99)])]
     return t
 
+def _px(w, h, shapes):
+    """Re-express a trace read off the photo in pixels (w x h) as 0-1 fractions."""
+    return [(k, [(x / w, y / h) for x, y in pts]) for k, pts in shapes]
+
+
+def _arch(cx, base, rx, ry, n=16):
+    """Half-ellipse of points from the left springing to the right, apex at (cx, base - ry)."""
+    return [(cx - rx * math.cos(math.pi * i / n), base - ry * math.sin(math.pi * i / n)) for i in range(n + 1)]
+
+
+def _dim(a, b, tick=14):
+    """Dimension line a-b with a tick across each end: ticks only, no figures."""
+    dx, dy = b[0] - a[0], b[1] - a[1]
+    n = math.hypot(dx, dy) or 1.0
+    ox, oy = -dy / n * tick / 2, dx / n * tick / 2
+    return [("line", [a, b]), ("line", [(a[0] - ox, a[1] - oy), (a[0] + ox, a[1] + oy)]),
+            ("line", [(b[0] - ox, b[1] - oy), (b[0] + ox, b[1] + oy)])]
+
+
+def _kitchen_trace():
+    """Hero: walnut tall run, glazed cabinet, fluted upper, island with its slab and the stool (1600 x 1747 px)."""
+    t = [("poly", [(278, 0), (335, 0), (335, 295), (278, 295)]),                       # wall-side filler
+         ("poly", [(335, 0), (752, 0), (752, 295), (335, 295)]),                       # tall doors, upper
+         ("poly", [(752, 0), (1027, 0), (1027, 295), (752, 295)]),
+         ("poly", [(278, 295), (340, 295), (340, 1290), (285, 1290)]),
+         ("poly", [(340, 295), (748, 295), (748, 1318), (340, 1318)]),                 # glazed cabinet
+         ("poly", [(352, 312), (735, 312), (735, 1300), (352, 1300)]),
+         ("line", [(545, 312), (545, 1300)]),
+         ("poly", [(752, 295), (1027, 295), (1027, 900), (752, 900)]),                 # tall doors, lower
+         ("poly", [(752, 1060), (822, 1060), (822, 1290), (752, 1290)]),
+         ("poly", [(1030, 0), (1600, 0), (1600, 612), (1030, 612)]),      # fluted upper run
+         ("poly", [(1072, 612), (1600, 612), (1600, 900), (1072, 900)]),               # backsplash
+         ("line", [(1280, 882), (1510, 890)]),                                         # sink
+         ("poly", [(752, 905), (1600, 905), (1600, 925), (752, 925)]),                 # counter edge
+         ("poly", [(1295, 925), (1565, 925), (1565, 968), (1295, 968)]),               # drawer fronts
+         ("poly", [(636, 948), (1600, 948), (1600, 1048), (665, 1048), (648, 1030)]),  # island slab
+         ("poly", [(875, 1048), (1600, 1048), (1600, 1550), (905, 1550), (875, 1520)]),  # island base
+         ("poly", [(822, 1048), (875, 1048), (875, 1520), (822, 1290)]),
+         ("ellipse", [(826, 888), (1020, 968)]),                                        # bowl
+         ("poly", [(1262, 296), (1600, 296), (1600, 326), (1262, 326)]),               # pendant bar
+         ("line", [(1295, 0), (1295, 296)]),
+         ("poly", [(1205, 1105), (1232, 1066), (1300, 1050), (1400, 1045), (1448, 1066), (1445, 1135), (1405, 1148), (1205, 1142)]),
+         ("ellipse", [(1095, 1150), (1430, 1205)]),
+         ("line", [(1085, 1195), (1078, 1390)]), ("line", [(1260, 1200), (1258, 1370)]),
+         ("line", [(1440, 1140), (1432, 1500)]), ("line", [(1085, 1480), (1432, 1500)]),
+         ("line", [(0, 1322), (822, 1322)])]                                         # floor line
+    t += _dim((278, 1372), (748, 1372)) + _dim((220, 0), (220, 1318))
+    return _px(1600, 1747, t)
+
+
+def _hutches_trace():
+    """Two arched glazed hutches (1200 x 900 px)."""
+    t = []
+    for cx, rx, ry, base in ((407, 212, 205, 212), (790, 178, 205, 208)):
+        t.append(("poly", _arch(cx, base, rx, ry)))
+        t.append(("poly", _arch(cx, base - 4, rx - 38, ry - 38)))
+    t += [("poly", [(200, 212), (622, 208), (612, 575), (222, 578)]),
+          ("poly", [(250, 250), (412, 250), (412, 548), (262, 552)]), ("poly", [(450, 250), (590, 250), (590, 535), (450, 538)]),
+          ("line", [(430, 232), (430, 560)]),
+          ("line", [(418, 380), (418, 432)]), ("line", [(446, 380), (446, 432)]),
+          ("poly", [(262, 578), (618, 565), (618, 770), (285, 805)]), ("line", [(447, 575), (447, 785)]),
+          ("line", [(436, 660), (436, 705)]), ("line", [(465, 660), (465, 705)]),
+          ("line", [(290, 805), (298, 852)]), ("line", [(604, 775), (610, 805)]),
+          ("poly", [(630, 215), (975, 212), (940, 535), (642, 540)]),
+          ("poly", [(665, 245), (790, 245), (790, 515), (668, 515)]), ("poly", [(822, 245), (940, 245), (925, 500), (822, 502)]),
+          ("line", [(808, 220), (806, 530)]),
+          ("line", [(793, 360), (793, 408)]), ("line", [(818, 360), (818, 408)]),
+          ("poly", [(632, 548), (940, 532), (925, 722), (632, 752)]), ("line", [(790, 545), (790, 738)]),
+          ("line", [(778, 622), (778, 665)]), ("line", [(803, 622), (803, 665)]),
+          ("line", [(640, 752), (640, 798)]), ("line", [(905, 722), (910, 758)]),
+          ("line", [(0, 772), (262, 708)]), ("line", [(1062, 615), (1200, 690)])]  # baseboards
+    t += _dim((200, 868), (980, 868)) + _dim((150, 0), (150, 855))
+    return _px(1200, 900, t)
+
+
+def _sideboard_trace():
+    """Three arched-door sideboards in a row (1200 x 900 px)."""
+    t = [("poly", [(140, 357), (527, 345), (583, 388), (125, 412)]),                  # tops
+         ("poly", [(530, 348), (870, 330), (912, 397), (583, 390)]),
+         ("poly", [(820, 330), (1072, 324), (1163, 348), (890, 365)]),
+         ("poly", [(125, 412), (583, 390), (583, 728), (172, 752)]),                  # fronts
+         ("poly", [(588, 390), (912, 397), (880, 630), (860, 668), (590, 665)]),
+         ("poly", [(890, 365), (1163, 348), (1145, 550), (1100, 580), (900, 598)]),
+         ("line", [(377, 402), (385, 705)]), ("line", [(755, 378), (755, 645)]), ("line", [(1040, 360), (1000, 585)]),
+         ("poly", [(185, 730), (185, 520)] + _arch(278, 520, 93, 95)[1:-1] + [(372, 520), (372, 705)]),
+         ("poly", [(392, 705), (392, 520)] + _arch(473, 520, 81, 95)[1:-1] + [(555, 520), (555, 700)]),
+         ("poly", [(602, 660), (602, 475)] + _arch(672, 475, 70, 75)[1:-1] + [(742, 475), (742, 645)]),
+         ("poly", [(768, 640), (768, 455)] + _arch(823, 455, 55, 65)[1:-1] + [(878, 455), (870, 625)]),
+         ("poly", [(905, 595), (905, 440)] + _arch(950, 440, 47, 55)[1:-1] + [(997, 440), (990, 580)]),
+         ("poly", [(1015, 570), (1020, 440)] + _arch(1070, 440, 55, 65)[1:-1] + [(1125, 440), (1115, 540)]),
+         ("line", [(365, 540), (365, 588)]), ("line", [(392, 540), (392, 588)]),    # pulls
+         ("line", [(738, 500), (738, 538)]), ("line", [(757, 500), (757, 538)]),
+         ("line", [(1018, 465), (1018, 498)]), ("line", [(1033, 465), (1033, 498)]),
+         ("line", [(178, 752), (182, 810)]), ("line", [(204, 748), (196, 806)]),   # feet
+         ("line", [(545, 730), (560, 728)]), ("line", [(855, 668), (870, 640)]),
+         ("line", [(1040, 590), (1085, 618)]),
+         ("line", [(0, 648), (162, 670)]), ("line", [(0, 725), (162, 702)])]       # baseboard
+    t += _dim((125, 860), (1165, 860)) + _dim((72, 345), (72, 745))
+    return _px(1200, 900, t)
+
+
+def _hammer_trace():
+    """Claw hammer: head, steel neck, collar and grip (1000 x 666 px), with a length dimension."""
+    t = [("poly", [(518, 142), (560, 133), (600, 140), (640, 160), (675, 185), (684, 208), (690, 238), (722, 262),
+                   (716, 288), (690, 298), (672, 284), (664, 262), (650, 240), (614, 222), (598, 214), (560, 160)]),
+         ("poly", [(605, 215), (612, 243), (490, 322), (476, 297)]),
+         ("poly", [(458, 300), (478, 296), (494, 322), (472, 338)]),
+         ("poly", [(458, 300), (472, 338), (235, 533), (212, 535), (186, 512), (182, 488), (196, 476)]),
+         ("line", [(210, 478), (238, 522)])]
+    t += _dim((215, 590), (752, 358), 16)
+    return _px(1000, 666, t)
+
 
 BLUEPRINT_PARAMS: dict[str, dict] = {
-    "un-1622372738946-62e02505feb3": dict(width=1000),
-    # hammer: trace the grey/black/silver tool against the saturated wood, ignore grain
-    "un-1586864387967-d02ef85d93e8": dict(silhouette=0.4, sil_dark=60, sil_light=150, sigma_r=25, sil_blur=3,
-                                          min_len=60, min_extent=40,
-                                          erase=[(0, 0, 1, 0.14), (0, 0.86, 1, 1), (0, 0, 0.14, 1), (0.78, 0, 1, 1)]),
+    # the four formerly edge-detected drawings are redrawn clean: 1.25 px stroke at output scale
+    "un-1622372738946-62e02505feb3": dict(width=1000, trace=_kitchen_trace(), stroke=1.25),
+    "tt-570487231547645957": dict(width=700, trace=_hutches_trace(), stroke=1.25),
+    "tt-570487230627758091": dict(width=700, trace=_sideboard_trace(), stroke=1.25),
+    "un-1586864387967-d02ef85d93e8": dict(width=700, trace=_hammer_trace(), stroke=1.25),
     "tt-594572736190496772": dict(width=420, trace=_dresser_trace(), min_len=1, max_density=1.0),
     "tt-594572738206908417": dict(width=420, trace=_backyard_trace(), min_len=1, max_density=1.0),
     "tt-575564470452658184": dict(width=560, trace=_deck_trace(), min_len=1, max_density=1.0),
@@ -347,6 +460,22 @@ def make_blueprint(photo: Path, out: Path, max_width: int = 900, **opts) -> int:
             elif kind == "arc":  # bbox + start/end degrees packed as the 3rd/4th point's x
                 d.arc([xy[0], xy[1]], start=pts[2][0], end=pts[3][0], fill=255, width=1)
         edges = np.asarray(canvas) > 0
+        if o["stroke"]:  # antialiased: draw 4x, shrink, so the line is `stroke` px wide at output scale
+            S = 4
+            big = Image.new("L", (wd * S, h * S), 0)
+            d = ImageDraw.Draw(big)
+            for kind, pts in o["trace"]:
+                xy = [(x * (wd - 1) * S, y * (h - 1) * S) for x, y in pts]
+                if kind == "ellipse":
+                    d.ellipse([xy[0], xy[1]], outline=255, width=round(o["stroke"] * S))
+                else:
+                    d.line(xy + ([xy[0]] if kind == "poly" else []), fill=255, width=round(o["stroke"] * S), joint="curve")
+            a = np.asarray(big.resize((wd, h), Image.BOX), dtype=np.float32) / 255.0
+            rgba = np.zeros((h, wd, 4), dtype=np.uint8)
+            rgba[..., :3] = BRASS
+            rgba[..., 3] = np.round(a * 255 * BLUEPRINT_ALPHA).astype(np.uint8)
+            Image.fromarray(rgba, "RGBA").save(out, "WEBP", lossless=True, method=6)
+            return out.stat().st_size
     elif o["mask_fn"] is not None:
         # subject mass picked by a colour rule (e.g. red chairs, grey sofa, white dresser): outline the mass
         sat = (rgb.max(2) - rgb.min(2)) / np.maximum(rgb.max(2), 1.0)

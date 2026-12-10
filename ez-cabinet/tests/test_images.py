@@ -33,6 +33,17 @@ class ImageToolTests(unittest.TestCase):
         self.assertEqual(capped, TALL)
         self.assertEqual({mh for _, _, mh in images.PHOTOS.values() if mh}, {1500})
 
+    def test_four_blueprints_are_traced(self):
+        for name in ("un-1622372738946-62e02505feb3", "tt-570487231547645957",
+                     "tt-570487230627758091", "un-1586864387967-d02ef85d93e8"):
+            self.assertTrue(images.BLUEPRINT_PARAMS[name].get("trace"), name)
+
+    def test_blueprint_sizes(self):
+        files = sorted((Path(__file__).resolve().parent.parent / "src" / "img").glob("*.bp.webp"))
+        self.assertTrue(files)
+        for f in files:
+            self.assertLessEqual(f.stat().st_size, 46080, f.name)
+
 
 if __name__ == "__main__":
     unittest.main()
