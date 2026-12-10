@@ -182,8 +182,14 @@ async function boxCountRun(ctx, { price = true, cdn = true } = {}) {
     const sec = document.querySelector('#boxcount');
     const small = Array.from(sec.querySelectorAll('.bc-step button')).filter(b => b.getClientRects().length).map(b => b.getBoundingClientRect()).filter(r => r.width < 43.5 || r.height < 43.5).length;
     const se = document.scrollingElement;
-    return { small, steppers: Array.from(sec.querySelectorAll('.bc-step button')).filter(b => b.getClientRects().length).length, over: Math.max(0, Math.round(Math.max(...Array.from(sec.querySelectorAll('*')).map(e => e.getBoundingClientRect().right)) - innerWidth), innerWidth < 900 ? se.scrollWidth - innerWidth : 0), // desktop: the page's pinned Work track widens scrollWidth on its own, so judge this section imgs: sec.querySelectorAll('img').length,
-      label: (sec.querySelector('.boxcount__label') || {}).textContent || '', email: sec.querySelectorAll('a[href^="mailto:" i]').length };
+    const visible = Array.from(sec.querySelectorAll('.bc-step button')).filter(b => b.getClientRects().length);
+    // desktop: the page's pinned Work track widens scrollWidth on its own, so judge this section's own boxes there
+    const own = Math.round(Math.max(...Array.from(sec.querySelectorAll('*')).map(e => e.getBoundingClientRect().right)) - innerWidth);
+    const over = Math.max(0, own, innerWidth < 900 ? se.scrollWidth - innerWidth : 0);
+    const imgs = sec.querySelectorAll('img').length;
+    const label = (sec.querySelector('.boxcount__label') || {}).textContent || '';
+    const email = sec.querySelectorAll('a[href^="mailto:" i]').length;
+    return { small, steppers: visible.length, over, imgs, label, email };
   });
   if (!g.steppers) out.push('no visible stepper buttons');
   if (g.small) out.push(`${g.small} stepper buttons are under 44 px`);
