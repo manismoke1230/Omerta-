@@ -61,21 +61,25 @@ CROPS: dict[str, tuple[float, float, float, float]] = {
     "un-1504148455328-c376907d081c.webp": (0.0, 0.0, 1.0, 0.82),
 }
 
-WB_GAIN = (0.98, 1.0, 1.04)       # neutral-warm: takes the yellow lamp cast down a little, keeps the warmth
-SATURATION = 0.88                 # -12%
-LIFT = 0.06                       # blacks go this far toward walnut
+WB_STRENGTH = 0.85                # how far each photo's own channel means are pulled toward grey (grey-world, partial)
+WARM_GAIN = (1.02, 1.0, 0.96)     # then one fixed offset, so the result is neutral-warm rather than cold
+SATURATION = 0.92                 # the step is milder than -12% because the black-point lift costs about 3 more points; the grade as a whole is -12%
+BLACK_POINT = 0.06                # output black sits at 6% of full scale, hued toward walnut; white stays white
 WALNUT = (0x1C, 0x16, 0x11)
 
 
 def grade(im: Image.Image) -> Image.Image:
-    """The one photo treatment: neutral-warm white balance, saturation -12%, blacks lifted toward walnut."""
+    """The one photo treatment: white balance (partial grey-world, then a warm offset), saturation -12%, black point lifted to walnut."""
     a = np.asarray(im.convert("RGB"), dtype=np.float32)
-    a = np.clip(a * np.array(WB_GAIN, dtype=np.float32), 0, 255)
+    means = np.maximum(a.reshape(-1, 3).mean(0), 1.0)
+    gain = (means.mean() / means) ** WB_STRENGTH * np.array(WARM_GAIN, dtype=np.float32)
+    lum = (a @ np.array([0.299, 0.587, 0.114], dtype=np.float32) / 255.0)[..., None]
+    a = np.clip(a * (1 + (gain - 1) * (1 - lum ** 6)), 0, 255)   # fades out toward white, so white stays white
     luma = a @ np.array([0.299, 0.587, 0.114], dtype=np.float32)
     a = np.clip(luma[..., None] + (a - luma[..., None]) * SATURATION, 0, 255)
-    shadow = LIFT * (1 - a / 255.0) ** 2   # full 6% at pure black, fading to nothing by the highlights
-    a = a + (np.array(WALNUT, dtype=np.float32) - a) * shadow
-    return Image.fromarray(np.round(a).astype(np.uint8), "RGB")
+    black = np.array(WALNUT, dtype=np.float32) * (BLACK_POINT * 255.0 / max(WALNUT))
+    a = black + a * (1 - black / 255.0)   # linear per channel: 0 -> black point, 255 stays 255
+    return Image.fromarray(np.round(np.clip(a, 0, 255)).astype(np.uint8), "RGB")
 
 
 def encode(src: Path, out: Path, max_width: int, quality: int = 62, max_height: int | None = None,
