@@ -54,14 +54,45 @@ for _id in UN_IDS:
     PHOTOS[f"un-{_id}.webp"] = (_UN.format(id=_id, w=2 * _un_width(_id)), _un_width(_id), None)
 
 
-def encode(src: Path, out: Path, max_width: int, quality: int = 62, max_height: int | None = None) -> int:
-    """Resize to fit max_width (and max_height if given) and save as WebP; returns bytes written."""
+# Boxes (x0, y0, x1, y1 as 0-1 fractions of the original) that cut a brand mark out of the frame, applied before the resize.
+# The "KRA" shirt logo sits at y 0.10-0.165 of the sketching photo; the Milwaukee M18 badge on the battery at y 0.835-0.86 of the drill.
+CROPS: dict[str, tuple[float, float, float, float]] = {
+    "un-1503387762-592deb58ef4e.webp": (0.0, 0.185, 1.0, 1.0),
+    "un-1504148455328-c376907d081c.webp": (0.0, 0.0, 1.0, 0.82),
+}
+
+WB_GAIN = (0.98, 1.0, 1.04)       # neutral-warm: takes the yellow lamp cast down a little, keeps the warmth
+SATURATION = 0.88                 # -12%
+LIFT = 0.06                       # blacks go this far toward walnut
+WALNUT = (0x1C, 0x16, 0x11)
+
+
+def grade(im: Image.Image) -> Image.Image:
+    """The one photo treatment: neutral-warm white balance, saturation -12%, blacks lifted toward walnut."""
+    a = np.asarray(im.convert("RGB"), dtype=np.float32)
+    a = np.clip(a * np.array(WB_GAIN, dtype=np.float32), 0, 255)
+    luma = a @ np.array([0.299, 0.587, 0.114], dtype=np.float32)
+    a = np.clip(luma[..., None] + (a - luma[..., None]) * SATURATION, 0, 255)
+    shadow = LIFT * (1 - a / 255.0) ** 2   # full 6% at pure black, fading to nothing by the highlights
+    a = a + (np.array(WALNUT, dtype=np.float32) - a) * shadow
+    return Image.fromarray(np.round(a).astype(np.uint8), "RGB")
+
+
+def encode(src: Path, out: Path, max_width: int, quality: int = 62, max_height: int | None = None,
+           crop: tuple[float, float, float, float] | None = None) -> int:
+    """Crop (fractions), resize to fit max_width (and max_height if given), grade and save as WebP; returns bytes written.
+
+    Always run on a freshly downloaded original, never on an earlier output, so the grade is applied once.
+    """
     with Image.open(src) as im:
         im = im.convert("RGB")
+        if crop:
+            x0, y0, x1, y1 = crop
+            im = im.crop((round(x0 * im.width), round(y0 * im.height), round(x1 * im.width), round(y1 * im.height)))
         scale = min(1, max_width / im.width, max_height / im.height if max_height else 1)
         if scale < 1:
             im = im.resize((round(im.width * scale), round(im.height * scale)), Image.LANCZOS)
-        im.save(out, "WEBP", quality=quality, method=6)
+        grade(im).save(out, "WEBP", quality=quality, method=6)
     return out.stat().st_size
 
 
@@ -71,7 +102,7 @@ def fetch_all(dest: Path) -> None:
         for name, (url, width, height) in PHOTOS.items():
             raw = Path(tmp) / name
             subprocess.run(["curl", "-fsSL", "--retry", "3", "-o", str(raw), url], check=True)
-            size = encode(raw, dest / name, width, max_height=height)
+            size = encode(raw, dest / name, width, max_height=height, crop=CROPS.get(name))
             print(f"{name}: {size:,} bytes")
 
 

@@ -3,6 +3,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
+import numpy as np
 from PIL import Image
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "tools"))
@@ -27,6 +28,22 @@ class ImageToolTests(unittest.TestCase):
             images.encode(src, out, 1000)
             with Image.open(out) as im:
                 self.assertEqual(im.size, (1000, 500))
+
+    def _mean_sat(self, im):
+        return float(np.asarray(im.convert("HSV"))[..., 1].mean())
+
+    def test_grade_desaturates(self):
+        rng = np.random.default_rng(7)
+        a = rng.integers(40, 220, (64, 64, 3)).astype(np.uint8)
+        a[..., 0] = np.clip(a[..., 1] + rng.integers(30, 90, (64, 64)), 0, 255)  # a warm, saturated mix
+        im = Image.fromarray(a, "RGB")
+        drop = 1 - self._mean_sat(images.grade(im)) / self._mean_sat(im)
+        self.assertAlmostEqual(drop, 0.12, delta=0.02)
+
+    def test_grade_lifts_blacks(self):
+        out = images.grade(Image.new("RGB", (8, 8), (0, 0, 0)))
+        want = [round(0.06 * c) for c in (0x1C, 0x16, 0x11)]
+        self.assertTrue((np.asarray(out) == want).all())
 
     def test_only_the_tall_photos_are_capped(self):
         capped = {n for n, (_, _, mh) in images.PHOTOS.items() if mh}

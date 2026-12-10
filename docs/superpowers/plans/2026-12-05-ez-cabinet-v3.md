@@ -140,6 +140,7 @@ These are the inputs a real visitor will hit that no task's main tests cover. Ea
 | Task 26 | 1,832,675 | +4,878 vs 1,827,797 at 77209d7 (the fridge sheet: print CSS and #fridge markup in index.html; Print and Share buttons, the sheet sync and the share call in js/core.js) |
 | Task 27 | 1,837,640 | +4,965 vs 1,832,675 at 656a094 (the match-cut: the photo's `data-box`, the drawing's move onto it and the 3D's `G.box` in index.html, the CSS that clears the move for the 3D and Your turn; the frontal pose landing on `G.box` in js/gl.js) |
 | Task 28 | 1,864,228 | +26,588 vs 1,837,640 at HEAD (all seven traced blueprints on one 1.25 px antialiased stroke at their displayed width: kitchen 2,132 to 5,270 B, hutches 4,440 to 7,478 B, sideboard 2,282 to 5,762 B, hammer 1,772 to 3,294 B, dresser 4,940 B, patio 6,114 B, sectional 4,926 B after the redraw) |
+| Task 29 | 1,824,614 | −39,614 vs 1,864,228 at HEAD (every photo re-encoded from its original through `grade`: photo files 1,072,064 to 1,041,908 B, −30,156 B, and the grade softens the noise; the two cropped photos shrink most; the work-card recrop CSS and its `--zoom` read are small additions) |
 
 ## Progress (full-suite counts at each checkpoint)
 

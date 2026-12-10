@@ -730,6 +730,10 @@ figcaption{display:flex;justify-content:space-between;gap:1rem;margin-top:.85rem
 .work-card{flex:0 0 78vw;scroll-snap-align:start;display:flex;flex-direction:column}
 .work-card__frame{aspect-ratio:4/5}
 .work-card__frame img{position:absolute;top:0;left:-10%;width:120%;height:100%;object-fit:cover}
+/* the sideboard shows twice (the assembly shot is the left two cabinets): here it closes in on the right-hand cabinet, photo and blueprint alike.
+   Desktop pins read --zoom for their parallax scale (GSAP owns transform there); everywhere else this scale holds as written. */
+.work-card__frame--recrop{--zoom:1.22}
+.work-card__frame--recrop img{object-position:88% 72%;transform-origin:88% 72%;transform:scale(var(--zoom))}
 .work-card__cap{margin-top:1rem;overflow:hidden}
 .work-card__cap .fig__no{background:var(--brass);color:var(--ink);align-self:start}
 .work-card__cap .work-card__title{font:900 clamp(1.6rem,2.3vw,2.6rem)/.95 var(--f-display);text-transform:uppercase;letter-spacing:-.005em}
@@ -1872,7 +1876,7 @@ textarea.bc-input{min-height:6.5rem;resize:vertical;line-height:1.45}
       </div>
 
       <figure class="work-card work-card--wide work-card--up">
-        <div class="work-card__frame frame has-bp">
+        <div class="work-card__frame work-card__frame--recrop frame has-bp">
           <img class="bp" src="img/tt-570487230627758091.bp.webp" alt="" aria-hidden="true" loading="lazy" decoding="async">
           <img data-primary src="img/tt-570487230627758091.webp"
                alt="Three black arched-door sideboards assembled and set side by side as one run in a dining room" loading="lazy" decoding="async" width="1600" height="1200">
@@ -3114,13 +3118,14 @@ textarea.bc-input{min-height:6.5rem;resize:vertical;line-height:1.45}
 
     cards.forEach(card => {
       const frame = $('.work-card__frame', card), img = $$('img', frame); // photo + blueprint move together
+      const zoom = parseFloat(getComputedStyle(frame).getPropertyValue('--zoom')) || 1; // a re-cropped card keeps its closer framing
       // has-bp frames get the blueprint wipe (blueprints()) instead of the frame clip, as in imageReveals()
       if (!frame.classList.contains('has-bp')) gsap.fromTo(frame, { clipPath: 'inset(0% 0% 0% 100%)' }, {
         clipPath: 'inset(0% 0% 0% 0%)', ease: E.out,
         scrollTrigger: { trigger: card, containerAnimation: tl, start: 'left 100%', end: 'left 50%', scrub: 1 }
       });
-      gsap.fromTo(img, { xPercent: -7, scale: 1.25 }, {
-        xPercent: 7, scale: 1.04, ease: 'none',
+      gsap.fromTo(img, { xPercent: -7, scale: 1.25 * zoom }, {
+        xPercent: 7, scale: 1.04 * zoom, ease: 'none',
         scrollTrigger: { trigger: card, containerAnimation: tl, start: 'left right', end: 'right left', scrub: true }
       });
       gsap.from(card.querySelectorAll('.work-card__cap > :not(blockquote)'), {
